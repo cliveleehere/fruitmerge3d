@@ -2,7 +2,7 @@ extends Node3D
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 
-@export var plane_y := 4.0
+@export var plane_y := 0.0
 ## Height of the cursor line; fruit spawns at the top of it.
 @export var spawn_height := 4.0
 ## Fruit types that can be spawned; one is picked at random on each click.
