@@ -7,13 +7,61 @@ const BASE_DIAMETER := 0.15
 @export var data: FruitData
 ## World-space height of the floor surface. The fruit's bottom is never allowed below it.
 @export var floor_y := 0.0
+## Half the inside width of the box (walls at +-this on x and z). Used to place merged fruit.
+@export var field_half_width := 1.0
 
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var area: Area3D = $Area3D
 
+## Set once this fruit is used up by a merge, so it can't merge twice.
+var merging := false
+
 func _ready():
 	apply_fruit_data()
+	# Report body contacts so we can detect touching fruits.
+	contact_monitor = true
+	max_contacts_reported = 8
+	body_entered.connect(_on_body_entered)
+
+func _on_body_entered(body: Node):
+	var other := body as Fruit
+	if other == null or merging or other.merging:
+		return
+	if data == null or other.data != data:
+		return
+	# Both fruits get this signal; let only one of them perform the merge.
+	if get_instance_id() > other.get_instance_id():
+		return
+	merging = true
+	other.merging = true
+	_merge_with.call_deferred(other)
+
+func _merge_with(other: Fruit):
+	# The biggest fruit has no next step: two of them simply disappear.
+	if data.next_fruit == null:
+		queue_free()
+		other.queue_free()
+		return
+
+	var merged: Fruit = load(scene_file_path).instantiate()
+	merged.data = data.next_fruit
+	merged.floor_y = floor_y
+	merged.field_half_width = field_half_width
+	get_parent().add_child(merged)
+
+	# Place the new fruit between the two, kept inside the walls and above the floor.
+	var r := merged.get_radius()
+	var limit := maxf(field_half_width - r, 0.0)
+	var mid := (global_position + other.global_position) * 0.5
+	mid.x = clampf(mid.x, -limit, limit)
+	mid.z = clampf(mid.z, -limit, limit)
+	mid.y = maxf(mid.y, floor_y + r)
+	merged.global_position = mid
+	merged.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
+
+	queue_free()
+	other.queue_free()
 
 func apply_fruit_data():
 	if data == null:
