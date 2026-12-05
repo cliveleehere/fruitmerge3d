@@ -93,9 +93,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 			state.linear_velocity = v
 
 func get_diameter() -> float:
-	if data == null:
+	return diameter_for(data)
+
+## Diameter a fruit with the given data will have, without needing an instance.
+static func diameter_for(fruit_data: FruitData) -> float:
+	if fruit_data == null:
 		return 1.0
-	return BASE_DIAMETER * pow(data.size, 1.0 / 3.0)
+	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0)
 
 func get_radius() -> float:
 	return get_diameter() * 0.5

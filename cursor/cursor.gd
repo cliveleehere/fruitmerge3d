@@ -7,8 +7,54 @@ const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 @export var spawn_height := 4.0
 ## Fruit types that can be spawned; one is picked at random on each click.
 @export var spawnable_fruits: Array[FruitData] = []
+## Half the inside width of the box (walls at +-this on x and z).
+@export var field_half_width := 1.0
+## Opacity of the ghost preview of the next fruit.
+@export_range(0.0, 1.0) var ghost_alpha := 0.35
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
+
+## The fruit the next click will drop. Chosen in advance so the line can be
+## kept far enough from the walls for this fruit to fit exactly under it.
+var next_fruit: FruitData
+
+## See-through preview of next_fruit, sitting where it will be dropped.
+var _ghost: MeshInstance3D
+var _ghost_material: StandardMaterial3D
+
+func _ready():
+	_create_ghost()
+	_pick_next_fruit()
+
+func _create_ghost():
+	_ghost_material = StandardMaterial3D.new()
+	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost = MeshInstance3D.new()
+	_ghost.name = "Ghost"
+	_ghost.mesh = SphereMesh.new()  # Same mesh size as Fruit.tscn's, so the same scale applies.
+	_ghost.material_override = _ghost_material
+	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ghost)
+
+func _pick_next_fruit():
+	next_fruit = spawnable_fruits.pick_random() if not spawnable_fruits.is_empty() else null
+	_update_ghost()
+
+func _update_ghost():
+	_ghost.visible = next_fruit != null
+	if next_fruit == null:
+		return
+	var d := Fruit.diameter_for(next_fruit)
+	_ghost.scale = Vector3.ONE * d
+	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
+	_ghost.position = Vector3(0, spawn_height + d * 0.5, 0)
+	var c := next_fruit.color
+	c.a = ghost_alpha
+	_ghost_material.albedo_color = c
+
+## How far from the center the line (and so the fruit) may go on x and z.
+func _limit() -> float:
+	return maxf(field_half_width - Fruit.diameter_for(next_fruit) * 0.5, 0.0)
 
 func _process(_delta):
 	var mouse_pos := get_viewport().get_mouse_position()
@@ -20,8 +66,9 @@ func _process(_delta):
 		var distance := (plane_y - ray_origin.y) / ray_direction.y
 		var hit_point := ray_origin + ray_direction * distance
 
-		hit_point.x = clampf(hit_point.x, -1, 1)
-		hit_point.z = clampf(hit_point.z, -1, 1)
+		var limit := _limit()
+		hit_point.x = clampf(hit_point.x, -limit, limit)
+		hit_point.z = clampf(hit_point.z, -limit, limit)
 
 		global_position.x = hit_point.x
 		global_position.z = hit_point.z
@@ -33,17 +80,23 @@ func _unhandled_input(event: InputEvent):
 		spawn_fruit()
 
 func spawn_fruit():
-	if spawnable_fruits.is_empty():
+	if next_fruit == null:
 		push_warning("Cursor has no spawnable_fruits set.")
 		return
 
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
-	fruit.data = spawnable_fruits.pick_random()
+	fruit.data = next_fruit
 	get_tree().current_scene.add_child(fruit)
-	# Sit the fruit's bottom at the top of the cursor line, kept clear of the walls.
-	var r := fruit.get_radius()
-	var limit := maxf(1.0 - r, 0.0)
+	# Drop the fruit exactly on the line, its bottom at the top of the line.
+	# The clamp only matters if the line was moved without _process (e.g. in tests).
+	var limit := _limit()
 	fruit.global_position = Vector3(
 		clampf(global_position.x, -limit, limit),
-		global_position.y + spawn_height + r,
+		global_position.y + spawn_height + fruit.get_radius(),
 		clampf(global_position.z, -limit, limit))
+
+	_pick_next_fruit()
+	# Re-clamp the line now so it never shows outside where the new next fruit fits.
+	var new_limit := _limit()
+	global_position.x = clampf(global_position.x, -new_limit, new_limit)
+	global_position.z = clampf(global_position.z, -new_limit, new_limit)
