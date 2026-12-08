@@ -2,7 +2,7 @@ class_name Fruit extends RigidBody3D
 
 ## Diameter (in world units) of a fruit whose data.size is 1.
 ## Size is treated as volume, so diameter grows with the cube root of size.
-const BASE_DIAMETER := 0.15
+const BASE_DIAMETER := 0.165
 
 @export var data: FruitData
 ## World-space height of the floor surface. The fruit's bottom is never allowed below it.
