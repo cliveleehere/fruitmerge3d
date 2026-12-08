@@ -5,12 +5,10 @@ class_name Fruit extends RigidBody3D
 const BASE_DIAMETER := 0.165
 ## The single ordered list of fruits, smallest to largest. Merges step up this list.
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
+## Group every fruit joins, so others can find all fruits in play.
+const GROUP := &"fruits"
 
 @export var data: FruitData
-## World-space height of the floor surface. The fruit's bottom is never allowed below it.
-@export var floor_y := 0.0
-## Half the inside width of the box (walls at +-this on x and z). Used to place merged fruit.
-@export var field_half_width := 1.0
 
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
@@ -19,16 +17,29 @@ const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
 
-## Group every fruit joins, so others can find all fruits in play.
-const GROUP := &"fruits"
+## The box this fruit is in; gives the floor height and wall positions.
+var _field: PlayField
 
 func _ready():
 	add_to_group(GROUP)
+	_field = PlayField.find(get_tree())
+	if _field == null:
+		push_warning("Fruit: no PlayField in the scene; floor and wall limits are off.")
 	apply_fruit_data()
 	# Report body contacts so we can detect touching fruits.
 	contact_monitor = true
 	max_contacts_reported = 8
 	body_entered.connect(_on_body_entered)
+
+## Catalog position of the largest fruit in play, or -1 if there is none.
+## Fruits already used up by a merge don't count.
+static func largest_index_in_play(tree: SceneTree) -> int:
+	var largest := -1
+	for node in tree.get_nodes_in_group(GROUP):
+		var fruit := node as Fruit
+		if fruit and not fruit.merging:
+			largest = maxi(largest, CATALOG.index_of(fruit.data))
+	return largest
 
 func _on_body_entered(body: Node):
 	var other := body as Fruit
@@ -53,17 +64,14 @@ func _merge_with(other: Fruit):
 
 	var merged: Fruit = load(scene_file_path).instantiate()
 	merged.data = next
-	merged.floor_y = floor_y
-	merged.field_half_width = field_half_width
 	get_parent().add_child(merged)
 
 	# Place the new fruit between the two, kept inside the walls and above the floor.
 	var r := merged.get_radius()
-	var limit := maxf(field_half_width - r, 0.0)
 	var mid := (global_position + other.global_position) * 0.5
-	mid.x = clampf(mid.x, -limit, limit)
-	mid.z = clampf(mid.z, -limit, limit)
-	mid.y = maxf(mid.y, floor_y + r)
+	if _field:
+		mid = _field.clamp_inside(mid, r)
+		mid.y = maxf(mid.y, _field.world_floor_y() + r)
 	merged.global_position = mid
 	merged.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
 
@@ -86,10 +94,11 @@ func apply_fruit_data():
 
 func _integrate_forces(state: PhysicsDirectBodyState3D):
 	# Hard limit: push the fruit back up to the floor and remove downward velocity.
-	# level.tscn raises FloorCollision 0.0025 above floor_y (Jolt penetration_slop 0.002 + margin)
-	# so fruits at rest sit just above this limit; otherwise the clamp and the solver
-	# fight every frame and resting fruits never fall asleep. Keep them in step.
-	var min_y := floor_y + get_radius()
+	# Resting fruits sit just above this limit because PlayField raises the floor's
+	# collision (see PlayField.FLOOR_COLLISION_RAISE), so this never fights the solver.
+	if _field == null:
+		return
+	var min_y: float = _field.world_floor_y() + get_radius()
 	var t := state.transform
 	if t.origin.y < min_y:
 		t.origin.y = min_y

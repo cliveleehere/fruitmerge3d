@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://nvvir7gici0m"]
 
 [ext_resource type="Shader" uid="uid://bxwm34tgkex20" path="res://level/grid.gdshader" id="1_grid"]
+[ext_resource type="Script" uid="uid://cqvfu7mw58e4q" path="res://level/play_field.gd" id="2_field"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
 render_priority = 0
@@ -23,23 +24,24 @@ size = Vector3(0.2, 4, 2.4)
 size = Vector3(2.4, 4, 0.2)
 
 [node name="Level" type="StaticBody3D" unique_id=1381617005]
+script = ExtResource("2_field")
 
-[node name="MeshInstance3D3" type="MeshInstance3D" parent="." unique_id=208763196]
+[node name="WallPosX" type="MeshInstance3D" parent="." unique_id=208763196]
 transform = Transform3D(-1.3113416e-07, -1, 5.9604638e-08, -1, 1.3113416e-07, -2.6054016e-15, 0, -5.960464e-08, -1, 1, 1.9999999, 0)
 mesh = SubResource("PlaneMesh_5xgho")
 
-[node name="MeshInstance3D4" type="MeshInstance3D" parent="." unique_id=1206393183]
+[node name="WallPosZ" type="MeshInstance3D" parent="." unique_id=1206393183]
 transform = Transform3D(1.5893256e-08, -1.5893256e-08, -1, 1, 2.8579974e-15, 1.5893253e-08, 2.6054018e-15, -1, 1.5893256e-08, -5.9604645e-08, 2, 0.99999994)
 mesh = SubResource("PlaneMesh_5xgho")
 
 [node name="MeshFloor" type="MeshInstance3D" parent="." unique_id=761801084]
 mesh = SubResource("PlaneMesh_u52ul")
 
-[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=90669816]
+[node name="WallNegZ" type="MeshInstance3D" parent="." unique_id=90669816]
 transform = Transform3D(-5.960464e-08, 1.0331603e-07, 1, 1, -4.3711385e-08, 5.9604645e-08, 4.3711392e-08, 1, -1.03316026e-07, -5.9604645e-08, 2, -1)
 mesh = SubResource("PlaneMesh_5xgho")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=276156976]
+[node name="WallNegX" type="MeshInstance3D" parent="." unique_id=276156976]
 transform = Transform3D(4.371139e-08, 1, -5.9604645e-08, 1, -4.371139e-08, 0, -1.7763568e-15, -5.9604645e-08, -1, -1, 2, 0)
 mesh = SubResource("PlaneMesh_5xgho")
 
