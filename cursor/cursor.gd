@@ -11,6 +11,9 @@ const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 @export var field_half_width := 1.0
 ## Opacity of the ghost preview of the next fruit.
 @export_range(0.0, 1.0) var ghost_alpha := 0.35
+## Minimum seconds between two drops. Clicks during the cooldown are ignored,
+## and the ghost is hidden until the next drop is allowed.
+@export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
 
@@ -21,6 +24,9 @@ var next_fruit: FruitData
 ## See-through preview of next_fruit, sitting where it will be dropped.
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
+
+## Seconds left before the next drop is allowed.
+var _cooldown_left := 0.0
 
 func _ready():
 	_create_ghost()
@@ -40,8 +46,11 @@ func _pick_next_fruit():
 	next_fruit = spawnable_fruits.pick_random() if not spawnable_fruits.is_empty() else null
 	_update_ghost()
 
+func can_spawn() -> bool:
+	return next_fruit != null and _cooldown_left <= 0.0
+
 func _update_ghost():
-	_ghost.visible = next_fruit != null
+	_ghost.visible = can_spawn()
 	if next_fruit == null:
 		return
 	var d := Fruit.diameter_for(next_fruit)
@@ -56,7 +65,11 @@ func _update_ghost():
 func _limit() -> float:
 	return maxf(field_half_width - Fruit.diameter_for(next_fruit) * 0.5, 0.0)
 
-func _process(_delta):
+func _process(delta):
+	if _cooldown_left > 0.0:
+		_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+		_ghost.visible = can_spawn()
+
 	var mouse_pos := get_viewport().get_mouse_position()
 
 	var ray_origin := camera.project_ray_origin(mouse_pos)
@@ -83,6 +96,8 @@ func spawn_fruit():
 	if next_fruit == null:
 		push_warning("Cursor has no spawnable_fruits set.")
 		return
+	if _cooldown_left > 0.0:
+		return
 
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
 	fruit.data = next_fruit
@@ -95,7 +110,8 @@ func spawn_fruit():
 		global_position.y + spawn_height + fruit.get_radius(),
 		clampf(global_position.z, -limit, limit))
 
-	_pick_next_fruit()
+	_cooldown_left = spawn_cooldown
+	_pick_next_fruit()  # Also hides the ghost while the cooldown runs.
 	# Re-clamp the line now so it never shows outside where the new next fruit fits.
 	var new_limit := _limit()
 	global_position.x = clampf(global_position.x, -new_limit, new_limit)
