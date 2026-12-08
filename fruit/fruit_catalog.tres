@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="FruitCatalog" format=3]
+
+[ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="1_0csc1"]
+[ext_resource type="Resource" uid="uid://h7ltakywxorg" path="res://fruit/blueberry.tres" id="2_nhjvj"]
+[ext_resource type="Resource" uid="uid://dhw4nkee8h880" path="res://fruit/strawberry.tres" id="3_2krs0"]
+[ext_resource type="Resource" uid="uid://bk0yxl8r8brh8" path="res://fruit/orange.tres" id="4_fwx56"]
+[ext_resource type="Resource" uid="uid://bxe0dsh57epqs" path="res://fruit/lemon.tres" id="5_h706q"]
+[ext_resource type="Resource" uid="uid://ccwkqoh6lgjcv" path="res://fruit/peach.tres" id="6_r7y2j"]
+[ext_resource type="Resource" uid="uid://bbgg7wufu42wf" path="res://fruit/apple.tres" id="7_sgqaq"]
+[ext_resource type="Resource" uid="uid://daaxa0qkisf3" path="res://fruit/coconut.tres" id="8_jgfvp"]
+[ext_resource type="Resource" uid="uid://b48rh246jjebl" path="res://fruit/dragonfruit.tres" id="9_ya551"]
+[ext_resource type="Resource" uid="uid://oaqcqye28h0q" path="res://fruit/pineapple.tres" id="10_cssba"]
+[ext_resource type="Resource" uid="uid://bw4ldf2yupfvu" path="res://fruit/honeydew.tres" id="11_omru3"]
+[ext_resource type="Resource" uid="uid://chxen25x12oss" path="res://fruit/watermelon.tres" id="12_b7blt"]
+[ext_resource type="Script" uid="uid://cblnob6g3w87p" path="res://fruit/fruit_catalog.gd" id="13_akoh7"]
+
+[resource]
+script = ExtResource("13_akoh7")
+fruits = Array[ExtResource("1_0csc1")]([ExtResource("2_nhjvj"), ExtResource("3_2krs0"), ExtResource("4_fwx56"), ExtResource("5_h706q"), ExtResource("6_r7y2j"), ExtResource("7_sgqaq"), ExtResource("8_jgfvp"), ExtResource("9_ya551"), ExtResource("10_cssba"), ExtResource("11_omru3"), ExtResource("12_b7blt")])

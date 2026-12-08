@@ -3,6 +3,8 @@ class_name Fruit extends RigidBody3D
 ## Diameter (in world units) of a fruit whose data.size is 1.
 ## Size is treated as volume, so diameter grows with the cube root of size.
 const BASE_DIAMETER := 0.165
+## The single ordered list of fruits, smallest to largest. Merges step up this list.
+const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 
 @export var data: FruitData
 ## World-space height of the floor surface. The fruit's bottom is never allowed below it.
@@ -17,7 +19,11 @@ const BASE_DIAMETER := 0.165
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
 
+## Group every fruit joins, so others can find all fruits in play.
+const GROUP := &"fruits"
+
 func _ready():
+	add_to_group(GROUP)
 	apply_fruit_data()
 	# Report body contacts so we can detect touching fruits.
 	contact_monitor = true
@@ -38,14 +44,15 @@ func _on_body_entered(body: Node):
 	_merge_with.call_deferred(other)
 
 func _merge_with(other: Fruit):
+	var next: FruitData = CATALOG.next_of(data)
 	# The biggest fruit has no next step: two of them simply disappear.
-	if data.next_fruit == null:
+	if next == null:
 		queue_free()
 		other.queue_free()
 		return
 
 	var merged: Fruit = load(scene_file_path).instantiate()
-	merged.data = data.next_fruit
+	merged.data = next
 	merged.floor_y = floor_y
 	merged.field_half_width = field_half_width
 	get_parent().add_child(merged)

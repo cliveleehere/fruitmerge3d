@@ -2,12 +2,6 @@
 
 [ext_resource type="Script" uid="uid://cfcj32jngvm0b" path="res://cursor/cursor.gd" id="1_g0wji"]
 [ext_resource type="Shader" uid="uid://t7d2w7fgq4ok" path="res://cursor/cursor.gdshader" id="1_isnha"]
-[ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="2_fdata"]
-[ext_resource type="Resource" uid="uid://h7ltakywxorg" path="res://fruit/blueberry.tres" id="3_blue"]
-[ext_resource type="Resource" uid="uid://dhw4nkee8h880" path="res://fruit/strawberry.tres" id="3_straw"]
-[ext_resource type="Resource" uid="uid://bk0yxl8r8brh8" path="res://fruit/orange.tres" id="3_orange"]
-[ext_resource type="Resource" uid="uid://bxe0dsh57epqs" path="res://fruit/lemon.tres" id="3_lemon"]
-[ext_resource type="Resource" uid="uid://ccwkqoh6lgjcv" path="res://fruit/peach.tres" id="3_peach"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_gyd2p"]
 render_priority = 0
@@ -25,7 +19,6 @@ height = 4.0
 
 [node name="Cursor" type="Node3D" unique_id=2018493337]
 script = ExtResource("1_g0wji")
-spawnable_fruits = Array[ExtResource("2_fdata")]([ExtResource("3_blue"), ExtResource("3_straw"), ExtResource("3_orange"), ExtResource("3_lemon"), ExtResource("3_peach")])
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1193733509]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)

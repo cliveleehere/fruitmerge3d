@@ -5,8 +5,16 @@ const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 @export var plane_y := 0.0
 ## Height of the cursor line; fruit spawns at the top of it.
 @export var spawn_height := 4.0
-## Fruit types that can be spawned; one is picked at random on each click.
-@export var spawnable_fruits: Array[FruitData] = []
+## How many of the smallest fruits in Fruit.CATALOG the player can always drop.
+## Bigger fruits unlock as they appear: the player can drop any fruit up to and
+## including the largest one in the play area. One is picked at random per drop,
+## weighted by pick_spread.
+@export var spawnable_count := 5
+## Width of the bell curve used to pick the next fruit, as a fraction of the
+## number of choices (it is the curve's standard deviation). Fruits in the
+## middle of the range are picked most often. Smaller = more concentrated in
+## the middle; very large = close to every fruit being equally likely.
+@export_range(0.05, 2.0, 0.01) var pick_spread := 0.25
 ## Half the inside width of the box (walls at +-this on x and z).
 @export var field_half_width := 1.0
 ## Opacity of the ghost preview of the next fruit.
@@ -28,6 +36,8 @@ var _ghost_material: StandardMaterial3D
 ## Seconds left before the next drop is allowed.
 var _cooldown_left := 0.0
 
+var _rng := RandomNumberGenerator.new()
+
 func _ready():
 	_create_ghost()
 	_pick_next_fruit()
@@ -43,8 +53,34 @@ func _create_ghost():
 	add_child(_ghost)
 
 func _pick_next_fruit():
-	next_fruit = spawnable_fruits.pick_random() if not spawnable_fruits.is_empty() else null
+	var count := maxi(spawnable_count, _largest_index_in_play() + 1)
+	var choices: Array[FruitData] = Fruit.CATALOG.smallest(count)
+	if choices.is_empty():
+		next_fruit = null
+	else:
+		next_fruit = choices[_rng.rand_weighted(pick_weights(choices.size()))]
 	_update_ghost()
+
+## Bell-curve (normal distribution) weights for `count` choices: highest in the
+## middle of the range, falling off towards both ends.
+func pick_weights(count: int) -> PackedFloat32Array:
+	var weights := PackedFloat32Array()
+	var mean := (count - 1) * 0.5
+	var sigma := maxf(count * pick_spread, 0.001)
+	for i in count:
+		var z := (i - mean) / sigma
+		weights.append(exp(-0.5 * z * z))
+	return weights
+
+## Catalog position of the largest fruit in the play area, or -1 if there is none.
+## Fruits already used up by a merge don't count.
+func _largest_index_in_play() -> int:
+	var largest := -1
+	for node in get_tree().get_nodes_in_group(Fruit.GROUP):
+		var fruit := node as Fruit
+		if fruit and not fruit.merging:
+			largest = maxi(largest, Fruit.CATALOG.index_of(fruit.data))
+	return largest
 
 func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0
@@ -94,7 +130,7 @@ func _unhandled_input(event: InputEvent):
 
 func spawn_fruit():
 	if next_fruit == null:
-		push_warning("Cursor has no spawnable_fruits set.")
+		push_warning("No fruit to drop: check spawnable_count and fruit_catalog.tres.")
 		return
 	if _cooldown_left > 0.0:
 		return
