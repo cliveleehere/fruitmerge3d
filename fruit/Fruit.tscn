@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" uid="uid://duru76ghqopr3" path="res://fruit/fruit.gd" id="1_uleoo"]
 
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_bounce"]
+bounce = 0.3
+
 [sub_resource type="SphereMesh" id="SphereMesh_uleoo"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_a7lcc"]
@@ -9,6 +12,7 @@
 [sub_resource type="SphereShape3D" id="SphereShape3D_gn1o8"]
 
 [node name="Fruit" type="RigidBody3D" unique_id=1378029595]
+physics_material_override = SubResource("PhysicsMaterial_bounce")
 script = ExtResource("1_uleoo")
 metadata/_custom_type_script = "uid://duru76ghqopr3"
 
