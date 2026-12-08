@@ -6,6 +6,13 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
 render_priority = 0
 shader = ExtResource("1_grid")
+shader_parameter/base_color = Color(0.78, 0.78, 0.78, 1)
+shader_parameter/line_color = Color(0.32, 0.32, 0.32, 1)
+shader_parameter/minor_spacing = 0.25
+shader_parameter/major_spacing = 1.0
+shader_parameter/minor_width = 1.0
+shader_parameter/major_width = 2.5
+shader_parameter/minor_strength = 0.5
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_5xgho"]
 material = SubResource("ShaderMaterial_grid")
@@ -27,18 +34,18 @@ size = Vector3(2.4, 4, 0.2)
 script = ExtResource("2_field")
 
 [node name="WallPosX" type="MeshInstance3D" parent="." unique_id=208763196]
-transform = Transform3D(-1.3113416e-07, -1, 5.9604638e-08, -1, 1.3113416e-07, -2.6054016e-15, 0, -5.960464e-08, -1, 1, 1.9999999, 0)
+transform = Transform3D(-1.3113416e-07, -1, 5.9604638e-08, -1, 1.3113416e-07, -2.6054016e-15, 0, -5.960464e-08, -1, 1, 2, 0)
 mesh = SubResource("PlaneMesh_5xgho")
 
 [node name="WallPosZ" type="MeshInstance3D" parent="." unique_id=1206393183]
-transform = Transform3D(1.5893256e-08, -1.5893256e-08, -1, 1, 2.8579974e-15, 1.5893253e-08, 2.6054018e-15, -1, 1.5893256e-08, -5.9604645e-08, 2, 0.99999994)
+transform = Transform3D(1.5893256e-08, -1.5893256e-08, -1, 1, 2.8579974e-15, 1.5893253e-08, 2.6054018e-15, -1, 1.5893256e-08, 0, 2, 1)
 mesh = SubResource("PlaneMesh_5xgho")
 
 [node name="MeshFloor" type="MeshInstance3D" parent="." unique_id=761801084]
 mesh = SubResource("PlaneMesh_u52ul")
 
 [node name="WallNegZ" type="MeshInstance3D" parent="." unique_id=90669816]
-transform = Transform3D(-5.960464e-08, 1.0331603e-07, 1, 1, -4.3711385e-08, 5.9604645e-08, 4.3711392e-08, 1, -1.03316026e-07, -5.9604645e-08, 2, -1)
+transform = Transform3D(-5.960464e-08, 1.0331603e-07, 1, 1, -4.3711385e-08, 5.9604645e-08, 4.3711392e-08, 1, -1.03316026e-07, 0, 2, -1)
 mesh = SubResource("PlaneMesh_5xgho")
 
 [node name="WallNegX" type="MeshInstance3D" parent="." unique_id=276156976]
