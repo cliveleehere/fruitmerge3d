@@ -1,9 +1,17 @@
 [gd_scene format=3 uid="uid://nvvir7gici0m"]
 
+[ext_resource type="Shader" uid="uid://bxwm34tgkex20" path="res://level/grid.gdshader" id="1_grid"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
+render_priority = 0
+shader = ExtResource("1_grid")
+
 [sub_resource type="PlaneMesh" id="PlaneMesh_5xgho"]
+material = SubResource("ShaderMaterial_grid")
 size = Vector2(4, 2)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_u52ul"]
+material = SubResource("ShaderMaterial_grid")
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
 size = Vector3(2.4, 0.2, 2.4)
