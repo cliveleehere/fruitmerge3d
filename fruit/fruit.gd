@@ -88,9 +88,17 @@ func apply_fruit_data():
 	collision_shape.scale = s
 	area.scale = s
 
-	var material := StandardMaterial3D.new()
-	material.albedo_color = data.color
-	mesh.material_override = material
+	if data.mesh:
+		# A model brings its own materials.
+		mesh.mesh = data.mesh
+		mesh.material_override = null
+		# Start at a random turn around the vertical axis so models don't all
+		# drop in facing the same way.
+		mesh.rotation.y = randf() * TAU
+	else:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = data.color
+		mesh.material_override = material
 
 func _integrate_forces(state: PhysicsDirectBodyState3D):
 	# Hard limit: push the fruit back up to the floor and remove downward velocity.

@@ -3,6 +3,8 @@ extends Node3D
 ## next fruit at its top, and drops that fruit on left click.
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
+## Ghost shape for fruits without a model; same size as Fruit.tscn's sphere.
+var _ghost_sphere := SphereMesh.new()
 
 ## Decides which fruit comes next.
 @export var picker: FruitPicker = FruitPicker.new()
@@ -51,7 +53,6 @@ func _create_ghost():
 	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "Ghost"
-	_ghost.mesh = SphereMesh.new()  # Same mesh size as Fruit.tscn's, so the same scale applies.
 	_ghost.material_override = _ghost_material
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
@@ -67,6 +68,9 @@ func _update_ghost():
 	_ghost.visible = can_spawn()
 	if next_fruit == null:
 		return
+	# The fruit's model if it has one, else a sphere; both are 1 unit across,
+	# so the same scale applies.
+	_ghost.mesh = next_fruit.mesh if next_fruit.mesh else _ghost_sphere
 	var d := Fruit.diameter_for(next_fruit)
 	_ghost.scale = Vector3.ONE * d
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
