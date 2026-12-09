@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="FruitData" format=3 uid="uid://b48rh246jjebl"]
 
 [ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="1_fhorv"]
+[ext_resource type="ArrayMesh" path="res://fruit/models/dragonfruit.tres" id="2_model"]
 
 [resource]
 script = ExtResource("1_fhorv")
 fruit_name = "dragonfruit"
-color = Color(0.9647059, 0.40392157, 1, 1)
+color = Color(0.86, 0.1, 0.42, 1)
 size = 128.0
 mass = 11.31
+mesh = ExtResource("2_model")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
