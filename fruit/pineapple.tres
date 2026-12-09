@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="FruitData" format=3 uid="uid://oaqcqye28h0q"]
 
 [ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="1_nr48g"]
+[ext_resource type="ArrayMesh" path="res://fruit/models/pineapple.tres" id="2_model"]
 
 [resource]
 script = ExtResource("1_nr48g")
 fruit_name = "pineapple"
-color = Color(1, 1, 0, 1)
+color = Color(0.86, 0.62, 0.18, 1)
 size = 256.0
 mass = 16.0
+mesh = ExtResource("2_model")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
