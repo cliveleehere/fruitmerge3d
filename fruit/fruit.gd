@@ -20,6 +20,14 @@ var merging := false
 ## The box this fruit is in; gives the floor height and wall positions.
 var _field: PlayField
 
+## Collision hull points of a fruit with a model, scaled and turned like the
+## collision shape, relative to the body. Empty for sphere fruits.
+var _hull_points := PackedVector3Array()
+
+## Collision hulls built from fruit models, 1 unit across like the models:
+## Mesh -> ConvexPolygonShape3D. Built once per model, shared by all its fruits.
+static var _hull_cache := {}
+
 func _ready():
 	add_to_group(GROUP)
 	_field = PlayField.find(get_tree())
@@ -67,11 +75,10 @@ func _merge_with(other: Fruit):
 	get_parent().add_child(merged)
 
 	# Place the new fruit between the two, kept inside the walls and above the floor.
-	var r := merged.get_radius()
 	var mid := (global_position + other.global_position) * 0.5
 	if _field:
-		mid = _field.clamp_inside(mid, r)
-		mid.y = maxf(mid.y, _field.world_floor_y() + r)
+		mid = _field.clamp_inside(mid, merged.get_radius())
+		mid.y = maxf(mid.y, _field.world_floor_y() + rest_height_for(next))
 	merged.global_position = mid
 	merged.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
 
@@ -85,7 +92,8 @@ func apply_fruit_data():
 	# Scaling a RigidBody3D directly is unsupported by physics, so scale its children.
 	mass = data.mass
 
-	var s := Vector3.ONE * get_diameter()
+	var d := get_diameter()
+	var s := Vector3.ONE * d
 	mesh.scale = s
 	collision_shape.scale = s
 	area.scale = s
@@ -94,9 +102,18 @@ func apply_fruit_data():
 		# A model brings its own materials.
 		mesh.mesh = data.mesh
 		mesh.material_override = null
+		# Collide with the model's own shape (its convex hull) instead of a sphere.
+		var hull := hull_for(data)
+		collision_shape.shape = hull
 		# Start at a random turn around the vertical axis so models don't all
-		# drop in facing the same way.
-		mesh.rotation.y = randf() * TAU
+		# drop in facing the same way. Model and collision turn together.
+		var turn := randf() * TAU
+		mesh.rotation.y = turn
+		collision_shape.rotation.y = turn
+		var to_body := Basis(Vector3.UP, turn).scaled(s)
+		_hull_points.clear()
+		for p in hull.points:
+			_hull_points.append(to_body * p)
 	else:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = data.color
@@ -108,8 +125,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 	# collision (see PlayField.FLOOR_COLLISION_RAISE), so this never fights the solver.
 	if _field == null:
 		return
-	var min_y: float = _field.world_floor_y() + get_radius()
 	var t := state.transform
+	var min_y: float = _field.world_floor_y() + _bottom_depth(t.basis)
 	if t.origin.y < min_y:
 		t.origin.y = min_y
 		state.transform = t
@@ -127,5 +144,50 @@ static func diameter_for(fruit_data: FruitData) -> float:
 		return 1.0
 	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0)
 
+## How far the fruit reaches from its center in any direction: the radius of a
+## sphere that always contains it, whichever way it is turned. Used to keep it
+## inside the walls.
 func get_radius() -> float:
-	return get_diameter() * 0.5
+	return radius_for(data)
+
+## How far below its center the fruit's lowest point is, when turned by `basis`.
+func _bottom_depth(basis: Basis) -> float:
+	if _hull_points.is_empty():
+		return get_diameter() * 0.5  # Sphere: the same whichever way it is turned.
+	var depth := -INF
+	for p in _hull_points:
+		depth = maxf(depth, -(basis * p).y)
+	return depth
+
+## Collision hull of a fruit's model, 1 unit across like the model, or null if
+## the fruit has no model.
+static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
+	if fruit_data == null or fruit_data.mesh == null:
+		return null
+	if not _hull_cache.has(fruit_data.mesh):
+		# Simplified: far fewer points, visually the same at fruit size.
+		_hull_cache[fruit_data.mesh] = fruit_data.mesh.create_convex_shape(true, true)
+	return _hull_cache[fruit_data.mesh]
+
+## Radius of a sphere that contains the fruit however it is turned (see get_radius).
+static func radius_for(fruit_data: FruitData) -> float:
+	var d := diameter_for(fruit_data)
+	var hull := hull_for(fruit_data)
+	if hull == null:
+		return d * 0.5
+	var furthest := 0.0
+	for p in hull.points:
+		furthest = maxf(furthest, p.length())
+	return d * furthest
+
+## Height of the fruit's center above the surface it stands on, when upright
+## (as it is dropped): how far below the center its lowest point is.
+static func rest_height_for(fruit_data: FruitData) -> float:
+	var d := diameter_for(fruit_data)
+	var hull := hull_for(fruit_data)
+	if hull == null:
+		return d * 0.5
+	var lowest := INF
+	for p in hull.points:
+		lowest = minf(lowest, p.y)
+	return d * -lowest

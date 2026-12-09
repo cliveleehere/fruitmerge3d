@@ -74,7 +74,7 @@ func _update_ghost():
 	var d := Fruit.diameter_for(next_fruit)
 	_ghost.scale = Vector3.ONE * d
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
-	_ghost.position = Vector3(0, _field.height + d * 0.5, 0)
+	_ghost.position = Vector3(0, _field.height + Fruit.rest_height_for(next_fruit), 0)
 	var c := next_fruit.color
 	c.a = ghost_alpha
 	_ghost_material.albedo_color = c
@@ -82,7 +82,7 @@ func _update_ghost():
 ## Move the line to `pos` (x and z only), kept far enough inside the walls for
 ## the next fruit to fit exactly under it.
 func _move_line_to(pos: Vector3):
-	var clamped: Vector3 = _field.clamp_inside(pos, Fruit.diameter_for(next_fruit) * 0.5)
+	var clamped: Vector3 = _field.clamp_inside(pos, Fruit.radius_for(next_fruit))
 	global_position.x = clamped.x
 	global_position.z = clamped.z
 
@@ -116,7 +116,7 @@ func spawn_fruit():
 	fruit.data = next_fruit
 	get_tree().current_scene.add_child(fruit)
 	# Drop the fruit exactly on the line, its bottom at the top of the line.
-	fruit.global_position = global_position + Vector3.UP * (_field.height + fruit.get_radius())
+	fruit.global_position = global_position + Vector3.UP * (_field.height + Fruit.rest_height_for(fruit.data))
 
 	_cooldown_left = spawn_cooldown
 	_pick_next_fruit()  # Also hides the ghost while the cooldown runs.
