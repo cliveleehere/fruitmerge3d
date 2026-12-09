@@ -8,3 +8,8 @@ extends Resource
 ## sphere, so the fruit's scaling and sphere collision fit it). When empty, the
 ## fruit is drawn as a sphere in `color`. `color` is still used for the ghost.
 @export var mesh: Mesh
+## Physics mass. Heavier fruits push lighter ones around more. Keep the heaviest
+## fruit within about 32x the lightest: the physics solver can't keep very light
+## fruits from being pushed into very heavy ones resting on them (at 1000x, a
+## watermelon swallowed whole blueberries in testing).
+@export var mass: float = 1.0

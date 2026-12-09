@@ -8,4 +8,5 @@ script = ExtResource("1_lj21s")
 fruit_name = "blueberry"
 color = Color(0.22, 0.27, 0.55, 1)
 mesh = ExtResource("2_model")
+mass = 1.0
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

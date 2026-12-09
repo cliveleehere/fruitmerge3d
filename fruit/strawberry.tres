@@ -4,6 +4,8 @@
 
 [resource]
 script = ExtResource("1_5thbt")
-fruit_name = "strwaberry"
+fruit_name = "strawberry"
 color = Color(1, 0, 0, 1)
+size = 2.0
+mass = 1.41
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

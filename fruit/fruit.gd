@@ -83,6 +83,8 @@ func apply_fruit_data():
 		return
 
 	# Scaling a RigidBody3D directly is unsupported by physics, so scale its children.
+	mass = data.mass
+
 	var s := Vector3.ONE * get_diameter()
 	mesh.scale = s
 	collision_shape.scale = s

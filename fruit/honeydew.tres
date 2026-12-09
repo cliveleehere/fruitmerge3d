@@ -7,4 +7,5 @@ script = ExtResource("1_6qvbi")
 fruit_name = "honeydew"
 color = Color(0.31764707, 1, 0.27058825, 1)
 size = 512.0
+mass = 22.63
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

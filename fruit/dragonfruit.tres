@@ -7,4 +7,5 @@ script = ExtResource("1_fhorv")
 fruit_name = "dragonfruit"
 color = Color(0.9647059, 0.40392157, 1, 1)
 size = 128.0
+mass = 11.31
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

@@ -7,4 +7,5 @@ script = ExtResource("1_nr48g")
 fruit_name = "pineapple"
 color = Color(1, 1, 0, 1)
 size = 256.0
+mass = 16.0
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
