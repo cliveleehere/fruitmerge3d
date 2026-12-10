@@ -9,6 +9,10 @@ const BASE_DIAMETER := 0.2686
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 ## Group every fruit joins, so others can find all fruits in play.
 const GROUP := &"fruits"
+## The floor clamp (see _integrate_forces) lets a fruit falling faster than
+## this (m/s) dip up to MAX_IMPACT_DIP below the floor, so it can bounce.
+const IMPACT_SPEED := 0.5
+const MAX_IMPACT_DIP := 0.15
 
 @export var data: FruitData
 
@@ -129,7 +133,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 		return
 	var t := state.transform
 	var min_y: float = _field.world_floor_y() + _bottom_depth(t.basis)
-	if t.origin.y < min_y:
+	# A fruit hitting the floor fast dips into it for one step; the solver then
+	# pushes it out and bounces it. Clamping that would cancel the bounce, so
+	# leave shallow fast impacts to the solver.
+	var impact := state.linear_velocity.y < -IMPACT_SPEED and t.origin.y > min_y - MAX_IMPACT_DIP
+	if t.origin.y < min_y and not impact:
 		t.origin.y = min_y
 		state.transform = t
 		var v := state.linear_velocity
