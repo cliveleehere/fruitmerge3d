@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="1_k5sfg"]
 [ext_resource type="ArrayMesh" path="res://fruit/models/apple.tres" id="2_model"]
+[ext_resource type="ConvexPolygonShape3D" path="res://fruit/models/apple_hull.tres" id="3_hull"]
 
 [resource]
 script = ExtResource("1_k5sfg")
@@ -10,4 +11,5 @@ color = Color(0.78, 0.08, 0.09, 1)
 size = 32.0
 mass = 5.66
 mesh = ExtResource("2_model")
+hull = ExtResource("3_hull")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

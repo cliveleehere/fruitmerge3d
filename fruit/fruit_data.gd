@@ -8,6 +8,11 @@ extends Resource
 ## sphere, so the fruit's scaling and sphere collision fit it). When empty, the
 ## fruit is drawn as a sphere in `color`. `color` is still used for the ghost.
 @export var mesh: Mesh
+## Collision shape for `mesh`: its convex hull, baked ahead of time by
+## fruit/models/bake_hulls.gd, because working it out during play stalls the
+## game for a fraction of a second the first time each fruit appears. Rebake
+## after changing a model. When empty, the hull is worked out on first use.
+@export var hull: ConvexPolygonShape3D
 ## Physics mass. Heavier fruits push lighter ones around more. Keep the heaviest
 ## fruit within about 32x the lightest: the physics solver can't keep very light
 ## fruits from being pushed into very heavy ones resting on them (at 1000x, a

@@ -164,10 +164,18 @@ func _bottom_depth(basis: Basis) -> float:
 static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
 	if fruit_data == null or fruit_data.mesh == null:
 		return null
+	if fruit_data.hull:
+		return fruit_data.hull  # Baked ahead of time: no work during play.
 	if not _hull_cache.has(fruit_data.mesh):
-		# Simplified: far fewer points, visually the same at fruit size.
-		_hull_cache[fruit_data.mesh] = fruit_data.mesh.create_convex_shape(true, true)
+		# Not baked: work it out now. This takes 0.1-0.4 s for a detailed model,
+		# so the game stalls the first time this fruit appears.
+		_hull_cache[fruit_data.mesh] = make_hull(fruit_data.mesh)
 	return _hull_cache[fruit_data.mesh]
+
+## Works out the collision hull for a model: its convex hull, simplified to
+## far fewer points (visually the same at fruit size). Slow; see hull_for.
+static func make_hull(model: Mesh) -> ConvexPolygonShape3D:
+	return model.create_convex_shape(true, true)
 
 ## Radius of a sphere that contains the fruit however it is turned (see get_radius).
 static func radius_for(fruit_data: FruitData) -> float:
