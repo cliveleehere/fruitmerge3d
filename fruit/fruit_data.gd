@@ -17,7 +17,9 @@ extends Resource
 ## game for a fraction of a second the first time each fruit appears. Rebake
 ## after changing a model. When empty, the hull is worked out on first use.
 @export var hull: ConvexPolygonShape3D
-## Physics mass. Heavier fruits push lighter ones around more. Keep the heaviest
+## Physics mass. Heavier fruits push lighter ones around more. Set to the cube
+## root of size, so it grows only as fast as the fruit's width (1.175x per
+## step): small fruits can still shove big ones. Keep the heaviest
 ## fruit within about 32x the lightest: the physics solver can't keep very light
 ## fruits from being pushed into very heavy ones resting on them (at 1000x, a
 ## watermelon swallowed whole blueberries in testing).

@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://duru76ghqopr3" path="res://fruit/fruit.gd" id="1_uleoo"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_bounce"]
+friction = 0.3
 bounce = 0.3
 
 [sub_resource type="SphereMesh" id="SphereMesh_uleoo"]

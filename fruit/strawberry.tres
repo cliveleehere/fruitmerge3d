@@ -11,5 +11,5 @@ color = Color(0.8, 0.06, 0.08, 1)
 mesh = ExtResource("2_model")
 hull = ExtResource("3_hull")
 size = 1.622
-mass = 1.27
+mass = 1.17
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
