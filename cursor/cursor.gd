@@ -21,7 +21,8 @@ var _ghost_sphere := SphereMesh.new()
 ## kept far enough from the walls for this fruit to fit exactly under it.
 var next_fruit: FruitData
 
-## The box being dropped into; the line runs from its floor to the top of its walls.
+## The box being dropped into; the line hangs from the top of its walls down to
+## the first fruit below, or the floor.
 var _field: PlayField
 
 ## See-through preview of next_fruit, sitting where it will be dropped.
@@ -42,11 +43,26 @@ func _ready():
 	_create_ghost()
 	_pick_next_fruit()
 
-## Stand the line on the field's floor and make it as tall as the walls.
+## Stand the cursor on the field's floor; the line hangs from the top of the walls.
 func _fit_line_to_field():
 	global_position.y = _field.world_floor_y()
-	_line.mesh.height = _field.height
-	_line.position.y = _field.height * 0.5
+	_update_line_length()
+
+## Run the line from the top of the walls down to the first thing under it:
+## a fruit or the floor. Hidden when something is right at the top.
+func _update_line_length():
+	var top := global_position + Vector3.UP * _field.height
+	var bottom := global_position
+	var query := PhysicsRayQueryParameters3D.create(top, bottom)
+	query.hit_from_inside = true  # A fruit poking up through the top ends the line there.
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var end_y: float = hit.position.y if hit else bottom.y
+	var length := top.y - end_y
+	_line.visible = length > 0.001
+	# The mesh is 1 unit tall: stretch it to length, hanging from the top.
+	# Its dashes are spaced in world units, so stretching doesn't distort them.
+	_line.scale.y = maxf(length, 0.001)
+	_line.position.y = _field.height - length * 0.5
 
 func _create_ghost():
 	_ghost_material = StandardMaterial3D.new()
@@ -98,6 +114,8 @@ func _process(delta):
 	if abs(ray_direction.y) > 0.001:
 		var distance: float = (_field.world_floor_y() - ray_origin.y) / ray_direction.y
 		_move_line_to(ray_origin + ray_direction * distance)
+	# Every frame: fruits move under the line even when the line doesn't.
+	_update_line_length()
 
 func _unhandled_input(event: InputEvent):
 	if event is InputEventMouseButton \
