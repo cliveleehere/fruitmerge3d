@@ -8,8 +8,8 @@
 script = ExtResource("1_eewlj")
 fruit_name = "coconut"
 color = Color(0.4, 0.25, 0.13, 1)
-size = 64.0
-mass = 8.0
+size = 26.623
+mass = 5.16
 mesh = ExtResource("2_model")
 hull = ExtResource("3_hull")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
