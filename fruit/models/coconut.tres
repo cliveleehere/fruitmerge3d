@@ -1,4 +1,4 @@
-[gd_resource type="ArrayMesh" format=4]
+[gd_resource type="ArrayMesh" format=4 uid="uid://8rhogv8gqxsk"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_8tl8v"]
 noise_type = 0

@@ -1,4 +1,4 @@
-[gd_resource type="ArrayMesh" format=4]
+[gd_resource type="ArrayMesh" format=4 uid="uid://hptnjxs65wf8"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nhlpb"]
 vertex_color_use_as_albedo = true
