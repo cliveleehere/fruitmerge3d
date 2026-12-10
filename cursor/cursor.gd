@@ -13,6 +13,7 @@ var _ghost_sphere := SphereMesh.new()
 ## Minimum seconds between two drops. Clicks during the cooldown are ignored,
 ## and the ghost is hidden until the next drop is allowed.
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
+const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
 @onready var _line: MeshInstance3D = $MeshInstance3D
@@ -29,6 +30,16 @@ var _field: PlayField
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
 
+## Fake drop shadow of next_fruit, cast straight down onto the fruits and floor
+## under the line. An invisible cylinder whose shader darkens what's inside it.
+var _shadow: MeshInstance3D
+## Shape shared by all shadow volumes: a cylinder 1 across and 1 tall.
+var _shadow_volume: CylinderMesh
+
+## Dropped fruits still falling, each keeping its own shadow until it first
+## touches a fruit, the floor or a wall: Fruit -> its shadow (MeshInstance3D).
+var _falling := {}
+
 ## Seconds left before the next drop is allowed.
 var _cooldown_left := 0.0
 
@@ -39,6 +50,7 @@ func _ready():
 		set_process(false)
 		set_process_unhandled_input(false)
 		return
+	_create_shadow()
 	_fit_line_to_field()
 	_create_ghost()
 	_pick_next_fruit()
@@ -49,20 +61,83 @@ func _fit_line_to_field():
 	_update_line_length()
 
 ## Run the line from the top of the walls down to the first thing under it:
-## a fruit or the floor. Hidden when something is right at the top.
+## a fruit or the floor, and cast the next fruit's shadow there. Both are
+## hidden when something is right at the top.
 func _update_line_length():
 	var top := global_position + Vector3.UP * _field.height
 	var bottom := global_position
 	var query := PhysicsRayQueryParameters3D.create(top, bottom)
 	query.hit_from_inside = true  # A fruit poking up through the top ends the line there.
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var end_y: float = hit.position.y if hit else bottom.y
-	var length := top.y - end_y
-	_line.visible = length > 0.001
+	var end: Vector3 = hit.position if hit else bottom
+	var length := top.y - end.y
+	var visible_now := length > 0.001
+	_line.visible = visible_now
 	# The mesh is 1 unit tall: stretch it to length, hanging from the top.
 	# Its dashes are spaced in world units, so stretching doesn't distort them.
 	_line.scale.y = maxf(length, 0.001)
 	_line.position.y = _field.height - length * 0.5
+
+	# While a dropped fruit is still falling, its shadow stays as it was and
+	# the next fruit's shadow waits, so the two don't overlap.
+	_shadow.visible = visible_now and next_fruit != null and _falling.is_empty()
+	if _shadow.visible:
+		_place_shadow(_shadow, global_position, Fruit.diameter_for(next_fruit) * 0.5, top.y)
+
+## Fit a shadow volume around a vertical line through `at` (x and z): `radius`
+## wide, from `top_y` down to just under the floor. Everything below `top_y`
+## inside that footprint is darkened.
+func _place_shadow(shadow: MeshInstance3D, at: Vector3, radius: float, top_y: float):
+	var bottom_y := _field.world_floor_y() - 0.05
+	# Pad the cylinder a little so it always encloses the whole footprint.
+	var pad := 0.02
+	shadow.global_transform = Transform3D(
+		Basis.from_scale(Vector3(radius * 2.0 + pad, top_y - bottom_y + pad, radius * 2.0 + pad)),
+		Vector3(at.x, (top_y + bottom_y) * 0.5, at.z))
+	var material: ShaderMaterial = shadow.material_override
+	material.set_shader_parameter("center_xz", Vector2(at.x, at.z))
+	material.set_shader_parameter("radius", radius)
+	material.set_shader_parameter("top_y", top_y)
+	material.set_shader_parameter("bottom_y", bottom_y)
+
+func _create_shadow():
+	_shadow_volume = CylinderMesh.new()
+	_shadow_volume.top_radius = 0.5
+	_shadow_volume.bottom_radius = 0.5
+	_shadow_volume.height = 1.0
+	_shadow_volume.radial_segments = 32
+	_shadow_volume.rings = 1
+	_shadow = _new_shadow()
+	_shadow.name = "DropShadow"
+
+## A hidden shadow volume with its own material, placed in world space.
+func _new_shadow() -> MeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = SHADOW_SHADER
+	var shadow := MeshInstance3D.new()
+	shadow.mesh = _shadow_volume
+	shadow.material_override = material
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.top_level = true  # Doesn't move with the cursor.
+	shadow.visible = false
+	add_child(shadow)
+	return shadow
+
+## Keep each falling fruit's shadow under it, ending just below the fruit so
+## the fruit itself isn't darkened.
+func _update_falling_shadows():
+	for fruit: Fruit in _falling:
+		var bottom := fruit.global_position.y - Fruit.rest_height_for(fruit.data)
+		var shadow: MeshInstance3D = _falling[fruit]
+		_place_shadow(shadow, fruit.global_position, fruit.get_diameter() * 0.5, bottom)
+		shadow.visible = true
+
+## The fruit has landed (or merged away): remove its shadow.
+func _end_falling_shadow(fruit: Fruit):
+	if not _falling.has(fruit):
+		return
+	_falling[fruit].queue_free()
+	_falling.erase(fruit)
 
 func _create_ghost():
 	_ghost_material = StandardMaterial3D.new()
@@ -115,6 +190,7 @@ func _process(delta):
 		var distance: float = (_field.world_floor_y() - ray_origin.y) / ray_direction.y
 		_move_line_to(ray_origin + ray_direction * distance)
 	# Every frame: fruits move under the line even when the line doesn't.
+	_update_falling_shadows()
 	_update_line_length()
 
 func _unhandled_input(event: InputEvent):
@@ -135,6 +211,11 @@ func spawn_fruit():
 	get_tree().current_scene.add_child(fruit)
 	# Drop the fruit exactly on the line, its bottom at the top of the line.
 	fruit.global_position = global_position + Vector3.UP * (_field.height + Fruit.rest_height_for(fruit.data))
+	# Its shadow stays the same until it first touches something.
+	_falling[fruit] = _new_shadow()
+	fruit.body_entered.connect(func(_body): _end_falling_shadow(fruit), CONNECT_ONE_SHOT)
+	fruit.tree_exiting.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
+	_update_falling_shadows()
 
 	_cooldown_left = spawn_cooldown
 	_pick_next_fruit()  # Also hides the ghost while the cooldown runs.
