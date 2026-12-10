@@ -9,7 +9,7 @@ extends Resource
 ## widths, so smaller fruits can fall off more gently than larger ones.
 
 ## How many of the smallest fruits can always be dropped.
-@export var base_count := 5
+@export var base_count := 3
 ## Width of the curve on the side of fruits smaller than the middle one, as a
 ## fraction of the number of choices (the standard deviation of that half).
 ## Larger = small fruits stay more common.
