@@ -1,6 +1,7 @@
 // World-space grid for the play field's floor and walls.
 // Lines are placed by world position, so squares are the same real size on
-// every surface and line up with the box edges (walls at +-1, floor at 0).
+// every surface and line up with the floor (at 0) and the walls when they
+// stand on a line.
 shader_type spatial;
 
 uniform vec3 base_color : source_color = vec3(0.78);
@@ -13,6 +14,8 @@ uniform float minor_width = 1.0;
 uniform float major_width = 2.5;
 // How dark thin lines are compared to thick ones (0 = invisible, 1 = same).
 uniform float minor_strength : hint_range(0.0, 1.0) = 0.5;
+// How dark thick lines are (0 = none: every line is a thin one, as on the floor).
+uniform float major_strength : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -41,6 +44,6 @@ float grid(vec3 p, vec3 n, float spacing, float width) {
 void fragment() {
 	vec3 n = normalize(world_normal);
 	float minor = grid(world_pos, n, minor_spacing, minor_width) * minor_strength;
-	float major = grid(world_pos, n, major_spacing, major_width);
+	float major = grid(world_pos, n, major_spacing, major_width) * major_strength;
 	ALBEDO = mix(base_color, line_color, max(minor, major));
 }

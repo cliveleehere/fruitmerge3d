@@ -2,8 +2,8 @@ class_name Fruit extends RigidBody3D
 
 ## Diameter (in world units) of a fruit whose data.size is 1.
 ## Size is treated as volume, so diameter grows with the cube root of size.
-## Each fruit is 1.2x wider than the one before (size x1.728), which puts the
-## watermelon at about 1.66 across, as big as the play field comfortably holds.
+## Each fruit is 1.175x wider than the one before (size x1.622), which puts the
+## watermelon at about 1.35 across, as big as the 1.5-wide play field holds.
 const BASE_DIAMETER := 0.2686
 ## The single ordered list of fruits, smallest to largest. Merges step up this list.
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")

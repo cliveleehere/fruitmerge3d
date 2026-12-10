@@ -8,8 +8,8 @@
 script = ExtResource("1_nr48g")
 fruit_name = "pineapple"
 color = Color(0.86, 0.62, 0.18, 1)
-size = 79.497
-mass = 8.92
+size = 47.963
+mass = 6.93
 mesh = ExtResource("2_model")
 hull = ExtResource("3_hull")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

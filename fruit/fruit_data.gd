@@ -4,8 +4,8 @@ extends Resource
 @export var fruit_name: String
 @export var color: Color
 ## Volume relative to the smallest fruit: the diameter is Fruit.BASE_DIAMETER
-## times the cube root of this. Each fruit in the catalog is 1.728x the one
-## before (1.2x wider), so a merge makes a fruit a little smaller than the two
+## times the cube root of this. Each fruit in the catalog is 1.622x the one
+## before (1.175x wider), so a merge makes a fruit a little smaller than the two
 ## it replaces.
 @export var size: float = 1.0
 ## Optional 3D model, 1 unit across and centered on the origin (like the default
