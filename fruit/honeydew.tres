@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="FruitData" format=3 uid="uid://bw4ldf2yupfvu"]
 
 [ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/fruit_data.gd" id="1_6qvbi"]
+[ext_resource type="ArrayMesh" path="res://fruit/models/honeydew.tres" id="2_model"]
 
 [resource]
 script = ExtResource("1_6qvbi")
 fruit_name = "honeydew"
-color = Color(0.31764707, 1, 0.27058825, 1)
+color = Color(0.78, 0.86, 0.56, 1)
 size = 512.0
 mass = 22.63
+mesh = ExtResource("2_model")
 metadata/_custom_type_script = "uid://bhhml2qmmhiyr"
