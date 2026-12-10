@@ -13,11 +13,11 @@ extends Resource
 ## Width of the curve on the side of fruits smaller than the middle one, as a
 ## fraction of the number of choices (the standard deviation of that half).
 ## Larger = small fruits stay more common.
-@export_range(0.05, 2.0, 0.01) var spread_small := 1.5
+@export_range(0.05, 2.0, 0.01) var spread_small := 1.25
 ## Width of the curve on the side of fruits larger than the middle one, as a
 ## fraction of the number of choices. Smaller = large fruits become rare faster.
 ## Set both spreads equal for a symmetric bell curve.
-@export_range(0.05, 2.0, 0.01) var spread_large := 0.2
+@export_range(0.05, 2.0, 0.01) var spread_large := 0.175
 
 var _rng := RandomNumberGenerator.new()
 
