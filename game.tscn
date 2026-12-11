@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://cgsybu5k65260" path="res://cursor/cursor.tscn" id="2_e2o6t"]
 [ext_resource type="Script" uid="uid://cxeh26or5eqgn" path="res://camera/orbit_camera.gd" id="3_orbit"]
 [ext_resource type="Script" path="res://fruit/model_warmup.gd" id="4_warmup"]
+[ext_resource type="Script" path="res://game/overflow_detector.gd" id="5_overflow"]
+[ext_resource type="Script" path="res://game/game_over.gd" id="6_game_over"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -24,3 +26,11 @@ script = ExtResource("3_orbit")
 
 [node name="ModelWarmup" type="Node3D" parent="." unique_id=1873402561]
 script = ExtResource("4_warmup")
+
+[node name="OverflowDetector" type="Node" parent="."]
+script = ExtResource("5_overflow")
+
+[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor")]
+script = ExtResource("6_game_over")
+detector = NodePath("../OverflowDetector")
+cursor = NodePath("../Cursor")

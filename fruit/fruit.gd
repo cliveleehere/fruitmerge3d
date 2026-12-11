@@ -27,6 +27,11 @@ const NEAR_TOUCH := 0.035
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
 
+## Set once this fruit has touched something (or was made by a merge, so is
+## already in the pile). A dropped fruit starts above the walls, so it only
+## counts towards overflowing the box once it has landed.
+var landed := false
+
 ## The box this fruit is in; gives the floor height and wall positions.
 var _field: PlayField
 
@@ -49,7 +54,7 @@ func _ready():
 	# fruit whose list is full doesn't hear of new touches: keep it roomy.
 	contact_monitor = true
 	max_contacts_reported = 32
-	body_entered.connect(func(body): _try_merge(body as Fruit))
+	body_entered.connect(_on_body_entered)
 	# Fruits that look like they touch but rest just apart: check on settling.
 	sleeping_state_changed.connect(_on_sleeping_state_changed)
 
@@ -62,6 +67,10 @@ static func largest_index_in_play(tree: SceneTree) -> int:
 		if fruit and not fruit.merging:
 			largest = maxi(largest, CATALOG.index_of(fruit.data))
 	return largest
+
+func _on_body_entered(body: Node):
+	landed = true
+	_try_merge(body as Fruit)
 
 ## Start merging with `other` if it is the same fruit and neither is already
 ## merging. Returns whether a merge started.
@@ -102,6 +111,7 @@ func _merge_with(other: Fruit):
 
 	var merged: Fruit = load(scene_file_path).instantiate()
 	merged.data = next
+	merged.landed = true
 	get_parent().add_child(merged)
 
 	# Place the new fruit between the two, kept inside the walls and above the floor.
@@ -182,6 +192,16 @@ static func diameter_for(fruit_data: FruitData) -> float:
 ## inside the walls.
 func get_radius() -> float:
 	return radius_for(data)
+
+## World height of the fruit's highest point.
+func top_y() -> float:
+	if _hull_points.is_empty():
+		return global_position.y + get_diameter() * 0.5  # Sphere.
+	var b := global_basis
+	var top := -INF
+	for p in _hull_points:
+		top = maxf(top, (b * p).y)
+	return global_position.y + top
 
 ## How far below its center the fruit's lowest point is, when turned by `basis`.
 func _bottom_depth(basis: Basis) -> float:

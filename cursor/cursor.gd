@@ -193,6 +193,12 @@ func _process(delta):
 	_update_falling_shadows()
 	_update_line_length()
 
+## Stop following the mouse and dropping fruit, and hide (at game over).
+func stop():
+	set_process(false)
+	set_process_unhandled_input(false)
+	visible = false
+
 func _unhandled_input(event: InputEvent):
 	if event is InputEventMouseButton \
 			and event.button_index == MOUSE_BUTTON_LEFT \
