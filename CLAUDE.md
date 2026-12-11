@@ -21,6 +21,11 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 - Rebake collision hulls after any model change:
   `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
 
+- After adding a new `class_name` (or a new script/shader), rescan the project
+  so the class is registered and `.uid` files are generated; until then,
+  command-line runs fail with "Identifier not declared":
+  `<godot> --headless --path . --import`
+
 There are no automated tests. The VS Code launch config uses the godot-tools
 extension (`.vscode/`, gitignored).
 
@@ -43,12 +48,15 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
-| `game/game_over.gd` | Stops the cursor, shows the overlay, reloads the scene on click/key. |
+| `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score out from the screen centre, reloads the scene on click/key. |
+| `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text. |
 | `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
 | `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField. |
 
 UI and helper nodes build their contents in code (`_build()`), not in scenes.
+Don't put a Control whose scale/rotation you animate inside a Container: the
+container resets both when it lays the control out.
 
 ## How things fit together
 

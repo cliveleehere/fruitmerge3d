@@ -161,7 +161,7 @@ func _build(count: int):
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(column)
-	column.add_child(_make_label("Next", 18))
+	column.add_child(FruityText.make("Next", 20))
 
 	_queue_area = Control.new()
 	_queue_area.custom_minimum_size = Vector2(slot_size, _slot_position(count).y - slot_gap)
@@ -217,13 +217,3 @@ func _build_view(slot: Slot) -> SubViewport:
 	slot.model.rotation.y = randf() * TAU
 	view.add_child(slot.model)
 	return view
-
-func _make_label(text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

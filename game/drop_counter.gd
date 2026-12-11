@@ -7,7 +7,7 @@ extends CanvasLayer
 ## Gap between the panel and the screen corner, in pixels.
 @export_range(0, 200) var margin := 16
 
-var _count_label: Label
+var _count_label: RichTextLabel
 
 func _ready():
 	_build()
@@ -19,7 +19,7 @@ func _ready():
 	_show(cursor.drop_count)
 
 func _show(count: int):
-	_count_label.text = str(count)
+	FruityText.set_text(_count_label, str(count))
 
 func _build():
 	var panel := PanelContainer.new()
@@ -37,16 +37,6 @@ func _build():
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.custom_minimum_size.x = 100  # Keeps the panel steady as the number grows.
 	panel.add_child(column)
-	column.add_child(_make_label("Dropped", 18))
-	_count_label = _make_label("0", 40)
+	column.add_child(FruityText.make("Dropped", 20))
+	_count_label = FruityText.make("0", 44)
 	column.add_child(_count_label)
-
-func _make_label(text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
