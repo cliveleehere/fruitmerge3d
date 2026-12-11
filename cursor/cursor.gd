@@ -2,6 +2,9 @@ extends Node3D
 ## The drop line: follows the mouse over the play field, shows a ghost of the
 ## next fruit at its top, and drops that fruit on left click.
 
+## A new next fruit has been chosen (null if the picker has none).
+signal next_fruit_changed(fruit: FruitData)
+
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 ## Ghost shape for fruits without a model; same size as Fruit.tscn's sphere.
 var _ghost_sphere := SphereMesh.new()
@@ -158,6 +161,7 @@ func _create_ghost():
 func _pick_next_fruit():
 	next_fruit = picker.pick(Fruit.largest_index_in_play(get_tree()))
 	_update_ghost()
+	next_fruit_changed.emit(next_fruit)
 
 func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0

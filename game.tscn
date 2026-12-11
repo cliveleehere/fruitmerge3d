@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://game/overflow_detector.gd" id="5_overflow"]
 [ext_resource type="Script" path="res://game/game_over.gd" id="6_game_over"]
 [ext_resource type="Script" path="res://game/overflow_warning.gd" id="7_warning"]
+[ext_resource type="Script" path="res://game/next_fruit_panel.gd" id="8_next_panel"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -34,6 +35,10 @@ script = ExtResource("5_overflow")
 [node name="OverflowWarning" type="Node3D" parent="." node_paths=PackedStringArray("detector")]
 script = ExtResource("7_warning")
 detector = NodePath("../OverflowDetector")
+
+[node name="NextFruitPanel" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor")]
+script = ExtResource("8_next_panel")
+cursor = NodePath("../Cursor")
 
 [node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor")]
 script = ExtResource("6_game_over")
