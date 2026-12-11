@@ -13,12 +13,16 @@ const GROUP := &"fruits"
 ## this (m/s) dip up to MAX_IMPACT_DIP below the floor, so it can bounce.
 const IMPACT_SPEED := 0.5
 const MAX_IMPACT_DIP := 0.15
+## Fruits this close (as a share of the diameter) count as touching for a
+## merge. The collision hull sits a little inside the visible model (by about
+## 1.7% of the diameter), so two fruits can look like they touch while their
+## hulls are up to about this far apart. Checked when a fruit settles.
+const NEAR_TOUCH := 0.035
 
 @export var data: FruitData
 
 @onready var mesh: MeshInstance3D = $MeshInstance3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
-@onready var area: Area3D = $Area3D
 
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
@@ -40,10 +44,14 @@ func _ready():
 	if _field == null:
 		push_warning("Fruit: no PlayField in the scene; floor and wall limits are off.")
 	apply_fruit_data()
-	# Report body contacts so we can detect touching fruits.
+	# Report body contacts so we can detect touching fruits. The limit counts
+	# contact points, not bodies (resting on the floor alone can take 4), and a
+	# fruit whose list is full doesn't hear of new touches: keep it roomy.
 	contact_monitor = true
-	max_contacts_reported = 8
-	body_entered.connect(_on_body_entered)
+	max_contacts_reported = 32
+	body_entered.connect(func(body): _try_merge(body as Fruit))
+	# Fruits that look like they touch but rest just apart: check on settling.
+	sleeping_state_changed.connect(_on_sleeping_state_changed)
 
 ## Catalog position of the largest fruit in play, or -1 if there is none.
 ## Fruits already used up by a merge don't count.
@@ -55,18 +63,34 @@ static func largest_index_in_play(tree: SceneTree) -> int:
 			largest = maxi(largest, CATALOG.index_of(fruit.data))
 	return largest
 
-func _on_body_entered(body: Node):
-	var other := body as Fruit
-	if other == null or merging or other.merging:
-		return
+## Start merging with `other` if it is the same fruit and neither is already
+## merging. Returns whether a merge started.
+func _try_merge(other: Fruit) -> bool:
+	if other == null or other == self or merging or other.merging:
+		return false
 	if data == null or other.data != data:
-		return
-	# Both fruits get this signal; let only one of them perform the merge.
-	if get_instance_id() > other.get_instance_id():
-		return
+		return false
+	# Both fruits may notice the touch: whichever does first performs the merge,
+	# and marking both as merging makes the other one ignore it.
 	merging = true
 	other.merging = true
 	_merge_with.call_deferred(other)
+	return true
+
+## When this fruit comes to rest, merge with a same fruit it is resting just
+## apart from: close enough that the models look like they touch, but the
+## collision shapes never did, so no contact was ever reported.
+func _on_sleeping_state_changed():
+	if not sleeping or merging:
+		return
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = collision_shape.shape
+	query.transform = collision_shape.global_transform
+	query.margin = get_diameter() * NEAR_TOUCH  # Grows the shape by this much.
+	query.exclude = [get_rid()]
+	for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
+		if _try_merge(hit.collider as Fruit):
+			return
 
 func _merge_with(other: Fruit):
 	var next: FruitData = CATALOG.next_of(data)
@@ -102,7 +126,6 @@ func apply_fruit_data():
 	var s := Vector3.ONE * d
 	mesh.scale = s
 	collision_shape.scale = s
-	area.scale = s
 
 	if data.mesh:
 		# A model brings its own materials.

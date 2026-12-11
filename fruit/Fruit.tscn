@@ -10,8 +10,6 @@ bounce = 0.3
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_a7lcc"]
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_gn1o8"]
-
 [node name="Fruit" type="RigidBody3D" unique_id=1378029595]
 physics_material_override = SubResource("PhysicsMaterial_bounce")
 script = ExtResource("1_uleoo")
@@ -22,8 +20,3 @@ mesh = SubResource("SphereMesh_uleoo")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2127807050]
 shape = SubResource("SphereShape3D_a7lcc")
-
-[node name="Area3D" type="Area3D" parent="." unique_id=1888902336]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=86435560]
-shape = SubResource("SphereShape3D_gn1o8")
