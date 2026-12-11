@@ -1,10 +1,12 @@
 extends Node3D
 ## The drop line: follows the mouse over the play field (or moves with WASD),
 ## shows a ghost of the next fruit at its top, and drops that fruit on left
-## click or Space (the drop_fruit action).
+## click or Space (the drop_fruit action). Keeps the queue of fruits after it.
 
-## A new next fruit has been chosen (null if the picker has none).
-signal next_fruit_changed(fruit: FruitData)
+## The queue after next_fruit changed (see `upcoming`). `advanced` is true when
+## it moved along after a drop (its first fruit became next_fruit and a new one
+## joined the end), false when it was first filled.
+signal upcoming_changed(fruits: Array, advanced: bool)
 ## A fruit was dropped; `count` is how many have been dropped this game.
 signal fruit_dropped(count: int)
 
@@ -28,6 +30,8 @@ var _ghost_sphere := SphereMesh.new()
 ## How fast the WASD keys move the line across the floor, in world units per
 ## second.
 @export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
+## How many fruits are queued after the one on the line.
+@export_range(1, 5) var upcoming_count := 3
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
@@ -36,6 +40,10 @@ const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 ## The fruit the next click will drop. Chosen in advance so the line can be
 ## kept far enough from the walls for this fruit to fit exactly under it.
 var next_fruit: FruitData
+
+## The fruits queued after next_fruit, upcoming_count of them, in order. Each is
+## picked when it joins the end of the queue.
+var upcoming: Array[FruitData] = []
 
 ## The box being dropped into; the line hangs from drop_height above its walls
 ## down to the first fruit below, or the floor.
@@ -49,6 +57,10 @@ var _ghost: MeshInstance3D
 var _ghost_current: Array = []
 ## For fruits without a model, shown as a plain sphere in the fruit's colour.
 var _ghost_sphere_material: StandardMaterial3D
+## How much of the ghost shows, from 0 to 1, on top of its usual opacity. The
+## queue panel lowers it while the new next fruit flies in from the queue, and
+## raises it as the fruit arrives.
+var ghost_reveal := 1.0
 
 ## Fake drop shadow of next_fruit, cast straight down onto the fruits and floor
 ## under the line. An invisible cylinder whose shader darkens what's inside it.
@@ -81,7 +93,7 @@ func _ready():
 	_create_shadow()
 	_fit_line_to_field()
 	_create_ghost()
-	_pick_next_fruit()
+	_advance_queue(false)
 
 ## Height of the top of the line (where fruits are dropped from) above the floor,
 ## which is where the cursor stands.
@@ -180,10 +192,28 @@ func _create_ghost():
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
 
-func _pick_next_fruit():
-	next_fruit = picker.pick(Fruit.largest_index_in_play(get_tree()))
+## Make the first queued fruit the next one, top the queue up to
+## upcoming_count, and show the changes. `advanced`: see upcoming_changed.
+func _advance_queue(advanced: bool):
+	next_fruit = upcoming.pop_front() if not upcoming.is_empty() else _pick()
+	while upcoming.size() < upcoming_count:
+		upcoming.append(_pick())
 	_update_ghost()
-	next_fruit_changed.emit(next_fruit)
+	upcoming_changed.emit(upcoming.duplicate(), advanced)
+
+func _pick() -> FruitData:
+	return picker.pick(Fruit.largest_index_in_play(get_tree()))
+
+## Where the ghost is drawn on screen: a square around its center, as wide as
+## the fruit looks from the camera, in pixels.
+func ghost_screen_rect() -> Rect2:
+	var center := _ghost.global_position
+	var depth := -(camera.global_transform.affine_inverse() * center).z
+	var world_per_pixel := 2.0 * depth * tan(deg_to_rad(camera.fov) * 0.5) \
+			/ get_viewport().get_visible_rect().size.y
+	var width := Fruit.diameter_for(next_fruit) / world_per_pixel
+	var at := camera.unproject_position(center)
+	return Rect2(at - Vector2.ONE * width * 0.5, Vector2.ONE * width)
 
 func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0
@@ -207,14 +237,15 @@ func _update_ghost():
 		_ghost.material_override = _ghost_sphere_material
 		_ghost_current = [_ghost_sphere_material]
 	_update_ghost_opacity()
-	var d := Fruit.diameter_for(next_fruit)
-	_ghost.scale = Vector3.ONE * d
+	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
 	_ghost.position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit), 0)
 
-## Full ghost when the next drop is allowed, dimmed during the cooldown.
+## Full ghost when the next drop is allowed, dimmed during the cooldown, and
+## scaled by ghost_reveal.
 func _update_ghost_opacity():
 	var alpha := ghost_alpha if can_spawn() else cooldown_ghost_alpha
+	alpha *= ghost_reveal
 	for material: BaseMaterial3D in _ghost_current:
 		material.albedo_color.a = alpha
 
@@ -226,9 +257,8 @@ func _move_line_to(pos: Vector3):
 	global_position.z = clamped.z
 
 func _process(delta):
-	if _cooldown_left > 0.0:
-		_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-		_update_ghost_opacity()
+	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+	_update_ghost_opacity()  # Follows the cooldown and ghost_reveal.
 
 	if _mouse_moved:
 		_mouse_moved = false
@@ -298,6 +328,6 @@ func spawn_fruit():
 	fruit_dropped.emit(drop_count)
 
 	_cooldown_left = spawn_cooldown
-	_pick_next_fruit()  # Also dims the ghost while the cooldown runs.
+	_advance_queue(true)  # Also dims the ghost while the cooldown runs.
 	# The new next fruit may be bigger: pull the line in so it still fits.
 	_move_line_to(global_position)

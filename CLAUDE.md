@@ -33,7 +33,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 |---|---|
 | `game.tscn` | Main scene: instances the level and cursor, lights, camera, and the game nodes below. Cross-node references are `@export` NodePaths set here. |
 | `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box. `half_width = 0.75`, `height = 2.0`. Grid shader on floor/walls. |
-| `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click with a cooldown. Emits `next_fruit_changed`. |
+| `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click with a cooldown. `next_fruit` is the one on the line; `upcoming` is the queue after it (`upcoming_count` fruits, each picked when it joins). Emits `upcoming_changed(fruits, advanced)`. `ghost_reveal` / `ghost_screen_rect()` let the queue panel hand its flying fruit over to the ghost. |
 | `fruit/fruit.gd`, `Fruit.tscn` | `Fruit` (RigidBody3D): sizing, merging, landing detection, floor clamp, hull helpers. |
 | `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
 | `fruit/fruit_catalog.gd`, `fruit_catalog.tres` | `FruitCatalog`: the single ordered list, smallest to largest (blueberry → watermelon, 11 fruits). Accessed as `Fruit.CATALOG`. |
@@ -44,7 +44,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
 | `game/game_over.gd` | Stops the cursor, shows the overlay, reloads the scene on click/key. |
-| `game/next_fruit_panel.gd` | Top-right UI panel: the next fruit turning in its own SubViewport world. |
+| `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
 | `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField. |
 
