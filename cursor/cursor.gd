@@ -1,6 +1,7 @@
 extends Node3D
-## The drop line: follows the mouse over the play field, shows a ghost of the
-## next fruit at its top, and drops that fruit on left click.
+## The drop line: follows the mouse over the play field (or moves with WASD),
+## shows a ghost of the next fruit at its top, and drops that fruit on left
+## click or Space (the drop_fruit action).
 
 ## A new next fruit has been chosen (null if the picker has none).
 signal next_fruit_changed(fruit: FruitData)
@@ -22,6 +23,9 @@ var _ghost_sphere := SphereMesh.new()
 ## How far above the top of the walls the line starts and fruits are dropped
 ## from, in world units.
 @export_range(0.0, 1.0, 0.01) var drop_height := 0.15
+## How fast the WASD keys move the line across the floor, in world units per
+## second.
+@export_range(0.1, 5.0, 0.05) var key_move_speed := 1.0
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
@@ -57,6 +61,10 @@ var _falling := {}
 
 ## Seconds left before the next drop is allowed.
 var _cooldown_left := 0.0
+
+## Set when the mouse moves. The line jumps to the mouse only then, so it
+## stays where the keys put it while the mouse is still.
+var _mouse_moved := false
 
 func _ready():
 	_field = PlayField.find(get_tree())
@@ -217,25 +225,48 @@ func _process(delta):
 		_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 		_update_ghost_opacity()
 
-	# Follow the point where the mouse ray meets the floor plane.
+	if _mouse_moved:
+		_mouse_moved = false
+		_follow_mouse()
+	_move_with_keys(delta)
+	# Every frame: fruits move under the line even when the line doesn't.
+	_update_falling_shadows()
+	_update_line_length()
+
+## Move the line to the point where the mouse ray meets the floor plane.
+func _follow_mouse():
 	var mouse_pos := get_viewport().get_mouse_position()
 	var ray_origin := camera.project_ray_origin(mouse_pos)
 	var ray_direction := camera.project_ray_normal(mouse_pos)
 	if abs(ray_direction.y) > 0.001:
 		var distance: float = (_field.world_floor_y() - ray_origin.y) / ray_direction.y
 		_move_line_to(ray_origin + ray_direction * distance)
-	# Every frame: fruits move under the line even when the line doesn't.
-	_update_falling_shadows()
-	_update_line_length()
 
-## Stop following the mouse and dropping fruit, and hide (at game over).
+## Move the line with the cursor_* actions (WASD), relative to the camera:
+## forward is away from the camera and right is the camera's right, both kept
+## level with the floor.
+func _move_with_keys(delta: float):
+	var input := Input.get_vector(&"cursor_left", &"cursor_right", &"cursor_forward", &"cursor_back")
+	if input == Vector2.ZERO:
+		return
+	var view := camera.global_basis
+	var right := Vector3(view.x.x, 0.0, view.x.z).normalized()
+	var forward := Vector3(-view.z.x, 0.0, -view.z.z).normalized()
+	var step := (right * input.x - forward * input.y) * key_move_speed * delta
+	_move_line_to(global_position + step)
+
+## Stop moving and dropping fruit, and hide (at game over).
 func stop():
 	set_process(false)
 	set_process_unhandled_input(false)
 	visible = false
 
 func _unhandled_input(event: InputEvent):
-	if event is InputEventMouseButton \
+	if event is InputEventMouseMotion:
+		_mouse_moved = true
+	elif event.is_action_pressed(&"drop_fruit"):
+		spawn_fruit()
+	elif event is InputEventMouseButton \
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and event.pressed:
 		spawn_fruit()

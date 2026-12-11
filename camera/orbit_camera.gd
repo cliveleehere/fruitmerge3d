@@ -1,6 +1,7 @@
 extends Camera3D
 ## Orbits the play field while the right mouse button is held, and zooms with
-## the mouse wheel.
+## the mouse wheel. Keys do the same while held: [ and ] orbit
+## (camera_rotate_left/right), + and - zoom (camera_zoom_in/out).
 ## If the scene has a PlayField, the camera orbits the box's center and backs
 ## off far enough to keep the whole box in view, so it follows the box's size.
 ## The starting angle comes from where the camera is placed in the scene.
@@ -27,6 +28,12 @@ extends Camera3D
 @export_range(0.01, 0.5, 0.01) var zoom_step := 0.1
 ## How quickly the camera catches up with the zoom; higher is snappier.
 @export_range(1.0, 30.0, 0.5) var zoom_smoothing := 12.0
+
+@export_group("Keys")
+## How fast [ and ] orbit the camera, in degrees per second.
+@export_range(10.0, 360.0, 5.0) var key_rotate_speed := 90.0
+## How fast + and - zoom, in wheel notches per second.
+@export_range(0.5, 20.0, 0.5) var key_zoom_speed := 6.0
 
 var _yaw := 0.0
 var _pitch := 0.0
@@ -88,12 +95,24 @@ func _zoom(notches: float):
 		_min_distance, _max_distance)
 
 func _process(delta: float):
+	_handle_keys(delta)
 	if is_equal_approx(_distance, _target_distance):
 		return
 	_distance = lerpf(_distance, _target_distance, 1.0 - exp(-zoom_smoothing * delta))
 	if absf(_distance - _target_distance) < 0.0005:
 		_distance = _target_distance
 	_update_transform()
+
+## Orbit and zoom while the keys are held.
+func _handle_keys(delta: float):
+	var turn := Input.get_axis(&"camera_rotate_left", &"camera_rotate_right")
+	if turn != 0.0:
+		# The same way round as dragging the mouse left or right.
+		_yaw -= turn * deg_to_rad(key_rotate_speed) * delta
+		_update_transform()
+	var zoom := Input.get_axis(&"camera_zoom_in", &"camera_zoom_out")
+	if zoom != 0.0:
+		_zoom(zoom * key_zoom_speed * delta)
 
 func _update_transform():
 	var offset := Vector3(
