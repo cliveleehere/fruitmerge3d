@@ -5,6 +5,8 @@ extends Node3D
 
 ## A new next fruit has been chosen (null if the picker has none).
 signal next_fruit_changed(fruit: FruitData)
+## A fruit was dropped; `count` is how many have been dropped this game.
+signal fruit_dropped(count: int)
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 ## Ghost shape for fruits without a model; same size as Fruit.tscn's sphere.
@@ -65,6 +67,9 @@ var _cooldown_left := 0.0
 ## Set when the mouse moves. The line jumps to the mouse only then, so it
 ## stays where the keys put it while the mouse is still.
 var _mouse_moved := false
+
+## How many fruits have been dropped this game: the score.
+var drop_count := 0
 
 func _ready():
 	_field = PlayField.find(get_tree())
@@ -288,6 +293,9 @@ func spawn_fruit():
 	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	fruit.tree_exiting.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	_update_falling_shadows()
+
+	drop_count += 1
+	fruit_dropped.emit(drop_count)
 
 	_cooldown_left = spawn_cooldown
 	_pick_next_fruit()  # Also dims the ghost while the cooldown runs.

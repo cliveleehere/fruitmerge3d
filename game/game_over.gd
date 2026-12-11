@@ -1,5 +1,6 @@
 extends CanvasLayer
-## When the box overflows: stops the cursor and shows a game-over message.
+## When the box overflows: stops the cursor and shows a game-over message with
+## the score (fruits dropped).
 ## A click or key press then starts a new game.
 
 @export var detector: OverflowDetector
@@ -9,6 +10,7 @@ extends CanvasLayer
 @export_range(0.0, 3.0, 0.1) var restart_delay := 0.75
 
 var _restart_allowed := false
+var _label: Label
 
 func _ready():
 	visible = false
@@ -24,20 +26,21 @@ func _build():
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
-	var label := Label.new()
-	label.text = "Game over\n\nClick to play again"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.add_theme_font_size_override("font_size", 48)
-	label.add_theme_constant_override("outline_size", 10)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(label)
+	_label = Label.new()
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_label.add_theme_font_size_override("font_size", 48)
+	_label.add_theme_constant_override("outline_size", 10)
+	_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_label)
 
 func _on_overflowed():
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
+	var score := "Fruits dropped: %d\n\n" % cursor.drop_count if cursor and "drop_count" in cursor else ""
+	_label.text = "Game over\n\n%sClick to play again" % score
 	visible = true
 	await get_tree().create_timer(restart_delay).timeout
 	_restart_allowed = true

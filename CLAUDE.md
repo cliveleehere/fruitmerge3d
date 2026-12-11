@@ -45,6 +45,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
 | `game/game_over.gd` | Stops the cursor, shows the overlay, reloads the scene on click/key. |
 | `game/next_fruit_panel.gd` | Top-right UI panel: the next fruit turning in its own SubViewport world. |
+| `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
 | `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField. |
 
 UI and helper nodes build their contents in code (`_build()`), not in scenes.
