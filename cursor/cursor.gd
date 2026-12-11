@@ -8,10 +8,13 @@ var _ghost_sphere := SphereMesh.new()
 
 ## Decides which fruit comes next.
 @export var picker: FruitPicker = FruitPicker.new()
-## Opacity of the ghost preview of the next fruit.
-@export_range(0.0, 1.0) var ghost_alpha := 0.35
+## Opacity of the ghost preview of the next fruit when it can be dropped.
+@export_range(0.0, 1.0) var ghost_alpha := 0.8
+## Opacity of the ghost during the cooldown after a drop: dimmed rather than
+## hidden, so the next fruit is always on show.
+@export_range(0.0, 1.0) var cooldown_ghost_alpha := 0.3
 ## Minimum seconds between two drops. Clicks during the cooldown are ignored,
-## and the ghost is hidden until the next drop is allowed.
+## and the ghost is dimmed until the next drop is allowed.
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
@@ -26,9 +29,14 @@ var next_fruit: FruitData
 ## the first fruit below, or the floor.
 var _field: PlayField
 
-## See-through preview of next_fruit, sitting where it will be dropped.
+## See-through preview of next_fruit, sitting where it will be dropped. It
+## shows the fruit's own model and colours, so fruits are easy to tell apart.
 var _ghost: MeshInstance3D
-var _ghost_material: StandardMaterial3D
+## The materials the ghost is drawn with now, whose opacity changes with the
+## cooldown.
+var _ghost_current: Array = []
+## For fruits without a model, shown as a plain sphere in the fruit's colour.
+var _ghost_sphere_material: StandardMaterial3D
 
 ## Fake drop shadow of next_fruit, cast straight down onto the fruits and floor
 ## under the line. An invisible cylinder whose shader darkens what's inside it.
@@ -140,11 +148,10 @@ func _end_falling_shadow(fruit: Fruit):
 	_falling.erase(fruit)
 
 func _create_ghost():
-	_ghost_material = StandardMaterial3D.new()
-	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_sphere_material = StandardMaterial3D.new()
+	Fruit.make_see_through(_ghost_sphere_material)
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "Ghost"
-	_ghost.material_override = _ghost_material
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
 
@@ -156,19 +163,34 @@ func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0
 
 func _update_ghost():
-	_ghost.visible = can_spawn()
+	_ghost.visible = next_fruit != null
 	if next_fruit == null:
 		return
-	# The fruit's model if it has one, else a sphere; both are 1 unit across,
-	# so the same scale applies.
-	_ghost.mesh = next_fruit.mesh if next_fruit.mesh else _ghost_sphere
+	# The fruit's model (with see-through copies of its own materials) if it has
+	# one, else a sphere in the fruit's colour; both are 1 unit across, so the
+	# same scale applies.
+	if next_fruit.mesh:
+		_ghost.mesh = next_fruit.mesh
+		_ghost.material_override = null
+		_ghost_current = Fruit.see_through_materials(next_fruit.mesh)
+		for i in _ghost_current.size():
+			_ghost.set_surface_override_material(i, _ghost_current[i])
+	else:
+		_ghost.mesh = _ghost_sphere
+		_ghost_sphere_material.albedo_color = next_fruit.color
+		_ghost.material_override = _ghost_sphere_material
+		_ghost_current = [_ghost_sphere_material]
+	_update_ghost_opacity()
 	var d := Fruit.diameter_for(next_fruit)
 	_ghost.scale = Vector3.ONE * d
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
 	_ghost.position = Vector3(0, _field.height + Fruit.rest_height_for(next_fruit), 0)
-	var c := next_fruit.color
-	c.a = ghost_alpha
-	_ghost_material.albedo_color = c
+
+## Full ghost when the next drop is allowed, dimmed during the cooldown.
+func _update_ghost_opacity():
+	var alpha := ghost_alpha if can_spawn() else cooldown_ghost_alpha
+	for material: BaseMaterial3D in _ghost_current:
+		material.albedo_color.a = alpha
 
 ## Move the line to `pos` (x and z only), kept far enough inside the walls for
 ## the next fruit to fit exactly under it.
@@ -180,7 +202,7 @@ func _move_line_to(pos: Vector3):
 func _process(delta):
 	if _cooldown_left > 0.0:
 		_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-		_ghost.visible = can_spawn()
+		_update_ghost_opacity()
 
 	# Follow the point where the mouse ray meets the floor plane.
 	var mouse_pos := get_viewport().get_mouse_position()
@@ -224,6 +246,6 @@ func spawn_fruit():
 	_update_falling_shadows()
 
 	_cooldown_left = spawn_cooldown
-	_pick_next_fruit()  # Also hides the ghost while the cooldown runs.
+	_pick_next_fruit()  # Also dims the ghost while the cooldown runs.
 	# The new next fruit may be bigger: pull the line in so it still fits.
 	_move_line_to(global_position)

@@ -22,6 +22,16 @@ func _ready():
 		add_child(model)
 		model.global_position = spot
 		model.scale = Vector3.ONE * 0.1
+		# And see-through, as the next-fruit ghost shows it: that is a different
+		# material, prepared separately.
+		var faded := MeshInstance3D.new()
+		faded.mesh = data.mesh
+		var materials := Fruit.see_through_materials(data.mesh)
+		for i in materials.size():
+			faded.set_surface_override_material(i, materials[i])
+		add_child(faded)
+		faded.global_position = spot
+		faded.scale = Vector3.ONE * 0.1
 	# Wait until they have been drawn, then they are no longer needed.
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

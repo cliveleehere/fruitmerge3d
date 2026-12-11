@@ -42,6 +42,8 @@ var _hull_points := PackedVector3Array()
 ## Collision hulls built from fruit models, 1 unit across like the models:
 ## Mesh -> ConvexPolygonShape3D. Built once per model, shared by all its fruits.
 static var _hull_cache := {}
+## See-through copies of model materials: Mesh -> Array (see see_through_materials).
+static var _see_through_cache := {}
 
 func _ready():
 	add_to_group(GROUP)
@@ -229,6 +231,26 @@ static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
 ## far fewer points (visually the same at fruit size). Slow; see hull_for.
 static func make_hull(model: Mesh) -> ConvexPolygonShape3D:
 	return model.create_convex_shape(true, true)
+
+## See-through copies of `model`'s materials, one per surface, made once and
+## shared: for showing a fruit faded (the next-fruit ghost). The renderer can't
+## fade a whole object, so it needs its own materials.
+static func see_through_materials(model: Mesh) -> Array:
+	if not _see_through_cache.has(model):
+		var copies := []
+		for i in model.get_surface_count():
+			var original := model.surface_get_material(i) as BaseMaterial3D
+			var copy: BaseMaterial3D = original.duplicate() if original else StandardMaterial3D.new()
+			make_see_through(copy)
+			copies.append(copy)
+		_see_through_cache[model] = copies
+	return _see_through_cache[model]
+
+## Lets `material` fade with its albedo colour's alpha.
+static func make_see_through(material: BaseMaterial3D):
+	# The depth pre-pass hides the fruit's own back and inner parts, so it fades
+	# as one solid shape.
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 
 ## Radius of a sphere that contains the fruit however it is turned (see get_radius).
 static func radius_for(fruit_data: FruitData) -> float:
