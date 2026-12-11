@@ -27,10 +27,19 @@ const NEAR_TOUCH := 0.035
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
 
-## Set once this fruit has touched something (or was made by a merge, so is
-## already in the pile). A dropped fruit starts above the walls, so it only
-## counts towards overflowing the box once it has landed.
+## Emitted once, when the fruit lands (see landed).
+signal touched_down
+
+## Set once this fruit has touched another fruit or the floor (or was made by a
+## merge, so is already in the pile). Touching a wall doesn't count: a fruit
+## dropped right by a wall can graze it, or its top edge, while still falling.
+## A dropped fruit starts above the walls, so it only counts towards
+## overflowing the box once it has landed.
 var landed := false
+
+## A contact with the box this close above the floor (or below it: a fast fruit
+## dips into the floor for a step) is with the floor rather than a wall.
+const FLOOR_CONTACT_HEIGHT := 0.03
 
 ## The box this fruit is in; gives the floor height and wall positions.
 var _field: PlayField
@@ -71,8 +80,18 @@ static func largest_index_in_play(tree: SceneTree) -> int:
 	return largest
 
 func _on_body_entered(body: Node):
-	landed = true
 	_try_merge(body as Fruit)
+
+## Mark the fruit as landed if any current contact is with another fruit or the
+## floor. Contact positions are in world space.
+func _check_landed(state: PhysicsDirectBodyState3D):
+	for i in state.get_contact_count():
+		var on_floor := _field != null \
+				and state.get_contact_local_position(i).y < _field.world_floor_y() + FLOOR_CONTACT_HEIGHT
+		if on_floor or state.get_contact_collider_object(i) is Fruit:
+			landed = true
+			touched_down.emit.call_deferred()
+			return
 
 ## Start merging with `other` if it is the same fruit and neither is already
 ## merging. Returns whether a merge started.
@@ -161,6 +180,8 @@ func apply_fruit_data():
 		mesh.material_override = material
 
 func _integrate_forces(state: PhysicsDirectBodyState3D):
+	if not landed:
+		_check_landed(state)
 	# Hard limit: push the fruit back up to the floor and remove downward velocity.
 	# Resting fruits sit just above this limit because PlayField raises the floor's
 	# collision (see PlayField.FLOOR_COLLISION_RAISE), so this never fights the solver.

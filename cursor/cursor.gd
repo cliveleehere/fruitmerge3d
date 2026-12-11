@@ -48,7 +48,8 @@ var _shadow: MeshInstance3D
 var _shadow_volume: CylinderMesh
 
 ## Dropped fruits still falling, each keeping its own shadow until it first
-## touches a fruit, the floor or a wall: Fruit -> its shadow (MeshInstance3D).
+## lands on a fruit or the floor (see Fruit.landed; sliding down a wall doesn't
+## count): Fruit -> its shadow (MeshInstance3D).
 var _falling := {}
 
 ## Seconds left before the next drop is allowed.
@@ -245,7 +246,7 @@ func spawn_fruit():
 	fruit.global_position = global_position + Vector3.UP * (_field.height + Fruit.rest_height_for(fruit.data))
 	# Its shadow stays the same until it first touches something.
 	_falling[fruit] = _new_shadow()
-	fruit.body_entered.connect(func(_body): _end_falling_shadow(fruit), CONNECT_ONE_SHOT)
+	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	fruit.tree_exiting.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	_update_falling_shadows()
 
