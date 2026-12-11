@@ -1,0 +1,97 @@
+# CLAUDE.md
+
+A 3D fruit-merging game in Godot 4.7 (GDScript). The player drops fruits into an
+open-topped box; two touching fruits of the same kind merge into the next fruit
+up; the game ends when the pile stays above the top of the walls.
+
+## Running and checking
+
+Godot is not on PATH. Use the console build so output is captured:
+
+```
+C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
+```
+
+(The folder name ends in `.exe`.) From the project root:
+
+- Smoke test (runs the main scene headless for 120 frames, prints script errors):
+  `<godot> --headless --path . --quit-after 120`
+- Regenerate a fruit model after editing its generator:
+  `<godot> --headless --path . -s res://fruit/models/make_<fruit>.gd`
+- Rebake collision hulls after any model change:
+  `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
+
+There are no automated tests. The VS Code launch config uses the godot-tools
+extension (`.vscode/`, gitignored).
+
+Engine settings that matter (`project.godot`): Jolt Physics with
+`penetration_slop=0.002`, GL Compatibility renderer. Main scene is `game.tscn`.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `game.tscn` | Main scene: instances the level and cursor, lights, camera, and the game nodes below. Cross-node references are `@export` NodePaths set here. |
+| `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box. `half_width = 0.75`, `height = 2.0`. Grid shader on floor/walls. |
+| `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click with a cooldown. Emits `next_fruit_changed`. |
+| `fruit/fruit.gd`, `Fruit.tscn` | `Fruit` (RigidBody3D): sizing, merging, landing detection, floor clamp, hull helpers. |
+| `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
+| `fruit/fruit_catalog.gd`, `fruit_catalog.tres` | `FruitCatalog`: the single ordered list, smallest to largest (blueberry → watermelon, 11 fruits). Accessed as `Fruit.CATALOG`. |
+| `fruit/fruit_picker.gd` | `FruitPicker`: chooses the next fruit (split bell curve over the droppable range). |
+| `fruit/model_warmup.gd` | Draws every model once under the floor at startup so shader compilation doesn't hitch during play. |
+| `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
+| `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
+| `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
+| `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
+| `game/game_over.gd` | Stops the cursor, shows the overlay, reloads the scene on click/key. |
+| `game/next_fruit_panel.gd` | Top-right UI panel: the next fruit turning in its own SubViewport world. |
+| `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField. |
+
+UI and helper nodes build their contents in code (`_build()`), not in scenes.
+
+## How things fit together
+
+- **Finding the box:** scripts call `PlayField.find(get_tree())` (group
+  `play_field`, joined in `_enter_tree` so it's available in everyone's
+  `_ready`). Use `world_floor_y()`, `height`, `half_width`, `clamp_inside()`
+  rather than hard-coding dimensions.
+- **PlayField is the single source of truth for the box.** `_expected_layout()`
+  drives both the layout and an editor configuration warning. Resize via
+  `half_width` / `height` / `floor_y`; never move wall/floor nodes directly.
+- **Fruit size:** `diameter = Fruit.BASE_DIAMETER * cbrt(data.size)`. Each
+  catalog step is ×1.622 in size (×1.175 wider). `mass ≈ cbrt(size)`; keep the
+  heaviest within ~32× the lightest or Jolt lets heavy fruits swallow light ones.
+  Changing sizes means updating every `fruit/<name>.tres` consistently.
+- **Scaling:** never scale the RigidBody; `apply_fruit_data()` scales the
+  MeshInstance3D and CollisionShape3D children.
+- **Collision:** fruits with a mesh collide using its convex hull
+  (`FruitData.hull`, baked). Without a baked hull it's computed on first use and
+  stalls the game 0.1–0.4 s, so always rebake and link the hull in the fruit's
+  `.tres`. Fruits without a mesh fall back to a colored sphere.
+- **Merging:** `body_entered` → `_try_merge` sets `merging` on both fruits so
+  only one merge happens, then `_merge_with` is deferred. The hull sits slightly
+  inside the visible model, so on falling asleep a fruit also checks for a
+  same-kind neighbor within `NEAR_TOUCH`. Two of the largest fruit vanish.
+  Fruits with `merging == true` must be ignored by any code counting fruits.
+- **Landing:** `Fruit.landed` becomes true on first contact with another fruit
+  or the floor (not walls), emitting `touched_down`. Only landed fruits count
+  for overflow; merged fruits start landed.
+- **Floor:** floor collision is raised by `FLOOR_COLLISION_RAISE` (just over the
+  Jolt slop) and `Fruit._integrate_forces` hard-clamps fruits above the floor,
+  except shallow fast impacts so bounces still work. Change these together.
+- **Picking:** the droppable range is the first `max(base_count, largest in
+  play + 1)` fruits; `Fruit.largest_index_in_play()` feeds it.
+- **See-through materials:** use `Fruit.see_through_materials(mesh)` (cached)
+  for ghosts; `model_warmup.gd` pre-draws those too, so new material variants
+  should be warmed up there as well.
+
+## Conventions
+
+- Tabs for indentation, typed GDScript (`:=`, typed returns, `class_name` for
+  shared types).
+- Comments are plain English `##` doc comments explaining *why* and the
+  constraints behind a number (often what broke in testing). Keep that style
+  when changing tuned values.
+- Commit `.uid` files Godot generates alongside scripts/shaders.
+- Commit messages: short imperative sentence describing the player-visible
+  effect ("Don't count grazing a wall as landing"), no prefixes, optional body.
