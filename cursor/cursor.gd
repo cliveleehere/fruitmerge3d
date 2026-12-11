@@ -19,6 +19,9 @@ var _ghost_sphere := SphereMesh.new()
 ## Minimum seconds between two drops. Clicks during the cooldown are ignored,
 ## and the ghost is dimmed until the next drop is allowed.
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
+## How far above the top of the walls the line starts and fruits are dropped
+## from, in world units.
+@export_range(0.0, 1.0, 0.01) var drop_height := 0.15
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
@@ -28,8 +31,8 @@ const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 ## kept far enough from the walls for this fruit to fit exactly under it.
 var next_fruit: FruitData
 
-## The box being dropped into; the line hangs from the top of its walls down to
-## the first fruit below, or the floor.
+## The box being dropped into; the line hangs from drop_height above its walls
+## down to the first fruit below, or the floor.
 var _field: PlayField
 
 ## See-through preview of next_fruit, sitting where it will be dropped. It
@@ -67,16 +70,21 @@ func _ready():
 	_create_ghost()
 	_pick_next_fruit()
 
-## Stand the cursor on the field's floor; the line hangs from the top of the walls.
+## Height of the top of the line (where fruits are dropped from) above the floor,
+## which is where the cursor stands.
+func _top_y() -> float:
+	return _field.height + drop_height
+
+## Stand the cursor on the field's floor; the line hangs from above the walls.
 func _fit_line_to_field():
 	global_position.y = _field.world_floor_y()
 	_update_line_length()
 
-## Run the line from the top of the walls down to the first thing under it:
-## a fruit or the floor, and cast the next fruit's shadow there. Both are
+## Run the line from drop_height above the walls down to the first thing under
+## it: a fruit or the floor, and cast the next fruit's shadow there. Both are
 ## hidden when something is right at the top.
 func _update_line_length():
-	var top := global_position + Vector3.UP * _field.height
+	var top := global_position + Vector3.UP * _top_y()
 	var bottom := global_position
 	var query := PhysicsRayQueryParameters3D.create(top, bottom)
 	query.hit_from_inside = true  # A fruit poking up through the top ends the line there.
@@ -88,7 +96,7 @@ func _update_line_length():
 	# The mesh is 1 unit tall: stretch it to length, hanging from the top.
 	# Its dashes are spaced in world units, so stretching doesn't distort them.
 	_line.scale.y = maxf(length, 0.001)
-	_line.position.y = _field.height - length * 0.5
+	_line.position.y = _top_y() - length * 0.5
 
 	# While a dropped fruit is still falling, its shadow stays as it was and
 	# the next fruit's shadow waits, so the two don't overlap.
@@ -189,7 +197,7 @@ func _update_ghost():
 	var d := Fruit.diameter_for(next_fruit)
 	_ghost.scale = Vector3.ONE * d
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
-	_ghost.position = Vector3(0, _field.height + Fruit.rest_height_for(next_fruit), 0)
+	_ghost.position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit), 0)
 
 ## Full ghost when the next drop is allowed, dimmed during the cooldown.
 func _update_ghost_opacity():
@@ -243,7 +251,7 @@ func spawn_fruit():
 	fruit.data = next_fruit
 	get_tree().current_scene.add_child(fruit)
 	# Drop the fruit exactly on the line, its bottom at the top of the line.
-	fruit.global_position = global_position + Vector3.UP * (_field.height + Fruit.rest_height_for(fruit.data))
+	fruit.global_position = global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data))
 	# Its shadow stays the same until it first touches something.
 	_falling[fruit] = _new_shadow()
 	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
