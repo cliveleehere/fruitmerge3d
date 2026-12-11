@@ -32,6 +32,16 @@ func _physics_process(delta):
 		_overflowed = true
 		overflowed.emit()
 
+## How far the countdown has run: 0 while no fruit is above the walls, rising
+## to 1 when the game is over.
+func danger() -> float:
+	if _overflowed or grace_time <= 0.0:
+		return 1.0 if _overflowed else 0.0
+	return clampf(_above_for / grace_time, 0.0, 1.0)
+
+func has_overflowed() -> bool:
+	return _overflowed
+
 func _any_fruit_above(limit: float) -> bool:
 	for node in get_tree().get_nodes_in_group(Fruit.GROUP):
 		var fruit := node as Fruit
