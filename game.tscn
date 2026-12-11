@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://game/overflow_warning.gd" id="7_warning"]
 [ext_resource type="Script" path="res://game/next_fruit_panel.gd" id="8_next_panel"]
 [ext_resource type="Script" path="res://game/drop_counter.gd" id="9_drop_counter"]
+[ext_resource type="Script" path="res://game/recap_recorder.gd" id="10_recap"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -45,7 +46,12 @@ cursor = NodePath("../Cursor")
 script = ExtResource("9_drop_counter")
 cursor = NodePath("../Cursor")
 
-[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor")]
+[node name="RecapRecorder" type="Node" parent="." node_paths=PackedStringArray("cursor")]
+script = ExtResource("10_recap")
+cursor = NodePath("../Cursor")
+
+[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor", "recorder")]
 script = ExtResource("6_game_over")
 detector = NodePath("../OverflowDetector")
 cursor = NodePath("../Cursor")
+recorder = NodePath("../RecapRecorder")

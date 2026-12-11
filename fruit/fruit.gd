@@ -30,6 +30,11 @@ var merging := false
 ## Emitted once, when the fruit lands (see landed).
 signal touched_down
 
+## Emitted when this fruit merges with another, by whichever of the two
+## performs the merge: `result` is the new fruit, or null when two of the
+## largest fruit disappear.
+signal merged(result: Fruit)
+
 ## Set once this fruit has touched another fruit or the floor (or was made by a
 ## merge, so is already in the pile). Touching a wall doesn't count: a fruit
 ## dropped right by a wall can graze it, or its top edge, while still falling.
@@ -128,23 +133,25 @@ func _merge_with(other: Fruit):
 	if next == null:
 		queue_free()
 		other.queue_free()
+		merged.emit(null)
 		return
 
-	var merged: Fruit = load(scene_file_path).instantiate()
-	merged.data = next
-	merged.landed = true
-	get_parent().add_child(merged)
+	var result: Fruit = load(scene_file_path).instantiate()
+	result.data = next
+	result.landed = true
+	get_parent().add_child(result)
 
 	# Place the new fruit between the two, kept inside the walls and above the floor.
 	var mid := (global_position + other.global_position) * 0.5
 	if _field:
-		mid = _field.clamp_inside(mid, merged.get_radius())
+		mid = _field.clamp_inside(mid, result.get_radius())
 		mid.y = maxf(mid.y, _field.world_floor_y() + rest_height_for(next))
-	merged.global_position = mid
-	merged.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
+	result.global_position = mid
+	result.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
 
 	queue_free()
 	other.queue_free()
+	merged.emit(result)
 
 func apply_fruit_data():
 	if data == null:

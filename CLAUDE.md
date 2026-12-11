@@ -49,6 +49,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
 | `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score out from the screen centre, reloads the scene on click/key. |
+| `game/recap_recorder.gd` | `RecapRecorder`: on each drop (`Cursor.fruit_dropped`) and merge (`Fruit.merged`), renders a 200 px picture from its own fixed camera into an off-screen SubViewport (`UPDATE_ONCE`) and keeps it in `frames`; halves the frames and the recording rate when `max_frames` is reached. `GameOver` calls `finish()` and loops the pictures in a photo beside the splat. |
 | `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text. |
 | `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
