@@ -25,7 +25,7 @@ var _ghost_sphere := SphereMesh.new()
 @export_range(0.0, 1.0, 0.01) var drop_height := 0.15
 ## How fast the WASD keys move the line across the floor, in world units per
 ## second.
-@export_range(0.1, 5.0, 0.05) var key_move_speed := 1.0
+@export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()

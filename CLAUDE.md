@@ -83,7 +83,7 @@ UI and helper nodes build their contents in code (`_build()`), not in scenes.
   play + 1)` fruits; `Fruit.largest_index_in_play()` feeds it.
 - **Controls:** keyboard controls are input actions in `project.godot`
   (`cursor_*` WASD, `drop_fruit` Space, `camera_zoom_*` +/-, `camera_rotate_*`
-  [/]), using physical keycodes. The mouse uses raw events. The cursor jumps to the mouse
+  arrow keys), using physical keycodes. The mouse uses raw events. The cursor jumps to the mouse
   only on mouse motion, so keyboard positioning isn't overridden.
 - **See-through materials:** use `Fruit.see_through_materials(mesh)` (cached)
   for ghosts; `model_warmup.gd` pre-draws those too, so new material variants
