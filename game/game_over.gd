@@ -40,7 +40,7 @@ func _on_overflowed():
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
 	var score := "Fruits dropped: %d\n\n" % cursor.drop_count if cursor and "drop_count" in cursor else ""
-	_label.text = "Game over\n\n%sClick to play again" % score
+	_label.text = "Game over\n\n%sClick or press any key to play again" % score
 	visible = true
 	await get_tree().create_timer(restart_delay).timeout
 	_restart_allowed = true
