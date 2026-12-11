@@ -10,7 +10,10 @@ const SPLAT_SHADER := preload("res://game/splat.gdshader")
 const PHOTO_SIZE := Vector2(244, 292)
 ## Where the photo and the splat sit, from the middle of the screen, when there
 ## is a recap; the splat moves over to make room.
-const PHOTO_OFFSET := Vector2(-360, 10)
+const PHOTO_OFFSET := Vector2(-360, -60)
+## Width of the share buttons under the photo, and the gap above them.
+const SHARE_WIDTH := 250.0
+const SHARE_GAP := 22.0
 const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
 
 @export var detector: OverflowDetector
@@ -23,6 +26,9 @@ const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
 @export_range(0.5, 20.0, 0.1) var recap_length := 4.0
 ## Seconds the last picture stays up before the recap starts again.
 @export_range(0.0, 5.0, 0.1) var recap_hold := 1.5
+## Clicks this close to the share buttons (or between them) are ignored
+## instead of starting a new game, so a near miss doesn't lose the recap.
+@export_range(0, 200) var share_safe_margin := 32
 ## Seconds after game over before input restarts, so a click that was already
 ## on its way (dropping a fruit) doesn't restart straight away.
 @export_range(0.0, 3.0, 0.1) var restart_delay := 0.75
@@ -47,6 +53,8 @@ var _recap_index := 0
 ## Seconds until the next picture, and how long each picture stays up.
 var _recap_wait := 0.0
 var _recap_frame_time := 0.1
+## Save and share buttons for the recap as a GIF, under the photo.
+var _share: RecapShare
 
 func _ready():
 	visible = false
@@ -163,11 +171,40 @@ func _start_recap():
 	_photo_image.texture = _recap_texture
 	_recap_wait = _recap_frame_time
 	_photo.visible = true
+	_start_share()
 	_photo.scale = Vector2.ONE * 0.05
 	_photo.rotation = 0.4
 	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_photo, "scale", Vector2.ONE, pop_time).set_delay(pop_time * 0.3)
 	tween.tween_property(_photo, "rotation", -0.1, pop_time).set_delay(pop_time * 0.3)
+
+## Start making the recap GIF and show the save and share buttons under the
+## photo.
+func _start_share():
+	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
+	var maker := GifMaker.new()
+	add_child(maker)
+	maker.make(_recap, recap_length, recap_hold,
+			"%d fruit%s dropped!" % [dropped, "" if dropped == 1 else "s"])
+
+	_share = RecapShare.new()
+	add_child(_share)
+	_share.setup(maker, "I dropped %d fruits before the box overflowed! 🍓🍊🍋" % dropped)
+	# Anchored to the middle of the screen, like the photo, just under it; it
+	# grows downwards to fit its buttons.
+	_share.set_anchors_preset(Control.PRESET_CENTER)
+	var top := PHOTO_OFFSET.y + PHOTO_SIZE.y * 0.5 + SHARE_GAP
+	_share.offset_top = top
+	_share.offset_bottom = top
+	_share.offset_left = PHOTO_OFFSET.x - SHARE_WIDTH * 0.5
+	_share.offset_right = PHOTO_OFFSET.x + SHARE_WIDTH * 0.5
+	_share.modulate.a = 0.0
+	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
+
+## Whether `point` (in screen pixels) is on or near the share buttons.
+func _near_share_buttons(point: Vector2) -> bool:
+	return _share != null and _share.visible \
+			and _share.get_global_rect().grow(share_safe_margin).has_point(point)
 
 ## Step through the recap, holding the last picture before starting again.
 func _process(delta):
@@ -195,6 +232,10 @@ func _pop_in():
 
 func _unhandled_input(event: InputEvent):
 	if not _restart_allowed:
+		return
+	if event is InputEventMouseButton and _near_share_buttons(event.position):
+		# A click that just missed a button: do nothing, rather than restart.
+		get_viewport().set_input_as_handled()
 		return
 	var pressed := (event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()
 	if pressed and not event.is_echo():

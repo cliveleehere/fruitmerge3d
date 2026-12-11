@@ -11,7 +11,7 @@ extends Node
 ## The cursor whose drops are recorded.
 @export var cursor: Node3D
 ## Width and height of each picture, in pixels.
-@export_range(64, 512) var image_size := 200
+@export_range(64, 512) var image_size := 240
 ## Most pictures kept. When full, every other one is dropped and from then on
 ## only every other event is recorded, so the recap still covers the whole
 ## game, evenly.
