@@ -255,7 +255,7 @@ const FRUIT_SHELVES := [
 ## How wide each shelf fruit is (its widest side, in metres), roughly true to
 ## life; never so small that it shimmers from the play field.
 const FRUIT_WIDTHS := {
-	watermelon = 0.42, honeydew = 0.32, pineapple = 0.36, coconut = 0.24,
+	watermelon = 0.42, honeydew = 0.32, pineapple = 0.38, coconut = 0.24,
 	dragonfruit = 0.26, apple = 0.2, peach = 0.2,
 }
 ## Shelf units along each side.

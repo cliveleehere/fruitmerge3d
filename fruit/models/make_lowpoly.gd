@@ -22,7 +22,7 @@ const MIN_PART_TRIANGLES := 12
 const PART_TRIANGLES := {pineapple = {1: 160}}
 ## Parts (fruit name -> surface index -> factor) grown about the point where
 ## they meet the rest of the fruit, so they still show on the shelf.
-const PART_GROW := {pineapple = {1: 1.2}}
+const PART_GROW := {pineapple = {1: 1.4}}
 ## Parts (fruit name -> surface indices) rebuilt as a smooth barrel with faint
 ## spiral bands, filling the part's box. The pineapple's diamond fruitlets
 ## can't survive a few hundred vertices: what's left of their colours lands at
