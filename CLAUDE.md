@@ -52,7 +52,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/model_warmup.gd` | Draws every model once under the floor at startup so shader compilation doesn't hitch during play. |
 | `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
-| `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. |
+| `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. Per-part tweaks (`PART_TRIANGLES`, `PART_GROW`, `BANDED_PARTS`) keep the pineapple readable; two-sided parts get baked back faces, since the shelves draw with a one-sided material. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
 | `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score and a Play again button out from the screen centre. Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s), then takes keyboard focus so Space / Enter press it. |
