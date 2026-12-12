@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://game/drop_counter.gd" id="9_drop_counter"]
 [ext_resource type="Script" path="res://game/recap_recorder.gd" id="10_recap"]
 [ext_resource type="Script" path="res://level/supermarket.gd" id="11_supermarket"]
+[ext_resource type="Script" path="res://game/fruit_sounds.gd" id="12_sounds"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -59,3 +60,7 @@ script = ExtResource("6_game_over")
 detector = NodePath("../OverflowDetector")
 cursor = NodePath("../Cursor")
 recorder = NodePath("../RecapRecorder")
+
+[node name="FruitSounds" type="Node" parent="." node_paths=PackedStringArray("cursor")]
+script = ExtResource("12_sounds")
+cursor = NodePath("../Cursor")
