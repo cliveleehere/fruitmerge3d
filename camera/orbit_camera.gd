@@ -1,11 +1,4 @@
 extends Camera3D
-## Orbits the play field while the right mouse button is held, and zooms with
-## the mouse wheel. Keys do the same while held: the Left and Right arrows
-## orbit (camera_rotate_left/right), the Up and Down arrows tilt
-## (camera_rotate_up/down), + and - zoom (camera_zoom_in/out).
-## If the scene has a PlayField, the camera orbits the box's center and backs
-## off far enough to keep the whole box in view, so it follows the box's size.
-## The starting angle comes from where the camera is placed in the scene.
 
 ## Point the camera orbits around and looks at. Replaced by the center of the
 ## PlayField when there is one; the starting angle is measured from this point.
@@ -39,13 +32,11 @@ extends Camera3D
 var _yaw := 0.0
 var _pitch := 0.0
 var _distance := 1.0
-## Distance the zoom is heading to; _distance eases toward it.
 var _target_distance := 1.0
 var _min_distance := 0.0
 var _max_distance := INF
 
 func _ready():
-	# Start the orbit from wherever the camera was placed in the scene.
 	var offset := global_position - target
 	_distance = offset.length()
 	_yaw = atan2(offset.x, offset.z)
@@ -62,11 +53,9 @@ func _ready():
 	_max_distance = maxf(_distance * max_zoom, _min_distance)
 	_update_transform()
 
-## Orbit the center of `field`, at a distance where the whole box fits the view.
-## Returns the radius of a sphere around the box.
 func _fit_to(field: PlayField) -> float:
 	target = field.global_position + Vector3(0, field.floor_y + field.height * 0.5, 0)
-	# Radius of a sphere around the box; it fits the view from every angle.
+	# A sphere, so the box fits the view from every angle.
 	var w := field.half_width
 	var radius := sqrt(2.0 * w * w + pow(field.height * 0.5, 2.0))
 	# The narrower of the two view angles decides how far back we must be.
@@ -90,7 +79,6 @@ func _unhandled_input(event: InputEvent):
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(notches)
 
-## Positive `notches` zoom out, negative zoom in.
 func _zoom(notches: float):
 	_target_distance = clampf(_target_distance * pow(1.0 + zoom_step, notches),
 		_min_distance, _max_distance)
@@ -104,7 +92,6 @@ func _process(delta: float):
 		_distance = _target_distance
 	_update_transform()
 
-## Orbit and zoom while the keys are held.
 func _handle_keys(delta: float):
 	var turn := Input.get_axis(&"camera_rotate_left", &"camera_rotate_right")
 	if turn != 0.0:

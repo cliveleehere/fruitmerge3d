@@ -1,8 +1,5 @@
 extends SceneTree
-## Generates fruit/models/coconut.tres: a husked coconut, 1 unit tall and a
-## little narrower, centered on the origin, its three eyes at the top (+y).
-## Three soft ridges run from end to end; fibres streak the brown shell
-## lengthways, and a rough bump map and a soft rim glow make it look hairy.
+## A rough bump map and a soft rim glow make it look hairy.
 ##
 ## Regenerate after editing:
 ##   Godot_console.exe --headless --path . -s res://fruit/models/make_coconut.gd
@@ -13,10 +10,10 @@ const RINGS := 56
 const SEGMENTS := 96          # Fine enough around to show thin fibres.
 const HALF_WIDTH := 0.46
 const HALF_HEIGHT := 0.5
-const POINT := 0.06           # The eye end comes to a blunt point.
+const POINT := 0.06
 const RIDGES := 3
 const RIDGE_HEIGHT := 0.025
-const EYE_ANGLE := 0.2        # Angle from the top where the eyes sit.
+const EYE_ANGLE := 0.2
 const EYE_RADIUS := 0.045
 
 const BROWN := Color(0.40, 0.25, 0.13)
@@ -39,9 +36,7 @@ func _init():
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := HALF_WIDTH * sin(phi)
 	var y := HALF_HEIGHT * cos(phi)
-	# Blunt point at the eye end: narrower near the top.
 	radius *= 1.0 - POINT * smoothstep(PI * 0.5, 0.0, phi)
-	# Three soft ridges from end to end, sharper at their crests.
 	var ridge := pow(0.5 + 0.5 * cos(RIDGES * theta), 3.0)
 	radius *= 1.0 + RIDGE_HEIGHT / HALF_WIDTH * (ridge - 0.3)
 	# Lumpy: coconuts are far from perfect.
@@ -49,7 +44,6 @@ func _body_point(phi: float, theta: float) -> Vector3:
 	return Vector3(radius * cos(theta), y, radius * sin(theta))
 
 func _body_color(phi: float, theta: float) -> Color:
-	# Fibres: noise stretched along the length, fine around.
 	var around := Vector3(cos(theta) * 28.0, sin(theta) * 28.0, phi * 1.5)
 	var fibre := _noise.get_noise_3dv(around)
 	var patch := _noise.get_noise_3d(cos(theta) * 2.0 + 30.0, sin(theta) * 2.0, phi * 2.0)
@@ -57,7 +51,7 @@ func _body_color(phi: float, theta: float) -> Color:
 	color = color.lerp(FIBRE, smoothstep(0.1, 0.55, fibre) * 0.75)
 	return color.lerp(BROWN_DARK, smoothstep(-0.2, -0.6, fibre) * 0.5)
 
-## Adds a triangle facing `outward` (Godot's front faces are clockwise from outside).
+## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var swap := b
@@ -84,7 +78,7 @@ func _shell_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95  # Dry and fibrous: no shine.
+	mat.roughness = 0.95
 	mat.normal_enabled = true
 	mat.normal_texture = bumps
 	mat.normal_scale = 0.8
@@ -128,7 +122,6 @@ func _add_body(mesh: ArrayMesh):
 	st.set_material(_shell_material())
 	st.commit(mesh)
 
-## Outward surface normal of the body, from neighbouring points.
 func _body_normal(phi: float, theta: float) -> Vector3:
 	var e := 0.001
 	var d_phi := _body_point(phi + e, theta) - _body_point(phi - e, theta)
@@ -139,7 +132,6 @@ func _body_normal(phi: float, theta: float) -> Vector3:
 		n = -n
 	return n
 
-## The three eyes: dark, slightly sunken spots between the ridges at the top.
 func _add_eyes(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -149,11 +141,10 @@ func _add_eyes(mesh: ArrayMesh):
 		var theta := TAU * (k + 0.5) / RIDGES
 		var normal := _body_normal(EYE_ANGLE, theta)
 		var center := _body_point(EYE_ANGLE, theta) + normal * 0.002
-		# Two directions across the surface, to lay the disc flat on it.
 		var u := normal.cross(Vector3.UP).normalized()
 		var v := normal.cross(u).normalized()
-		var size := EYE_RADIUS * (1.0 if k > 0 else 1.15)  # One eye is a bit bigger.
-		var sunk := center  # Lowest point, still just above the shell.
+		var size := EYE_RADIUS * (1.0 if k > 0 else 1.15)
+		var sunk := center
 		# Every vertex of the eye uses the shell's normal, so the eye shades
 		# evenly with the shell around it instead of catching its own highlights.
 		st.set_normal(normal)

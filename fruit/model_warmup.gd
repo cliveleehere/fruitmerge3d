@@ -1,12 +1,12 @@
 extends Node3D
-## Draws every fruit model once when the game starts, hidden just under the
-## floor, then removes them. The first time a material is drawn, the graphics
-## driver has to prepare it, which drops a frame or two; doing it here means
-## that happens before play rather than the first time each fruit appears.
-## (Collision hulls are baked ahead of time instead; see FruitData.hull.)
+## The first time a material is drawn, the graphics driver has to prepare it,
+## which drops a frame or two. Drawing every model once at startup, hidden
+## under the floor, gets that done before play rather than the first time each
+## fruit appears. (Collision hulls are baked ahead of time instead; see
+## FruitData.hull.)
 
-## How far under the floor the models are drawn. Still in the camera's view,
-## so they are really drawn, but the floor hides them.
+## Still in the camera's view, so the models are really drawn, but the floor
+## hides them.
 const DEPTH := 0.3
 
 func _ready():
@@ -32,7 +32,6 @@ func _ready():
 		add_child(faded)
 		faded.global_position = spot
 		faded.scale = Vector3.ONE * 0.1
-	# Wait until they have been drawn, then they are no longer needed.
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	queue_free()

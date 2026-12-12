@@ -1,15 +1,11 @@
 class_name GifMaker
 extends Node
-## Makes the recap GIF: the recap pictures in a juicy pink frame, the score
-## written in fruity text in its bottom band. The frame is drawn once (it
-## needs the renderer, so on the main thread); putting the pictures in it and
-## encoding happen on a thread, so the game-over screen keeps running.
+## The frame is drawn once on the main thread (it needs the renderer); putting
+## the pictures in it and encoding happen on a thread, so the game-over screen
+## keeps running.
 
-## The GIF is ready in `gif`.
 signal finished
 
-## Width of the frame around the pictures, and height of the band under them
-## that holds the score, in pixels.
 const BORDER := 14
 const BAND := 58
 const FRAME_COLOR := Color(0.93, 0.2, 0.4)
@@ -19,17 +15,12 @@ const RIM_COLOR := Color(0.6, 0.04, 0.22)
 ## small and the encoding quick.
 @export_range(2, 200) var max_frames := 48
 
-## The finished GIF; empty until then.
 var gif := PackedByteArray()
-## 0 to 1, while working.
 var progress := 0.0
 
 var _thread: Thread
 var _encoder: GifEncoder
 
-## Start making the GIF of `pictures` (all the same size), lasting about
-## `length` seconds and holding the last picture for `hold` seconds, with
-## `score_text` under it.
 func make(pictures: Array[Image], length: float, hold: float, score_text: String):
 	if pictures.is_empty() or _thread:
 		return
@@ -63,7 +54,6 @@ func _exit_tree():
 		_thread.wait_to_finish()
 		_thread = null
 
-## On the thread: each picture in a copy of the frame, then encoded.
 func _work(frame: Image, pictures: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 	var frames: Array[Image] = []
 	for picture in pictures:
@@ -76,8 +66,6 @@ func _work(frame: Image, pictures: Array[Image], delays: PackedInt32Array) -> Pa
 		frames.append(image)
 	return _encoder.encode(frames, delays)
 
-## The frame, drawn by rendering a few controls into an off-screen view: the
-## pink border, a darker rim round the picture, and the score in the band.
 func _draw_frame(picture_size: Vector2i, score_text: String) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)
 	var view := SubViewport.new()

@@ -1,6 +1,4 @@
 extends CanvasLayer
-## Corner panel counting the fruits dropped this game (the score), styled like
-## the next-fruit panel in the opposite corner.
 
 ## The cursor whose drops are counted.
 @export var cursor: Node3D

@@ -1,7 +1,6 @@
 extends SceneTree
-## Bakes the collision hull of every fruit model in the catalog into
-## fruit/models/<fruit>_hull.tres, so the game never has to work one out during
-## play (see FruitData.hull). Run after creating or changing a model:
+## Baked ahead of time so the game never has to work a hull out during play
+## (see FruitData.hull). Run after creating or changing a model:
 ##   Godot_console.exe --headless --path . -s res://fruit/models/bake_hulls.gd
 ##
 ## A fruit's data must point at its hull file once (its `hull` property);

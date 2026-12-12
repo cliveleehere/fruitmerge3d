@@ -1,8 +1,4 @@
 extends Node3D
-## Warns while the overflow countdown runs: a red rim around the top of the
-## box's walls (the line fruit must not stay above) that pulses, faster as the
-## countdown runs out. Hidden when no fruit is above the walls, and once the
-## game is over (the game-over screen takes over).
 
 @export var detector: OverflowDetector
 @export var color := Color(1.0, 0.2, 0.15)
@@ -14,8 +10,7 @@ extends Node3D
 
 var _field: PlayField
 var _material: StandardMaterial3D
-## Where the pulse is, in pulses (kept, rather than time * rate, so speeding
-## up doesn't make it jump).
+## Kept, rather than time * rate, so speeding up doesn't make the pulse jump.
 var _phase := 0.0
 
 func _ready():
@@ -34,7 +29,6 @@ func _ready():
 	_build_rim()
 	visible = false
 
-## Four bars along the top edges of the walls.
 func _build_rim():
 	var w := _field.half_width
 	var top := _field.floor_y + _field.height
@@ -60,7 +54,7 @@ func _process(delta):
 		_phase = 0.0
 		return
 	_phase += delta * lerpf(pulse_rate_start, pulse_rate_end, danger)
-	# Pulses between faint and full, starting full the moment the countdown starts.
+	# cos, so it's at full the moment the countdown starts.
 	var pulse := 0.5 + 0.5 * cos(_phase * TAU)
 	var c := color
 	c.a = lerpf(0.3, 1.0, pulse)

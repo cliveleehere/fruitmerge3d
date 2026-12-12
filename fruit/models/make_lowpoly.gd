@@ -1,7 +1,5 @@
 extends SceneTree
-## Writes fruit/models/<name>_lowpoly.tres for every catalog fruit with a model:
-## a copy cut down to about TARGET_TRIANGLES triangles, for the fruit on the
-## supermarket's shelves (level/supermarket.gd). Seen small and far away, the
+## For the fruit on the supermarket's shelves: seen small and far away, the
 ## full models (2,000-20,000 triangles each) would be wasted, dozens of times.
 ##
 ## Uses Godot's mesh LOD generator (an ImporterMesh), which merges vertices
@@ -12,7 +10,6 @@ extends SceneTree
 ## Regenerate after changing a model (or TARGET_TRIANGLES):
 ##   Godot_console.exe --headless --path . -s res://fruit/models/make_lowpoly.gd
 
-## About how many triangles each low-poly fruit should have, all parts together.
 const TARGET_TRIANGLES := 400
 ## The fewest triangles any one part keeps, so small parts don't vanish.
 const MIN_PART_TRIANGLES := 12
@@ -29,7 +26,6 @@ const PART_GROW := {pineapple = {1: 1.4}}
 ## random and reads as dirty blotches, and the leftover bumps shade unevenly.
 ## Bands need evenly spaced vertices, so the decimated part can't carry them.
 const BANDED_PARTS := {pineapple = [0]}
-## Banded barrels: segments around, rings along, and how many bands.
 const BAND_SEGMENTS := 24
 const BAND_RINGS := 14
 const BANDS := 4
@@ -73,7 +69,6 @@ func _simplify(model: Mesh, fruit_name: String) -> ArrayMesh:
 		var arrays := importer.get_surface_arrays(s)
 		var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var want: int = budgets.get(s, maxi(MIN_PART_TRIANGLES, roundi(full.size() / 3.0 * share)))
-		# The level of detail closest to the wanted size (the full mesh counts).
 		var best := full
 		for lod in importer.get_surface_lod_count(s):
 			var indices := importer.get_surface_lod_indices(s, lod)
@@ -92,9 +87,8 @@ func _simplify(model: Mesh, fruit_name: String) -> ArrayMesh:
 		low.surface_set_material(low.get_surface_count() - 1, material)
 	return low
 
-## `arrays` with only the vertices that `indices` uses, renumbered: the LOD
-## indices point into the full vertex list, which would otherwise all be kept
-## (and processed for every shelf fruit).
+## The LOD indices point into the full vertex list, which would otherwise all
+## be kept (and processed for every shelf fruit).
 func _compact(arrays: Array, indices: PackedInt32Array) -> Array:
 	var new_index_of := {}
 	var kept := PackedInt32Array()
@@ -124,10 +118,8 @@ func _compact(arrays: Array, indices: PackedInt32Array) -> Array:
 	out[Mesh.ARRAY_INDEX] = new_indices
 	return out
 
-## A smooth barrel filling the box of the part `arrays`, its axis along the
-## box's longest side, painted the part's lighter colours with faint bands
-## spiralling round it. Evenly spaced vertices keep the bands even, and the
-## normals come from the smooth shape, so it shades cleanly.
+## Evenly spaced vertices keep the bands even, and normals from the smooth shape
+## make it shade cleanly.
 func _banded_barrel(arrays: Array) -> Array:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var box := AABB(points[0], Vector3.ZERO)
@@ -155,8 +147,6 @@ func _banded_barrel(arrays: Array) -> Array:
 		# rounded ends.
 		var along := -cos(phi) * half_length
 		var bulge := pow(s, 0.6)
-		# Outward normal in the (along, out) plane: the profile's tangent
-		# turned a quarter.
 		var d_along := sin(phi) * half_length
 		var d_out := radius * 0.6 * pow(s, -0.4) * cos(phi)
 		var flat := Vector2(-d_out, d_along).normalized()
@@ -165,8 +155,6 @@ func _banded_barrel(arrays: Array) -> Array:
 			var round_dir := u * cos(theta) + v * sin(theta)
 			out_points.append(center + axis * along + (u * cos(theta) * radius_u + v * sin(theta) * radius_v) * bulge)
 			normals.append((axis * flat.x + round_dir * flat.y).normalized())
-			# Bands at about 45 degrees: one turn of phase per circumference
-			# travelled along the fruit.
 			var phase := BANDS * (theta + along / radius)
 			colors.append(base.darkened(BAND_STRENGTH * smoothstep(0.3, 1.0, cos(phase))))
 	var indices := PackedInt32Array()
@@ -175,7 +163,7 @@ func _banded_barrel(arrays: Array) -> Array:
 		for segment in BAND_SEGMENTS:
 			var a := ring * row + segment
 			for tri in [[a, a + row, a + 1], [a + 1, a + row, a + row + 1]]:
-				# Front faces wind clockwise; flip any triangle facing inward.
+				# Front faces wind clockwise.
 				var face := (out_points[tri[2]] - out_points[tri[0]]).cross(out_points[tri[1]] - out_points[tri[0]])
 				if face.dot(normals[tri[0]] + normals[tri[1]] + normals[tri[2]]) < 0.0:
 					tri = [tri[0], tri[2], tri[1]]
@@ -188,8 +176,8 @@ func _banded_barrel(arrays: Array) -> Array:
 	result[Mesh.ARRAY_INDEX] = indices
 	return result
 
-## The average of the lighter half of `colors`: a plain average is muddied by
-## the dark creases between a pattern's bright parts.
+## A plain average is muddied by the dark creases between a pattern's bright
+## parts.
 func _light_color(colors: PackedColorArray) -> Color:
 	var average := Color(0, 0, 0, 0)
 	for color in colors:
@@ -205,8 +193,8 @@ func _light_color(colors: PackedColorArray) -> Color:
 	light.a = 1.0
 	return light
 
-## Grows the part `arrays` by `factor` about the point of its box nearest the
-## model's centre: where it joins the rest of the fruit, so it stays attached.
+## About the point of the part's box nearest the model's centre, where it
+## joins the rest of the fruit, so it stays attached.
 func _grow(arrays: Array, factor: float):
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var box := AABB(points[0], Vector3.ZERO)
@@ -217,8 +205,6 @@ func _grow(arrays: Array, factor: float):
 		points[i] = anchor + (points[i] - anchor) * factor
 	arrays[Mesh.ARRAY_VERTEX] = points
 
-## The part `arrays` with every triangle also facing the other way: a copy of
-## each vertex with its normal reversed, and the triangles wound backwards.
 func _double_sided(arrays: Array) -> Array:
 	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 	var out := arrays.duplicate()

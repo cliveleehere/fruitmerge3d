@@ -1,13 +1,8 @@
 extends SceneTree
-## Generates the fruit sounds played by game/fruit_sounds.gd:
-##   game/sounds/drop.wav  a soft, low bubble "bloop" (a fruit dropped)
-##   game/sounds/pop.wav   a quick, bright bubble with a tiny second one just
-##                         after, "pop-pip" (two fruits merged)
-##
-## Each bubble is a sine tone whose pitch sweeps quickly upward as it fades,
-## which is what makes a bubble sound like a bubble. The game loads the files
-## rather than making the sounds at startup: making them took ~20 ms (more on
-## slow machines), on every restart.
+## Each bubble's pitch sweeps quickly upward as it fades, which is what makes a
+## bubble sound like a bubble. The game loads the files rather than making the
+## sounds at startup: making them took ~20 ms (more on slow machines), on
+## every restart.
 ##
 ## Regenerate after editing, then rescan so Godot reimports them:
 ##   Godot_console.exe --headless --path . -s res://game/sounds/make_sounds.gd
@@ -32,10 +27,8 @@ func _save(path: String, wav: AudioStreamWAV):
 	else:
 		print("Wrote ", path)
 
-## Mix bubbles into one 16-bit mono sound. Each bubble is a sine sweeping from
-## `from` to `to` Hz (exponentially, as a real bubble's pitch rises) over
-## `length` seconds, starting `delay` seconds in, fading out exponentially,
-## with a 3 ms fade-in so it starts without a click.
+## The sweep is exponential, as a real bubble's pitch rises, and each bubble
+## fades in over 3 ms so it starts without a click.
 func _make_sound(bubbles: Array) -> AudioStreamWAV:
 	var end := 0.0
 	for b: Dictionary in bubbles:

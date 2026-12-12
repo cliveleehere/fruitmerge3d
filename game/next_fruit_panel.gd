@@ -1,11 +1,6 @@
 extends CanvasLayer
-## Corner panel showing the queue of fruits after the one on the drop line
-## (Cursor.upcoming), top to bottom, each model turning slowly at a fixed size.
-## Readable whatever the camera angle, and during the cooldown after a drop.
-##
-## After a drop the top fruit becomes the one on the line: a copy of its view
-## flies from the queue to the line and fades into the cursor's ghost there.
-## The rest slide up, and the new last fruit slides in from the bottom.
+## In its own panel, so the queue is readable whatever the camera angle, and
+## during the cooldown after a drop.
 
 ## The cursor whose queue is shown.
 @export var cursor: Node3D
@@ -24,31 +19,22 @@ extends CanvasLayer
 ## Share of the flight, at its end, spent fading into the cursor's ghost.
 @export_range(0.0, 1.0, 0.01) var fly_fade := 0.4
 
-## Where each view's camera sits, looking at the fruit at the origin, and its
-## field of view: together they decide how much of the view a fruit fills.
 const VIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const VIEW_FOV := 30.0
 
-## One fruit on show, in its own little 3D world.
 class Slot:
 	var view: SubViewportContainer
 	var model: MeshInstance3D
-	## For fruits without a model: a sphere in the fruit's colour.
 	var sphere_material := StandardMaterial3D.new()
 
-## In queue order: [0] is at the top. After a drop the top slot, whose fruit
-## has gone to the line, is reused at the bottom for the new fruit.
 var _slots: Array[Slot] = []
-## Holds the views, which are placed by hand so they can slide.
+## Placed by hand rather than by a container, so they can slide.
 var _queue_area: Control
 var _sphere := SphereMesh.new()
 var _tween: Tween
 
-## The view that flies from the top of the queue to the line, above the panel.
 var _flyer: Slot
-## Seconds left of the flight.
 var _fly_left := 0.0
-## Screen rectangle of the top view, where the flight starts.
 var _fly_from := Rect2()
 
 func _ready():
@@ -69,8 +55,6 @@ func _process(delta):
 		_fly_left = maxf(_fly_left - delta, 0.0)
 		_update_flight()
 
-## Fly a copy of the top view, its fruit turned the same way as `turn`, to
-## the cursor's ghost.
 func _start_flight(turn: float):
 	if fly_time <= 0.0:
 		return
@@ -81,15 +65,12 @@ func _start_flight(turn: float):
 	_flyer.view.visible = true
 	_update_flight()
 
-## Move the flying view along: from the top of the queue to where the ghost is
-## on screen (worked out afresh each frame, so it follows the line and the
-## camera), shrinking or growing so its fruit matches the ghost's size, and
-## fading into the ghost at the end.
+## The ghost's place on screen is worked out afresh each frame, so the flight
+## follows the line and the camera.
 func _update_flight():
 	var t := 1.0 - _fly_left / fly_time
-	var e := 1.0 - pow(1.0 - t, 3.0)  # Fast start, gentle landing.
+	var e := 1.0 - pow(1.0 - t, 3.0)
 	var target: Rect2 = cursor.ghost_screen_rect()
-	# A fruit 1 unit across fills this share of a view, seen from the view's camera.
 	var fill := 1.0 / (2.0 * VIEW_CAMERA_POSITION.length() * tan(deg_to_rad(VIEW_FOV) * 0.5))
 	var width := lerpf(slot_size, target.size.x / fill, e)
 	var center := _fly_from.get_center().lerp(target.get_center(), e)
@@ -103,11 +84,9 @@ func _update_flight():
 		view.visible = false
 		cursor.ghost_reveal = 1.0
 
-## Top-left corner of the view at queue position `i`, in the queue area.
 func _slot_position(i: int) -> Vector2:
 	return Vector2(0, i * (slot_size + slot_gap))
 
-## `fruits` and `advanced` as in Cursor.upcoming_changed.
 func _show(fruits: Array, advanced: bool):
 	if advanced:
 		_start_flight(_slots[0].model.rotation.y)
@@ -120,8 +99,6 @@ func _show(fruits: Array, advanced: bool):
 	var slide := advanced and slide_time > 0.0
 	for i in _slots.size():
 		var view := _slots[i].view
-		# Each fruit slides up from the position below; the new last one from
-		# just below the queue, where it is hidden.
 		view.position = _slot_position(i + 1 if slide else i)
 		view.modulate.a = 1.0
 	if not slide:
@@ -180,7 +157,6 @@ func _build(count: int):
 	_flyer.view.visible = false
 	add_child(_flyer.view)
 
-## A fruit view slot_size pixels square, not yet placed anywhere.
 func _build_slot() -> Slot:
 	var slot := Slot.new()
 	slot.view = SubViewportContainer.new()
@@ -190,8 +166,8 @@ func _build_slot() -> Slot:
 	slot.view.add_child(_build_view(slot))
 	return slot
 
-## A small 3D world of its own: the fruit, a camera and two lights placed like
-## the game's key and fill lights.
+## Lights placed like the game's key and fill lights, so fruits look as they do
+## in play.
 func _build_view(slot: Slot) -> SubViewport:
 	var view := SubViewport.new()
 	view.own_world_3d = true
@@ -200,7 +176,7 @@ func _build_view(slot: Slot) -> SubViewport:
 
 	var camera := Camera3D.new()
 	camera.fov = VIEW_FOV
-	# Slightly from above, far enough for a 1-unit fruit to fill most of the view.
+	# Far enough for a 1-unit fruit to fill most of the view.
 	camera.transform = Transform3D.IDENTITY.translated(VIEW_CAMERA_POSITION).looking_at(Vector3.ZERO)
 	view.add_child(camera)
 

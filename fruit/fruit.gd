@@ -1,13 +1,9 @@
 class_name Fruit extends RigidBody3D
 
-## Diameter (in world units) of a fruit whose data.size is 1.
-## Size is treated as volume, so diameter grows with the cube root of size.
-## Each fruit is 1.175x wider than the one before (size x1.622), which puts the
-## watermelon at about 1.35 across, as big as the 1.5-wide play field holds.
+## Puts the watermelon (each fruit 1.175x wider than the one before) at about
+## 1.35 across, as big as the 1.5-wide play field holds.
 const BASE_DIAMETER := 0.2686
-## The single ordered list of fruits, smallest to largest. Merges step up this list.
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
-## Group every fruit joins, so others can find all fruits in play.
 const GROUP := &"fruits"
 ## The floor clamp (see _integrate_forces) lets a fruit falling faster than
 ## this (m/s) dip up to MAX_IMPACT_DIP below the floor, so it can bounce.
@@ -27,36 +23,23 @@ const NEAR_TOUCH := 0.035
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
 
-## Emitted once, when the fruit lands (see landed).
 signal touched_down
 
-## Emitted when this fruit merges with another, by whichever of the two
-## performs the merge: `result` is the new fruit, or null when two of the
-## largest fruit disappear.
 signal merged(result: Fruit)
 
-## Set once this fruit has touched another fruit or the floor (or was made by a
-## merge, so is already in the pile). Touching a wall doesn't count: a fruit
-## dropped right by a wall can graze it, or its top edge, while still falling.
-## A dropped fruit starts above the walls, so it only counts towards
-## overflowing the box once it has landed.
+## Touching a wall doesn't count: a fruit dropped right by a wall can graze it,
+## or its top edge, while still falling.
 var landed := false
 
 ## A contact with the box this close above the floor (or below it: a fast fruit
 ## dips into the floor for a step) is with the floor rather than a wall.
 const FLOOR_CONTACT_HEIGHT := 0.03
 
-## The box this fruit is in; gives the floor height and wall positions.
 var _field: PlayField
 
-## Collision hull points of a fruit with a model, scaled and turned like the
-## collision shape, relative to the body. Empty for sphere fruits.
 var _hull_points := PackedVector3Array()
 
-## Collision hulls built from fruit models, 1 unit across like the models:
-## Mesh -> ConvexPolygonShape3D. Built once per model, shared by all its fruits.
 static var _hull_cache := {}
-## See-through copies of model materials: Mesh -> Array (see see_through_materials).
 static var _see_through_cache := {}
 
 func _ready():
@@ -74,8 +57,6 @@ func _ready():
 	# Fruits that look like they touch but rest just apart: check on settling.
 	sleeping_state_changed.connect(_on_sleeping_state_changed)
 
-## Catalog position of the largest fruit in play, or -1 if there is none.
-## Fruits already used up by a merge don't count.
 static func largest_index_in_play(tree: SceneTree) -> int:
 	var largest := -1
 	for node in tree.get_nodes_in_group(GROUP):
@@ -87,8 +68,6 @@ static func largest_index_in_play(tree: SceneTree) -> int:
 func _on_body_entered(body: Node):
 	_try_merge(body as Fruit)
 
-## Mark the fruit as landed if any current contact is with another fruit or the
-## floor. Contact positions are in world space.
 func _check_landed(state: PhysicsDirectBodyState3D):
 	for i in state.get_contact_count():
 		var on_floor := _field != null \
@@ -98,8 +77,6 @@ func _check_landed(state: PhysicsDirectBodyState3D):
 			touched_down.emit.call_deferred()
 			return
 
-## Start merging with `other` if it is the same fruit and neither is already
-## merging. Returns whether a merge started.
 func _try_merge(other: Fruit) -> bool:
 	if other == null or other == self or merging or other.merging:
 		return false
@@ -121,7 +98,7 @@ func _on_sleeping_state_changed():
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = collision_shape.shape
 	query.transform = collision_shape.global_transform
-	query.margin = get_diameter() * NEAR_TOUCH  # Grows the shape by this much.
+	query.margin = get_diameter() * NEAR_TOUCH
 	query.exclude = [get_rid()]
 	for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
 		if _try_merge(hit.collider as Fruit):
@@ -129,7 +106,6 @@ func _on_sleeping_state_changed():
 
 func _merge_with(other: Fruit):
 	var next: FruitData = CATALOG.next_of(data)
-	# The biggest fruit has no next step: two of them simply disappear.
 	if next == null:
 		queue_free()
 		other.queue_free()
@@ -141,7 +117,6 @@ func _merge_with(other: Fruit):
 	result.landed = true
 	get_parent().add_child(result)
 
-	# Place the new fruit between the two, kept inside the walls and above the floor.
 	var mid := (global_position + other.global_position) * 0.5
 	if _field:
 		mid = _field.clamp_inside(mid, result.get_radius())
@@ -166,10 +141,8 @@ func apply_fruit_data():
 	collision_shape.scale = s
 
 	if data.mesh:
-		# A model brings its own materials.
 		mesh.mesh = data.mesh
 		mesh.material_override = null
-		# Collide with the model's own shape (its convex hull) instead of a sphere.
 		var hull := hull_for(data)
 		collision_shape.shape = hull
 		# Start at a random turn around the vertical axis so models don't all
@@ -189,9 +162,9 @@ func apply_fruit_data():
 func _integrate_forces(state: PhysicsDirectBodyState3D):
 	if not landed:
 		_check_landed(state)
-	# Hard limit: push the fruit back up to the floor and remove downward velocity.
-	# Resting fruits sit just above this limit because PlayField raises the floor's
-	# collision (see PlayField.FLOOR_COLLISION_RAISE), so this never fights the solver.
+	# Resting fruits sit just above this limit because PlayField raises the
+	# floor's collision (see PlayField.FLOOR_COLLISION_RAISE), so this never
+	# fights the solver.
 	if _field == null:
 		return
 	var t := state.transform
@@ -211,29 +184,23 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 func get_diameter() -> float:
 	return diameter_for(data)
 
-## Diameter a fruit with the given data will have, without needing an instance.
 static func diameter_for(fruit_data: FruitData) -> float:
 	if fruit_data == null:
 		return 1.0
 	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0)
 
-## How far the fruit reaches from its center in any direction: the radius of a
-## sphere that always contains it, whichever way it is turned. Used to keep it
-## inside the walls.
 func get_radius() -> float:
 	return radius_for(data)
 
-## World height of the fruit's highest point.
 func top_y() -> float:
 	if _hull_points.is_empty():
-		return global_position.y + get_diameter() * 0.5  # Sphere.
+		return global_position.y + get_diameter() * 0.5
 	var b := global_basis
 	var top := -INF
 	for p in _hull_points:
 		top = maxf(top, (b * p).y)
 	return global_position.y + top
 
-## How far below its center the fruit's lowest point is, when turned by `basis`.
 func _bottom_depth(basis: Basis) -> float:
 	if _hull_points.is_empty():
 		return get_diameter() * 0.5  # Sphere: the same whichever way it is turned.
@@ -242,8 +209,6 @@ func _bottom_depth(basis: Basis) -> float:
 		depth = maxf(depth, -(basis * p).y)
 	return depth
 
-## Collision hull of a fruit's model, 1 unit across like the model, or null if
-## the fruit has no model.
 static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
 	if fruit_data == null or fruit_data.mesh == null:
 		return null
@@ -255,14 +220,12 @@ static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
 		_hull_cache[fruit_data.mesh] = make_hull(fruit_data.mesh)
 	return _hull_cache[fruit_data.mesh]
 
-## Works out the collision hull for a model: its convex hull, simplified to
-## far fewer points (visually the same at fruit size). Slow; see hull_for.
+## Simplified to far fewer points: visually the same at fruit size.
 static func make_hull(model: Mesh) -> ConvexPolygonShape3D:
 	return model.create_convex_shape(true, true)
 
-## See-through copies of `model`'s materials, one per surface, made once and
-## shared: for showing a fruit faded (the next-fruit ghost). The renderer can't
-## fade a whole object, so it needs its own materials.
+## The renderer can't fade a whole object, so a see-through fruit needs its own
+## materials.
 static func see_through_materials(model: Mesh) -> Array:
 	if not _see_through_cache.has(model):
 		var copies := []
@@ -277,13 +240,11 @@ static func see_through_materials(model: Mesh) -> Array:
 		_see_through_cache[model] = copies
 	return _see_through_cache[model]
 
-## Lets `material` fade with its albedo colour's alpha.
 static func make_see_through(material: BaseMaterial3D):
 	# The depth pre-pass hides the fruit's own back and inner parts, so it fades
 	# as one solid shape.
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 
-## Radius of a sphere that contains the fruit however it is turned (see get_radius).
 static func radius_for(fruit_data: FruitData) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)
@@ -294,8 +255,6 @@ static func radius_for(fruit_data: FruitData) -> float:
 		furthest = maxf(furthest, p.length())
 	return d * furthest
 
-## Height of the fruit's center above the surface it stands on, when upright
-## (as it is dropped): how far below the center its lowest point is.
 static func rest_height_for(fruit_data: FruitData) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)

@@ -1,10 +1,8 @@
 @tool
 class_name PlayField
 extends StaticBody3D
-## The box the fruits are dropped into. Single source of truth for its size:
-## lays out the floor and wall meshes and collision from the values below
-## (also in the editor), and gives other scripts the field's measurements.
-## Assumes the node is not rotated or scaled.
+## Single source of truth for the box's size. Assumes the node is not rotated
+## or scaled.
 
 const GROUP := &"play_field"
 ## How far the floor's collision sits above the floor surface. It must be a bit
@@ -12,7 +10,6 @@ const GROUP := &"play_field"
 ## sit just above the floor: then Fruit's hard floor clamp never fights the physics
 ## solver, which would otherwise stop resting fruits from ever falling asleep.
 const FLOOR_COLLISION_RAISE := 0.0025
-## Thickness of the collision slabs, placed outside the play area.
 const WALL_THICKNESS := 0.2
 
 ## Half the inside width of the box: walls stand at +-half_width on x and z.
@@ -38,7 +35,6 @@ func _enter_tree():
 	# Join the group before anyone's _ready runs, so they can find us.
 	add_to_group(GROUP)
 
-## Seconds between re-checks of the editor warning.
 const _WARNING_CHECK_INTERVAL := 0.5
 var _since_warning_check := 0.0
 
@@ -53,8 +49,6 @@ func _process(delta):
 		_since_warning_check = 0.0
 		update_configuration_warnings()
 
-## Shown in the editor (warning icon on this node) when a wall, the floor or a
-## collision shape was moved or resized directly instead of through the settings.
 func _get_configuration_warnings() -> PackedStringArray:
 	if not is_node_ready():
 		return PackedStringArray()
@@ -77,12 +71,9 @@ func _get_configuration_warnings() -> PackedStringArray:
 		"reset to match them whenever the scene loads or a setting changes.\n" +
 		"\n".join(problems)])
 
-## World-space height of the floor surface.
 func world_floor_y() -> float:
 	return global_position.y + floor_y
 
-## `pos` with x and z moved inside the walls, far enough for a sphere of
-## `radius` to fit. y is left unchanged.
 func clamp_inside(pos: Vector3, radius: float) -> Vector3:
 	var limit := maxf(half_width - radius, 0.0)
 	var c := global_position
@@ -91,9 +82,8 @@ func clamp_inside(pos: Vector3, radius: float) -> Vector3:
 		pos.y,
 		clampf(pos.z, c.z - limit, c.z + limit))
 
-## Where every part of the box should be, from the settings: a list of
-## [node path, property path, value]. Used both to lay the box out and to
-## check it for the editor warning, so the two can never disagree.
+## Used both to lay the box out and to check it for the editor warning, so the
+## two can never disagree.
 func _expected_layout() -> Array:
 	var w := half_width
 	var t := WALL_THICKNESS

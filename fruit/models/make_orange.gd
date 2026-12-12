@@ -1,7 +1,4 @@
 extends SceneTree
-## Generates fruit/models/orange.tres: an orange 1 unit across, slightly
-## squashed, centered on the origin. The stem end points up (+y).
-##
 ## The peel's pores come from a tiling noise normal map projected onto the
 ## surface from three sides (triplanar), so there is no UV seam and no
 ## pinching at the poles. The noise is stored as settings and generated when
@@ -14,18 +11,18 @@ const OUT := "res://fruit/models/orange.tres"
 
 const RINGS := 40
 const SEGMENTS := 56
-const HALF_HEIGHT := 0.475   # Slightly squashed: 0.95 tall, 1.0 wide.
-const STEM_ANGLE := 0.22     # Size of the shallow dip around the stem.
+const HALF_HEIGHT := 0.475
+const STEM_ANGLE := 0.22
 const STEM_DEPTH := 0.025
-const NAVEL_ANGLE := 0.16    # Small dip at the bottom.
+const NAVEL_ANGLE := 0.16
 const NAVEL_DEPTH := 0.015
 
-const PORE_SCALE := 2.5      # How often the pore texture repeats across the fruit.
-const PORE_DEPTH := 0.6      # Strength of the pores' shading.
+const PORE_SCALE := 2.5
+const PORE_DEPTH := 0.6
 
 const PEEL := Color(0.98, 0.50, 0.04)
-const PEEL_DEEP := Color(0.93, 0.40, 0.02)   # Slightly redder patches.
-const PEEL_LIGHT := Color(0.99, 0.62, 0.12)  # Paler near the stem and navel.
+const PEEL_DEEP := Color(0.93, 0.40, 0.02)
+const PEEL_LIGHT := Color(0.99, 0.62, 0.12)
 const NAVEL_COLOR := Color(0.72, 0.45, 0.12)
 const BUTTON_COLOR := Color(0.38, 0.50, 0.16)
 const STEM_COLOR := Color(0.45, 0.42, 0.20)
@@ -50,17 +47,15 @@ func _body_point(phi: float, theta: float) -> Vector3:
 	return Vector3(radius * cos(theta), y, radius * sin(theta))
 
 func _body_color(phi: float, theta: float) -> Color:
-	# Soft blotches of deeper orange, as on a real peel.
 	var blotch := 0.5 + 0.5 * sin(2.0 * theta + 3.0 * phi) * sin(3.0 * theta - phi + 1.0)
 	var color := PEEL.lerp(PEEL_DEEP, 0.6 * blotch)
-	# Paler around both ends.
 	var ends := maxf(1.0 - phi / 0.6, 1.0 - (PI - phi) / 0.5)
 	color = color.lerp(PEEL_LIGHT, 0.6 * smoothstep(0.0, 1.0, ends))
 	if PI - phi < NAVEL_ANGLE * 0.6:
 		color = NAVEL_COLOR
 	return color
 
-## Adds a triangle facing `outward` (Godot's front faces are clockwise from outside).
+## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var swap := b
@@ -86,7 +81,7 @@ func _peel_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.42  # The oily peel has a soft shine.
+	mat.roughness = 0.42
 	mat.normal_enabled = true
 	mat.normal_texture = pores
 	mat.normal_scale = PORE_DEPTH
@@ -128,7 +123,6 @@ func _add_body(mesh: ArrayMesh):
 	st.set_material(_peel_material())
 	st.commit(mesh)
 
-## The small star-shaped button where the stem was, with a short cut stub.
 func _add_button(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -149,7 +143,6 @@ func _add_button(mesh: ArrayMesh):
 		p0.y = _surface_y(r0) + 0.004
 		p1.y = _surface_y(r1) + 0.004
 		_tri(st, center, p0, p1, Vector3.UP)
-	# Stub of stem.
 	st.set_color(STEM_COLOR)
 	var segs := 8
 	var radius := 0.022
@@ -164,7 +157,7 @@ func _add_button(mesh: ArrayMesh):
 		var out := (p0 + p1).normalized()
 		_tri(st, lo + p0, hi + p0 * 0.85, lo + p1, out)
 		_tri(st, lo + p1, hi + p0 * 0.85, hi + p1 * 0.85, out)
-		_tri(st, hi, hi + p0 * 0.85, hi + p1 * 0.85, Vector3.UP)  # Cut end.
+		_tri(st, hi, hi + p0 * 0.85, hi + p1 * 0.85, Vector3.UP)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -173,7 +166,6 @@ func _add_button(mesh: ArrayMesh):
 	st.set_material(mat)
 	st.commit(mesh)
 
-## Height of the top of the peel at distance `r` from the axis.
 func _surface_y(r: float) -> float:
 	# Search the profile for the angle at that radius (the top is monotonic).
 	var lo := 0.0

@@ -1,7 +1,4 @@
 extends SceneTree
-## Generates fruit/models/strawberry.tres: a strawberry 1 unit across at its
-## widest, a little taller than wide, centered on the origin. Leaves point up (+y).
-##
 ## Regenerate after editing:
 ##   Godot_console.exe --headless --path . -s res://fruit/models/make_strawberry.gd
 
@@ -9,15 +6,15 @@ const OUT := "res://fruit/models/strawberry.tres"
 
 const RINGS := 40
 const SEGMENTS := 48
-const TOP_HEIGHT := 0.42    # Height of the rounded shoulders above the widest point.
-const TIP_LENGTH := 0.62    # Length of the cone below the widest point.
-const TIP_NARROWING := 0.35 # How much the cone narrows towards the tip (0 = egg).
+const TOP_HEIGHT := 0.42
+const TIP_LENGTH := 0.62
+const TIP_NARROWING := 0.35
 const LIFT := 0.1           # Raises the shape so it is centered on the origin.
-const DIMPLE_ANGLE := 0.35  # Where the leaves attach: a shallow dip on top.
+const DIMPLE_ANGLE := 0.35
 const DIMPLE_DEPTH := 0.05
 
-const SEED_SPACING := 0.11  # Distance between seeds along a row.
-const SEED_ROW_STEP := 0.2  # Angle between rows of seeds (radians).
+const SEED_SPACING := 0.11
+const SEED_ROW_STEP := 0.2
 const SEPALS := 8
 const LEAF_LENGTH := 0.38
 const LEAF_WIDTH := 0.075
@@ -39,24 +36,22 @@ func _init():
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
-## Point on the body at angle `phi` from the top (0..PI) and `theta` around.
 func _body_point(phi: float, theta: float) -> Vector3:
 	var c := cos(phi)
 	var radius := 0.5 * sin(phi)
 	var y: float
 	if c >= 0.0:
-		y = TOP_HEIGHT * c                 # Squat, rounded shoulders.
+		y = TOP_HEIGHT * c
 	else:
 		var depth := -c
-		y = -TIP_LENGTH * depth            # Longer cone below...
-		radius *= 1.0 - TIP_NARROWING * depth  # ...narrowing to the tip.
+		y = -TIP_LENGTH * depth
+		radius *= 1.0 - TIP_NARROWING * depth
 	if phi < DIMPLE_ANGLE:
 		y -= DIMPLE_DEPTH * smoothstep(0.0, 1.0, 1.0 - phi / DIMPLE_ANGLE)
 	# Gentle lumps, as real strawberries are never perfectly smooth.
 	radius *= 1.0 + 0.02 * sin(4.0 * theta + 3.0 * phi) + 0.012 * sin(7.0 * theta - 2.0 * phi)
 	return Vector3(radius * cos(theta), y + LIFT, radius * sin(theta))
 
-## Outward surface normal of the body, from neighbouring points.
 func _body_normal(phi: float, theta: float) -> Vector3:
 	var e := 0.001
 	var d_phi := _body_point(phi + e, theta) - _body_point(phi - e, theta)
@@ -72,7 +67,7 @@ func _body_color(phi: float) -> Color:
 	var color := RED.lerp(RED_TIP, smoothstep(0.55, 1.0, t))
 	return RED_SHOULDER.lerp(color, smoothstep(0.08, 0.3, t))
 
-## Adds a triangle facing `outward` (Godot's front faces are clockwise from outside).
+## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var swap := b
@@ -119,7 +114,7 @@ func _add_body(mesh: ArrayMesh):
 	for i in SEGMENTS:
 		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
 	st.generate_normals()
-	st.set_material(_material(0.3))  # Glossy skin.
+	st.set_material(_material(0.3))
 	st.commit(mesh)
 
 func _add_seeds(mesh: ArrayMesh):
@@ -141,7 +136,6 @@ func _add_seeds(mesh: ArrayMesh):
 	st.set_material(_material(0.6))
 	st.commit(mesh)
 
-## A small diamond-shaped seed, pointing down the berry, half sunk into the skin.
 func _add_seed(st: SurfaceTool, phi: float, theta: float):
 	var n := _body_normal(phi, theta)
 	var down := (_body_point(phi + 0.01, theta) - _body_point(phi, theta)).normalized()
@@ -157,7 +151,6 @@ func _add_seed(st: SurfaceTool, phi: float, theta: float):
 		_tri(st, top, e0, e1, (mid - c) + n * 0.5)
 		_tri(st, under, e1, e0, (mid - c) - n * 0.5)
 
-## Height of the body's top surface at distance `r` from the center line.
 func _top_y(r: float) -> float:
 	var phi := asin(clampf(r / 0.5, 0.0, 1.0))
 	return _body_point(phi, 0.0).y
@@ -168,7 +161,7 @@ func _add_calyx(mesh: ArrayMesh):
 	st.set_color(LEAF_COLOR)
 	var steps := 8
 	for k in SEPALS:
-		var theta := TAU * k / SEPALS + 0.2 * sin(k * 2.3)  # Slightly uneven spacing.
+		var theta := TAU * k / SEPALS + 0.2 * sin(k * 2.3)
 		var length := LEAF_LENGTH * (0.85 + 0.15 * sin(k * 1.7))
 		var dir := Vector3(cos(theta), 0, sin(theta))
 		var side := Vector3(-sin(theta), 0, cos(theta))
@@ -176,7 +169,6 @@ func _add_calyx(mesh: ArrayMesh):
 		for s in steps + 1:
 			var t := float(s) / steps
 			var r := 0.04 + length * t
-			# Lies on the shoulders, arching up a little in the middle.
 			var y := _top_y(r) + 0.012 + 0.025 * sin(PI * t)
 			var center := dir * r + Vector3(0, y, 0)
 			var half_width := LEAF_WIDTH * sin(PI * pow(t, 0.65)) * (1.0 - 0.15 * t)
@@ -188,7 +180,6 @@ func _add_calyx(mesh: ArrayMesh):
 			for edge in [[0, 1], [1, 2]]:
 				_tri(st, a[edge[0]], b[edge[0]], a[edge[1]], Vector3.UP)
 				_tri(st, a[edge[1]], b[edge[0]], b[edge[1]], Vector3.UP)
-	# Short stem in the middle.
 	st.set_color(STEM_COLOR)
 	var base_y := _top_y(0.0) + 0.01
 	var segs := 8
@@ -203,7 +194,7 @@ func _add_calyx(mesh: ArrayMesh):
 		var out := (p0 + p1).normalized()
 		_tri(st, lo + p0, hi + p0 * 0.8, lo + p1, out)
 		_tri(st, lo + p1, hi + p0 * 0.8, hi + p1 * 0.8, out)
-		_tri(st, hi, hi + p0 * 0.8, hi + p1 * 0.8, Vector3.UP)  # Cut end.
+		_tri(st, hi, hi + p0 * 0.8, hi + p1 * 0.8, Vector3.UP)
 	st.generate_normals()
 	st.set_material(_material(0.7, true))  # Thin leaves: visible from both sides.
 	st.commit(mesh)

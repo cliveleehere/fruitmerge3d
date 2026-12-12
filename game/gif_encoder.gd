@@ -1,21 +1,13 @@
 class_name GifEncoder
 extends RefCounted
-## Encodes frames of the same size as an animated GIF that loops forever.
-##
-## Colours: one palette of up to 256 for all frames, by median cut over the
-## frames' colours (5 bits per channel). Each frame after the first stores
-## only the band of rows that changed, which keeps time-lapses of a mostly
-## still scene small and quick to encode.
-##
-## Plain GDScript, so slow for big images: run it on a thread (see
-## GifMaker). `progress` goes from 0 to 1 as it works; set `cancelled` to stop
-## early (encode() then returns an empty array).
+## Each frame after the first stores only the band of rows that changed, which
+## keeps time-lapses of a mostly still scene small and quick to encode. Plain
+## GDScript, so slow for big images: run it on a thread (see GifMaker).
 
 var progress := 0.0
 var cancelled := false
 
-## `frames`: images all the same size. `delays`: how long each frame shows, in
-## hundredths of a second.
+## `delays` are in hundredths of a second.
 func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 	if frames.is_empty():
 		return PackedByteArray()
@@ -31,8 +23,6 @@ func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 	if cancelled:
 		return PackedByteArray()
 
-	# Index each frame, keeping only the rows that changed since the frame
-	# before. A frame that didn't change at all adds its time to the last one.
 	var parts: Array[Dictionary] = []  # {top, rows, indices, delay}
 	var previous := PackedByteArray()
 	for f in pixels.size():
@@ -95,14 +85,12 @@ func _u16(out: PackedByteArray, value: int):
 	out.append(value & 0xFF)
 	out.append((value >> 8) & 0xFF)
 
-## Colour key: the top 5 bits of each channel.
 static func _key(r: int, g: int, b: int) -> int:
 	return ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
 
 ## The palette: {colors: 768 bytes of RGB, lookup: colour key -> palette index
 ## (-1 where not worked out yet)}.
 func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
-	# How often each colour key appears, from every other pixel.
 	var counts := PackedInt32Array()
 	counts.resize(32768)
 	for data in pixels:
@@ -113,8 +101,6 @@ func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
 		if counts[k] > 0:
 			keys.append(k)
 
-	# Median cut: keep splitting the box of colours that is widest (weighted
-	# by how many pixels it covers) at its median, until there are 256.
 	var boxes: Array[Dictionary] = [_box(keys, counts)]
 	while boxes.size() < 256:
 		var best := -1
@@ -152,8 +138,6 @@ func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
 	progress = 0.1
 	return {colors = colors, lookup = lookup, size = boxes.size()}
 
-## A box of colour keys: the keys, which channel is widest, and how much it
-## needs splitting (that width times the pixels it covers).
 func _box(keys: PackedInt32Array, counts: PackedInt32Array) -> Dictionary:
 	var lo := [31, 31, 31]
 	var hi := [0, 0, 0]
@@ -170,10 +154,9 @@ func _box(keys: PackedInt32Array, counts: PackedInt32Array) -> Dictionary:
 			axis = ch
 	return {keys = keys, axis = axis, score = float(hi[axis] - lo[axis] + 1) * population}
 
-## Split a box in two along its widest channel, at the median pixel.
 func _split(box: Dictionary, counts: PackedInt32Array) -> Array[Dictionary]:
 	var shift: int = [10, 5, 0][box.axis]
-	# Sort by the channel: put it above the key, sort the numbers, take it off.
+	# Packing the channel above the key lets a plain integer sort do it.
 	var sorted := PackedInt32Array()
 	for k in box.keys:
 		sorted.append((((k >> shift) & 31) << 15) | k)
@@ -197,7 +180,6 @@ func _split(box: Dictionary, counts: PackedInt32Array) -> Array[Dictionary]:
 			second.append(sorted[i] & 0x7FFF)
 	return [_box(first, counts), _box(second, counts)]
 
-## A frame's RGB bytes as palette indices.
 func _index(data: PackedByteArray, palette: Dictionary) -> PackedByteArray:
 	var lookup: PackedInt32Array = palette.lookup
 	var out := PackedByteArray()
@@ -230,7 +212,6 @@ func _nearest(key: int, palette: Dictionary) -> int:
 			best = i
 	return best
 
-## GIF's LZW compression of palette indices (8-bit codes to start with).
 func _lzw(indices: PackedByteArray) -> PackedByteArray:
 	const CLEAR := 256
 	const END := 257
@@ -241,8 +222,8 @@ func _lzw(indices: PackedByteArray) -> PackedByteArray:
 	var next_code := END + 1
 	var table := {}
 
-	# Codes go in least significant bit first. (Written out in each place
-	# rather than in a lambda: lambdas can't change the locals around them.)
+	# Codes go in least significant bit first. Written out in each place rather
+	# than in a lambda: lambdas can't change the locals around them.
 	bits |= CLEAR << bit_count
 	bit_count += code_size
 	while bit_count >= 8:
@@ -265,7 +246,6 @@ func _lzw(indices: PackedByteArray) -> PackedByteArray:
 			bits >>= 8
 			bit_count -= 8
 		if next_code == 4096:
-			# The table is full: start a new one.
 			bits |= CLEAR << bit_count
 			bit_count += code_size
 			while bit_count >= 8:
@@ -295,7 +275,6 @@ func _lzw(indices: PackedByteArray) -> PackedByteArray:
 		out.append(bits & 0xFF)
 	return out
 
-## Data split into GIF sub-blocks of at most 255 bytes, then an empty one.
 func _blocks(data: PackedByteArray) -> PackedByteArray:
 	var out := PackedByteArray()
 	for start in range(0, data.size(), 255):

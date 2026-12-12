@@ -1,21 +1,12 @@
 extends CanvasLayer
-## When the box overflows: stops the cursor and shows a game-over message with
-## the score (fruits dropped) on a splat of juice, which pops out from the
-## middle of the screen. Beside it, a photo plays the game's recap (pictures
-## from the RecapRecorder) over and over. Only the Play again button starts a
-## new game, after a short delay: keys and other clicks do nothing.
 
 const SPLAT_SHADER := preload("res://game/splat.gdshader")
-## Size of the recap photo, white border and caption included, in pixels.
 const PHOTO_SIZE := Vector2(244, 292)
-## Where the photo and the splat sit, from the middle of the screen, when there
-## is a recap; the splat moves over to make room.
 const PHOTO_OFFSET := Vector2(-360, -60)
-## Width of the share buttons under the photo, and the gap above them.
 const SHARE_WIDTH := 250.0
 const SHARE_GAP := 22.0
 const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
-## The Play again button: a fresh green, standing out on the pink splat.
+## A fresh green, standing out on the pink splat.
 const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
 @export var detector: OverflowDetector
@@ -37,26 +28,21 @@ const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 ## Size of the splat's area, in pixels; the splat itself fills about two thirds.
 @export var card_size := Vector2(900, 560)
 
-## The only way to start a new game: clicks elsewhere and other keys do
-## nothing, so the player can look at the recap and share it without losing
-## it. Once enabled it has keyboard focus, so Space or Enter presses it.
+## Clicks elsewhere and other keys do nothing, so the player can look at the
+## recap and share it without losing it.
 var _play_again: Button
 var _dim: ColorRect
-## The splat and the text on it, scaled together from its middle.
 var _card: Control
 var _splat_material: ShaderMaterial
 var _score_label: RichTextLabel
 
-## The recap: a photo (white-bordered, tilted) showing one picture at a time.
 var _photo: Control
 var _photo_image: TextureRect
 var _recap: Array[Image] = []
 var _recap_texture: ImageTexture
 var _recap_index := 0
-## Seconds until the next picture, and how long each picture stays up.
 var _recap_wait := 0.0
 var _recap_frame_time := 0.1
-## Save and share buttons for the recap as a GIF, under the photo.
 var _share: RecapShare
 
 func _ready():
@@ -79,7 +65,7 @@ func _build():
 	_card = Control.new()
 	_card.size = card_size
 	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
-	_card.pivot_offset = card_size * 0.5  # Grows from its middle.
+	_card.pivot_offset = card_size * 0.5
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
 
@@ -104,11 +90,9 @@ func _build():
 	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 34)
 	_play_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play_again.custom_minimum_size.x = 260
-	_play_again.disabled = true  # Until restart_delay has passed.
-	# Takes focus (unlike the other buttons) so Space / Enter press it. With
-	# focus, its dark border turns white: the focus box is a copy of the
-	# button's own box (same corners and border, so it lies exactly over the
-	# border), drawn on top with the centre left out.
+	_play_again.disabled = true
+	# The focus box is a copy of the button's own box, with the same corners and
+	# border, so it lies exactly over the border.
 	_play_again.focus_mode = Control.FOCUS_ALL
 	var ring: StyleBoxFlat = _play_again.get_theme_stylebox("normal").duplicate()
 	ring.draw_center = false
@@ -121,7 +105,6 @@ func _build():
 		_shift(_card, CARD_OFFSET_WITH_PHOTO)
 		_build_photo()
 
-## A tilted photo with a white border and a caption, like an instant camera's.
 func _build_photo():
 	_photo = PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -153,7 +136,6 @@ func _build_photo():
 	column.add_child(_photo_image)
 	column.add_child(FruityText.make("Replay", 24))
 
-## Move `control` by `by` pixels, keeping its anchors.
 func _shift(control: Control, by: Vector2):
 	control.offset_left += by.x
 	control.offset_right += by.x
@@ -165,7 +147,6 @@ func _on_overflowed():
 		cursor.stop()
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	FruityText.set_text(_score_label, "Fruits dropped: %d" % dropped)
-	# A differently shaped splat each game.
 	_splat_material.set_shader_parameter("seed", randf() * 100.0)
 	visible = true
 	_pop_in()
@@ -174,8 +155,6 @@ func _on_overflowed():
 	_play_again.disabled = false
 	_play_again.grab_focus()
 
-## Take the last picture (the box as the game ended), then pop the photo in
-## and start playing the recap.
 func _start_recap():
 	if recorder == null:
 		return
@@ -196,8 +175,6 @@ func _start_recap():
 	tween.tween_property(_photo, "scale", Vector2.ONE, pop_time).set_delay(pop_time * 0.3)
 	tween.tween_property(_photo, "rotation", -0.1, pop_time).set_delay(pop_time * 0.3)
 
-## Start making the recap GIF and show the save and share buttons under the
-## photo.
 func _start_share():
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	var maker := GifMaker.new()
@@ -208,8 +185,6 @@ func _start_share():
 	_share = RecapShare.new()
 	add_child(_share)
 	_share.setup(maker, "I dropped %d fruits before the box overflowed! 🍓🍊🍋" % dropped)
-	# Anchored to the middle of the screen, like the photo, just under it; it
-	# grows downwards to fit its buttons.
 	_share.set_anchors_preset(Control.PRESET_CENTER)
 	var top := PHOTO_OFFSET.y + PHOTO_SIZE.y * 0.5 + SHARE_GAP
 	_share.offset_top = top
@@ -219,7 +194,6 @@ func _start_share():
 	_share.modulate.a = 0.0
 	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
 
-## Step through the recap, holding the last picture before starting again.
 func _process(delta):
 	if _recap.is_empty():
 		return
@@ -230,8 +204,6 @@ func _process(delta):
 	_recap_texture.update(_recap[_recap_index])
 	_recap_wait = recap_hold if _recap_index == _recap.size() - 1 else _recap_frame_time
 
-## Dim the game and pop the card out from a speck in the middle, overshooting
-## a little and settling, with a small twist.
 func _pop_in():
 	_dim.modulate.a = 0.0
 	_card.scale = Vector2.ONE * 0.05
@@ -243,7 +215,6 @@ func _pop_in():
 	tween.tween_property(_card, "rotation", 0.0, pop_time) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-## The Play again button was pressed (it's disabled until restart_delay has
-## passed, so this can't come too early).
+## Disabled until restart_delay has passed, so this can't come too early.
 func _restart():
 	get_tree().reload_current_scene()

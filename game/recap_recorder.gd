@@ -1,11 +1,6 @@
 class_name RecapRecorder
 extends Node
-## Records a time-lapse of the game for the game-over recap: a small picture of
-## the play field each time a fruit is dropped or two fruits merge.
-##
-## The pictures come from a camera of its own, rendering into a small
-## off-screen view only when a picture is taken. Its view is fixed, framed on
-## the box from where the game camera starts, so the recap plays smoothly
+## Uses a camera of its own with a fixed view, so the recap plays smoothly
 ## whatever the player does with the camera, and the UI isn't in it.
 
 ## The cursor whose drops are recorded.
@@ -19,15 +14,13 @@ extends Node
 ## How much room to leave around the box: 1 = the box just fits the picture.
 @export_range(0.8, 2.0, 0.01) var fit_margin := 1.0
 
-## The pictures, oldest first.
 var frames: Array[Image] = []
 
 var _view: SubViewport
 var _camera: Camera3D
-## A picture is being taken (they take a frame).
+## Taking a picture takes a frame.
 var _busy := false
 var _stopped := false
-## Events seen, and how many events there are per picture kept.
 var _events := 0
 var _stride := 1
 
@@ -55,8 +48,6 @@ func _on_event():
 	if (_events - 1) % _stride == 0:
 		_take()
 
-## Take one last picture, whatever the stride, and stop recording. Returns
-## once the picture is in `frames`.
 func finish():
 	if _stopped or _view == null:
 		return
@@ -65,8 +56,8 @@ func finish():
 		await RenderingServer.frame_post_draw
 	await _take()
 
-## Take a picture once the event's changes are in place (a new fruit, a merge
-## finished). Events in the same frame share one picture.
+## Waits until the event's changes are in place (a new fruit, a merge
+## finished).
 func _take():
 	if _busy:
 		return
@@ -86,8 +77,6 @@ func _add(image: Image):
 		frames = kept
 		_stride *= 2
 
-## The off-screen view and its camera, looking at the box from the direction
-## the game camera starts in.
 func _build_view(field: PlayField):
 	_view = SubViewport.new()
 	_view.size = Vector2i(image_size, image_size)
@@ -100,7 +89,6 @@ func _build_view(field: PlayField):
 	_view.add_child(_camera)
 	_camera.current = true
 
-	# Frame the box and the space above it where fruits are dropped from.
 	var height := field.height + 0.35
 	var target := field.global_position + Vector3(0, field.floor_y + height * 0.5, 0)
 	var radius := sqrt(2.0 * field.half_width * field.half_width + pow(height * 0.5, 2.0))

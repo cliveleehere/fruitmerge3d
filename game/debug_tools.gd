@@ -1,13 +1,6 @@
 extends Node
-## Shortcuts for testing, only in debug builds (running from the editor or a
-## debug export); in a release build this node removes itself.
-##
-##   F1  Fly the camera freely, and F1 again to go back to the orbit camera.
-##       WASD fly (relative to where the camera looks), E / Q up / down, hold
-##       Shift to go faster. Look around with right-drag or the arrow keys.
-##       The cursor is paused meanwhile, so WASD and clicks don't move it or
-##       drop fruit.
-##   F2  Show the game-over screen now (as if the box had overflowed).
+## The cursor is paused while flying, so WASD and clicks don't move it or drop
+## fruit.
 ##
 ## The keys are read as raw physical keys rather than input actions, so they
 ## stay out of the game's input map.
@@ -66,12 +59,11 @@ func _set_flying(on: bool):
 	camera.set_process_unhandled_input(not on)
 	if not on and camera.has_method("_update_transform"):
 		camera._update_transform()
-	# The cursor rests too, unless the game is over (it stays stopped then).
+	# Not once the game is over: the cursor stays stopped then.
 	if cursor and not (detector and detector.has_overflowed()):
 		cursor.set_process(not on)
 		cursor.set_process_unhandled_input(not on)
 	if on:
-		# Start looking the way the camera already looks.
 		var forward := -camera.global_basis.z
 		_yaw = atan2(-forward.x, -forward.z)
 		_pitch = asin(clampf(forward.y, -1.0, 1.0))
@@ -90,12 +82,10 @@ func _process(delta: float):
 	if move == Vector3.ZERO:
 		return
 	var speed := fly_speed * (fast_multiplier if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
-	# Forward and sideways follow the view; up and down stay straight up and down.
 	var basis := camera.global_basis
 	var step := basis.x * move.x + basis.z * move.z + Vector3.UP * move.y
 	camera.global_position += step.normalized() * speed * delta
 
-## Turn the view by `yaw` (left is positive) and `pitch` (up is positive).
 func _look(yaw: float, pitch: float):
 	_yaw += yaw
 	_pitch = clampf(_pitch + pitch, deg_to_rad(-89.0), deg_to_rad(89.0))

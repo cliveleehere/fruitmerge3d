@@ -1,8 +1,7 @@
 class_name OverflowDetector
 extends Node
-## Ends the game when the box overflows: when fruit in the pile stays above
-## the top of the walls for grace_time seconds. Only fruits that have landed
-## count (see Fruit.landed): a dropped fruit starts above the walls.
+## Only fruits that have landed count (see Fruit.landed): a dropped fruit
+## starts above the walls.
 
 signal overflowed
 
@@ -11,7 +10,6 @@ signal overflowed
 @export_range(0.0, 10.0, 0.1) var grace_time := 2.0
 
 var _field: PlayField
-## Seconds some landed fruit has been above the walls without a break.
 var _above_for := 0.0
 var _overflowed := false
 
@@ -32,8 +30,6 @@ func _physics_process(delta):
 		_overflowed = true
 		overflowed.emit()
 
-## How far the countdown has run: 0 while no fruit is above the walls, rising
-## to 1 when the game is over.
 func danger() -> float:
 	if _overflowed or grace_time <= 0.0:
 		return 1.0 if _overflowed else 0.0
@@ -42,8 +38,7 @@ func danger() -> float:
 func has_overflowed() -> bool:
 	return _overflowed
 
-## End the game now, as if the box had overflowed (the debug shortcut uses
-## this to show the game-over screen). Does nothing if it's already over.
+## For the debug shortcut that shows the game-over screen.
 func force_overflow():
 	if _overflowed:
 		return

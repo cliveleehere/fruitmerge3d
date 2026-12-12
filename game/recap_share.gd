@@ -1,8 +1,5 @@
 class_name RecapShare
 extends VBoxContainer
-## Buttons under the recap photo for the recap GIF (made by a GifMaker): save
-## it anywhere, or share it.
-##
 ## Sharing can't upload a file from here: social sites' share links only take
 ## text. So a share button saves the GIF to the Pictures folder, copies it to
 ## the clipboard as a file (on Windows; elsewhere it shows it in the file
@@ -21,13 +18,10 @@ var _maker: GifMaker
 var _message := ""
 var _status: RichTextLabel
 var _buttons: Array[Button] = []
-## Where the GIF was saved for sharing, so sharing again doesn't save again.
+## Kept so sharing again doesn't save again.
 var _shared_path := ""
-## Copies the GIF to the clipboard (see _copy_file_to_clipboard).
 var _copy_thread: Thread
 
-## Show the buttons for the GIF `maker` is making; `message` is the text
-## filled in when sharing.
 func setup(maker: GifMaker, message: String):
 	_maker = maker
 	_message = message
@@ -107,10 +101,9 @@ func _exit_tree():
 		_copy_thread.wait_to_finish()  # Under a second; can't be stopped.
 		_copy_thread = null
 
-## Put the file at `path` on the clipboard as a file, as copying it in the file
-## manager does, so pasting into a web page's post box attaches it. Godot's
-## clipboard only takes text, so this asks Windows PowerShell; elsewhere it
-## does nothing. Returns whether it worked.
+## As a file, as copying it in the file manager does, so pasting into a web
+## page's post box attaches it. Godot's clipboard only takes text, so this
+## asks Windows PowerShell.
 func _copy_file_to_clipboard(path: String) -> bool:
 	if OS.get_name() != "Windows":
 		return false
@@ -121,7 +114,6 @@ func _copy_file_to_clipboard(path: String) -> bool:
 	])
 	return exit_code == 0
 
-## Write the GIF to `path`; says so in the status line if it can't.
 func _write(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
@@ -139,7 +131,6 @@ func _file_name() -> String:
 	var t := Time.get_datetime_dict_from_system()
 	return "%s-%04d%02d%02d-%02d%02d%02d.gif" % [_game_name(), t.year, t.month, t.day, t.hour, t.minute, t.second]
 
-## A chunky, rounded button in `color` (see FruityText.make_button).
 func _make_button(text: String, color: Color) -> Button:
 	var button := FruityText.make_button(text, color)
 	_buttons.append(button)

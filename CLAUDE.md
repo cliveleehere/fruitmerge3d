@@ -115,8 +115,10 @@ container resets both when it lays the control out.
 - Tabs for indentation, typed GDScript (`:=`, typed returns, `class_name` for
   shared types).
 - Comments are plain English `##` doc comments explaining *why* and the
-  constraints behind a number (often what broke in testing). Keep that style
-  when changing tuned values.
+  constraints behind a number (often what broke in testing). Apart from the
+  doc comment on an `@export` setting (it is the Inspector tooltip), don't write
+  comments that only say what the code does. Keep that style when changing
+  tuned values.
 - Commit `.uid` files Godot generates alongside scripts/shaders.
 - Commit messages: short imperative sentence describing the player-visible
   effect ("Don't count grazing a wall as landing"), no prefixes, optional body.

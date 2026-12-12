@@ -1,10 +1,4 @@
 extends SceneTree
-## Generates fruit/models/honeydew.tres: a honeydew melon 1 unit across,
-## slightly squashed, centered on the origin, stem end up (+y). Smooth, pale
-## green skin that ripens to cream on one side, with soft blotches and a faint
-## fine texture; a sunken stem scar with a woody stub on top, and a small
-## rough spot underneath.
-##
 ## Regenerate after editing:
 ##   Godot_console.exe --headless --path . -s res://fruit/models/make_honeydew.gd
 
@@ -13,18 +7,17 @@ const OUT := "res://fruit/models/honeydew.tres"
 const RINGS := 48
 const SEGMENTS := 64
 const HALF_HEIGHT := 0.47
-const SCAR_ANGLE := 0.16      # Size of the stem scar's dip.
+const SCAR_ANGLE := 0.16
 const SCAR_DEPTH := 0.02
-const SPOT_ANGLE := 0.1       # Size of the spot underneath.
+const SPOT_ANGLE := 0.1
 
 const GREEN := Color(0.78, 0.86, 0.56)
 const GREEN_DEEP := Color(0.66, 0.78, 0.44)
-const CREAM := Color(0.93, 0.90, 0.66)        # The riper side.
+const CREAM := Color(0.93, 0.90, 0.66)
 const SCAR := Color(0.62, 0.56, 0.34)
 const SPOT := Color(0.58, 0.55, 0.36)
 const STEM_COLOR := Color(0.52, 0.46, 0.26)
 
-## Direction the creamy, riper side faces.
 const RIPE_DIR := Vector3(-0.7, 0.2, -0.7)
 
 var _noise := FastNoiseLite.new()
@@ -54,11 +47,10 @@ func _body_color(phi: float, theta: float) -> Color:
 	var color := GREEN.lerp(GREEN_DEEP, smoothstep(-0.1, 0.6, blotch) * 0.6)
 	var ripe := dir.dot(RIPE_DIR.normalized()) + 0.3 * _noise.get_noise_3dv(dir * 2.0 + Vector3(0, 70, 0))
 	color = color.lerp(CREAM, smoothstep(-0.1, 0.8, ripe) * 0.85)
-	# Stem scar on top and the rough spot underneath.
 	color = color.lerp(SCAR, 1.0 - smoothstep(SCAR_ANGLE * 0.5, SCAR_ANGLE * 1.1, phi))
 	return color.lerp(SPOT, 1.0 - smoothstep(SPOT_ANGLE * 0.6, SPOT_ANGLE * 1.2, PI - phi))
 
-## Adds a triangle facing `outward` (Godot's front faces are clockwise from outside).
+## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var swap := b
@@ -86,7 +78,7 @@ func _skin_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.5  # Smooth and slightly waxy.
+	mat.roughness = 0.5
 	mat.normal_enabled = true
 	mat.normal_texture = bumps
 	mat.normal_scale = 0.2
@@ -127,7 +119,6 @@ func _add_body(mesh: ArrayMesh):
 	st.set_material(_skin_material())
 	st.commit(mesh)
 
-## A short, thick woody stub in the middle of the stem scar.
 func _add_stem(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -142,10 +133,9 @@ func _add_stem(mesh: ArrayMesh):
 		var p0 := Vector3(cos(a0), 0, sin(a0)) * radius
 		var p1 := Vector3(cos(a1), 0, sin(a1)) * radius
 		var out := (p0 + p1).normalized()
-		# Flares out where it meets the skin.
 		_tri(st, base + p0 * 1.4, hi + p0 * 0.8, base + p1 * 1.4, out)
 		_tri(st, base + p1 * 1.4, hi + p0 * 0.8, hi + p1 * 0.8, out)
-		_tri(st, hi, hi + p0 * 0.8, hi + p1 * 0.8, Vector3.UP)  # Broken-off end.
+		_tri(st, hi, hi + p0 * 0.8, hi + p1 * 0.8, Vector3.UP)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true

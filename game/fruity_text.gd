@@ -1,11 +1,5 @@
 class_name FruityText
-## Colourful, chunky text for the game's UI: each letter in a different fruit
-## colour, in a rounded bold font with a thick dark outline and a drop shadow.
-## Made as RichTextLabels, so the colours (and effects such as [wave]) are
-## BBCode; set_text() keeps the look when the text changes.
 
-## Letter colours, cycled through: strawberry, orange, lemon, lime,
-## blueberry, grape.
 const COLORS: Array[Color] = [
 	Color(1.0, 0.3, 0.36),
 	Color(1.0, 0.6, 0.12),
@@ -17,9 +11,8 @@ const COLORS: Array[Color] = [
 const OUTLINE_COLOR := Color(0.24, 0.05, 0.17)
 const SHADOW_COLOR := Color(0.24, 0.05, 0.17, 0.6)
 
-## Rounded, heavy fonts tried in order. The system's own fonts are used rather
-## than one shipped with the game (these can't be redistributed); if none is
-## installed, Godot falls back to a bold default.
+## The system's own fonts are used rather than one shipped with the game
+## (these can't be redistributed).
 const FONT_NAMES := ["Arial Rounded MT Bold", "Arial Black", "Segoe UI Black", "sans-serif"]
 
 static var _font: SystemFont
@@ -31,8 +24,6 @@ static func font() -> Font:
 		_font.font_weight = 800
 	return _font
 
-## A centred label showing `text` in fruit colours. `effect` is an optional
-## BBCode effect wrapped around it, such as "wave amp=30 freq=3".
 static func make(text: String, font_size: int, effect := "") -> RichTextLabel:
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true
@@ -53,7 +44,6 @@ static func make(text: String, font_size: int, effect := "") -> RichTextLabel:
 	set_text(label, text)
 	return label
 
-## Change the text of a label made by make(), keeping its colours and effect.
 static func set_text(label: RichTextLabel, text: String):
 	var effect: String = label.get_meta(&"fruity_effect", "")
 	var body := colored(text)
@@ -61,8 +51,6 @@ static func set_text(label: RichTextLabel, text: String):
 		body = "[%s]%s[/%s]" % [effect, body, effect.get_slice(" ", 0)]
 	label.text = "[center]%s[/center]" % body
 
-## `text` as BBCode with each letter in the next fruit colour (spaces and line
-## breaks don't use one up).
 static func colored(text: String) -> String:
 	var out := ""
 	var n := 0
@@ -75,10 +63,9 @@ static func colored(text: String) -> String:
 		n += 1
 	return out
 
-## A chunky, rounded button in `color` with white outlined text, in the same
-## font as the labels. It doesn't take keyboard focus, so Space (the drop
-## key) or Enter can't press it by accident; set focus_mode to opt in, as the
-## game-over screen does for Play again.
+## Doesn't take keyboard focus, so Space (the drop key) or Enter can't press it
+## by accident; set focus_mode to opt in, as the game-over screen does for Play
+## again.
 static func make_button(text: String, color: Color, font_size := 17) -> Button:
 	var button := Button.new()
 	button.text = text

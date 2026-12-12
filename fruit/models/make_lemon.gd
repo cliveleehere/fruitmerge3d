@@ -1,11 +1,6 @@
 extends SceneTree
-## Generates fruit/models/lemon.tres: a lemon lying on its side, its long axis
-## along x, centered on the origin. It is 0.92 across and about 1.37 long from
-## tip to tip: about the volume of a 1-unit sphere, so it looks the same size
-## as the round fruits. The stem end points to +x, the pointed tip to -x.
-##
-## The peel's pores come from a tiling noise normal map projected onto the
-## surface from three sides (triplanar), as on the orange.
+## About the volume of a 1-unit sphere, so it looks the same size as the round
+## fruits.
 ##
 ## Regenerate after editing:
 ##   Godot_console.exe --headless --path . -s res://fruit/models/make_lemon.gd
@@ -14,23 +9,21 @@ const OUT := "res://fruit/models/lemon.tres"
 
 const RINGS := 48
 const SEGMENTS := 48
-## The shape is built with its long axis along y, then laid on its side.
-const HALF_WIDTH := 0.46       # Radius at the middle.
-const HALF_LENGTH := 0.6       # Half the length of the body, without the tips.
-const STEM_TIP := 0.07         # How far the stem end's nub sticks out.
-const BLOSSOM_TIP := 0.1       # The other end comes to a sharper point.
-const TIP_SPREAD := 0.28       # Angle over which a nub blends into the body.
+const HALF_WIDTH := 0.46
+const HALF_LENGTH := 0.6
+const STEM_TIP := 0.07
+const BLOSSOM_TIP := 0.1
+const TIP_SPREAD := 0.28
 
 const PORE_SCALE := 3.2
 const PORE_DEPTH := 0.5
 
 const PEEL := Color(0.98, 0.84, 0.10)
 const PEEL_DEEP := Color(0.95, 0.76, 0.06)
-const PEEL_GREEN := Color(0.80, 0.80, 0.16)   # Greenish towards the tips.
+const PEEL_GREEN := Color(0.80, 0.80, 0.16)
 const BUTTON_COLOR := Color(0.42, 0.48, 0.16)
 const STEM_COLOR := Color(0.48, 0.42, 0.20)
 
-## Lays the shape on its side: the +y (stem) end ends up at +x.
 const LAY_DOWN := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 
 func _init():
@@ -40,12 +33,9 @@ func _init():
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
-## Point on the peel, upright (long axis along y), at angle `phi` from the
-## stem end and `theta` around.
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := HALF_WIDTH * sin(phi)
 	var y := HALF_LENGTH * cos(phi)
-	# A nub at each end: pull the surface near the poles outward along the axis.
 	y += STEM_TIP * exp(-pow(phi / TIP_SPREAD, 2.0))
 	y -= BLOSSOM_TIP * exp(-pow((PI - phi) / TIP_SPREAD, 2.0))
 	# Lemons are a little lumpy and never quite symmetric.
@@ -58,8 +48,7 @@ func _body_color(phi: float, theta: float) -> Color:
 	var ends := maxf(1.0 - phi / 0.5, 1.0 - (PI - phi) / 0.45)
 	return color.lerp(PEEL_GREEN, 0.7 * smoothstep(0.0, 1.0, ends))
 
-## Adds a triangle facing `outward` (Godot's front faces are clockwise from
-## outside). Takes upright points and lays them down.
+## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
 	if (b - a).cross(c - a).dot(outward) > 0.0:
 		var swap := b
@@ -85,7 +74,7 @@ func _peel_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.38  # Waxy shine.
+	mat.roughness = 0.38
 	mat.normal_enabled = true
 	mat.normal_texture = pores
 	mat.normal_scale = PORE_DEPTH
@@ -127,7 +116,6 @@ func _add_body(mesh: ArrayMesh):
 	st.set_material(_peel_material())
 	st.commit(mesh)
 
-## The small star-shaped button on the stem end's nub, with a short stub.
 func _add_button(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -145,7 +133,6 @@ func _add_button(mesh: ArrayMesh):
 		var p0 := Vector3(r0 * cos(a0), _surface_y(r0) + 0.004, r0 * sin(a0))
 		var p1 := Vector3(r1 * cos(a1), _surface_y(r1) + 0.004, r1 * sin(a1))
 		_tri(st, center, p0, p1, Vector3.UP)
-	# Stub of stem.
 	st.set_color(STEM_COLOR)
 	var segs := 8
 	var radius := 0.016
@@ -160,7 +147,7 @@ func _add_button(mesh: ArrayMesh):
 		var out := (p0 + p1).normalized()
 		_tri(st, lo + p0, hi + p0 * 0.85, lo + p1, out)
 		_tri(st, lo + p1, hi + p0 * 0.85, hi + p1 * 0.85, out)
-		_tri(st, hi, hi + p0 * 0.85, hi + p1 * 0.85, Vector3.UP)  # Cut end.
+		_tri(st, hi, hi + p0 * 0.85, hi + p1 * 0.85, Vector3.UP)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -169,7 +156,6 @@ func _add_button(mesh: ArrayMesh):
 	st.set_material(mat)
 	st.commit(mesh)
 
-## Height of the stem end of the peel (upright) at distance `r` from the axis.
 func _surface_y(r: float) -> float:
 	# Search the profile for the angle at that radius (monotonic near the end).
 	var lo := 0.0
