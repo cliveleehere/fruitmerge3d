@@ -52,6 +52,13 @@ const PACKAGING := [
 	Color(0.2, 0.2, 0.25),
 ]
 const BREAD := [Color(0.78, 0.5, 0.22), Color(0.62, 0.36, 0.15), Color(0.9, 0.7, 0.4)]
+## Muffins, one flavour to a block: the top, then its paper cup. The cups are
+## bright so each block reads as one flavour from across the shop.
+const MUFFINS := [
+	[Color(0.88, 0.64, 0.3), Color(0.95, 0.6, 0.7)],   # vanilla, pink cup
+	[Color(0.36, 0.2, 0.1), Color(0.95, 0.94, 0.9)],   # chocolate, white cup
+	[Color(0.8, 0.58, 0.32), Color(0.45, 0.6, 0.92)],  # blueberry, blue cup
+]
 ## Tin loaves: one golden colour all over.
 const LOAF_COLOR := Color(0.9, 0.7, 0.42)
 ## The vegetables (one per shelf, see VEGETABLE_SHELVES) and their colours.
@@ -113,7 +120,14 @@ func _make_shapes():
 	log.height = 1.0
 	log.radial_segments = 16
 	log.rings = 0
-	_meshes = {cube = cube, can = can, ball = ball, gable = gable, log = log}
+	# A can narrowing towards its base (muffin cups).
+	var cup := CylinderMesh.new()
+	cup.top_radius = 0.5
+	cup.bottom_radius = 0.38
+	cup.height = 1.0
+	cup.radial_segments = 10
+	cup.rings = 0
+	_meshes = {cube = cube, can = can, ball = ball, gable = gable, log = log, cup = cup}
 	var solid := StandardMaterial3D.new()
 	solid.vertex_color_use_as_albedo = true
 	solid.roughness = 0.55
@@ -233,7 +247,7 @@ func _shelf_unit(frame: Transform3D, stock: String, row_x: float):
 ## The top shelf has the least room, so it gets the small things.
 const SHELF_KINDS := {
 	drinks = ["drinks", "cartons", "cans"],
-	bakery = ["loaves", "bakery", "buns"],
+	bakery = ["loaves", "bakery", "muffins"],
 }
 ## The vegetable on each shelf: one row per shelf height, bottom first, and in
 ## each row the units left to right as seen from the aisle. A row shorter
@@ -296,16 +310,23 @@ func _stock_shelf(frame: Transform3D, shelf: int, y: float, room: float, stock: 
 	for block in BLOCKS_PER_SHELF:
 		var block_kind := kind
 		var color := shelf_color if per_shelf else _product_color(stock)
+		# A second colour for products made of two (a muffin's cup).
+		var trim := Color.WHITE
+		if kind == "muffins":
+			var flavour: Array = MUFFINS[_rng.randi() % MUFFINS.size()]
+			color = flavour[0]
+			trim = flavour[1]
 		var item := _item_size(block_kind, room)
 		# As many as fit, centred in the block.
 		var count := maxi(1, int((span - BLOCK_GAP + GAP) / (item.x + GAP)))
 		var start := left + span * block + (span - count * (item.x + GAP) + GAP) * 0.5
 		for n in count:
 			var x := start + n * (item.x + GAP)
-			_place_item(frame, block_kind, Vector3(x + item.x * 0.5, y, 0.05), item, color)
+			_place_item(frame, block_kind, Vector3(x + item.x * 0.5, y, 0.05), item, color, trim)
 
-## One product of `kind`, `size` big, standing on `base`.
-func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3, color: Color):
+## One product of `kind`, `size` big, standing on `base`; `trim` is a second
+## colour for products that have one.
+func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3, color: Color, trim := Color.WHITE):
 	var middle := base + Vector3.UP * size.y * 0.5
 	if kind.begins_with("fruit:"):
 		# A low-poly copy of one of the game's fruits, in its own colours.
@@ -355,6 +376,12 @@ func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3,
 			# height), then turned so its axis runs along z, front to back.
 			var top := Vector3(size.x * 1.1, size.z * 1.03, (size.y - body.y) * 2.0)
 			_part(frame, "log", at + Vector3.UP * body.y, top, LOAF_COLOR, "solid", Basis(Vector3.RIGHT, PI * 0.5))
+		"muffins":
+			# A paper cup narrowing to its base, under a domed top that
+			# spills a little over the rim.
+			var cup := Vector3(size.x * 0.8, size.y * 0.5, size.z * 0.8)
+			_part(frame, "cup", base + Vector3.UP * cup.y * 0.5, cup, trim)
+			_part(frame, "ball", base + Vector3.UP * size.y * 0.62, Vector3(size.x, size.y * 0.76, size.z), color)
 		"cucumbers":
 			# A long, thin ellipsoid lying along the shelf.
 			_part(frame, "ball", middle, size, color)
@@ -403,8 +430,8 @@ func _item_size(kind: String, room: float) -> Vector3:
 			return Vector3(0.32, 0.34, 0.48)
 		"cans":
 			return Vector3(0.16, minf(0.26, room), 0.16)
-		"buns":
-			return Vector3(0.24, minf(0.15, room), 0.24)
+		"muffins":
+			return Vector3(0.22, minf(0.22, room), 0.22)
 		# Vegetables: lying ones are long along the shelf (x). None is thinner
 		# than about 0.12, so they stay solid shapes from afar.
 		"cucumbers":
