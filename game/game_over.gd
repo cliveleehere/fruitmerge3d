@@ -2,8 +2,8 @@ extends CanvasLayer
 ## When the box overflows: stops the cursor and shows a game-over message with
 ## the score (fruits dropped) on a splat of juice, which pops out from the
 ## middle of the screen. Beside it, a photo plays the game's recap (pictures
-## from the RecapRecorder) over and over. A click or key press then starts a
-## new game.
+## from the RecapRecorder) over and over. Only the Play again button starts a
+## new game, after a short delay: keys and other clicks do nothing.
 
 const SPLAT_SHADER := preload("res://game/splat.gdshader")
 ## Size of the recap photo, white border and caption included, in pixels.
@@ -15,6 +15,8 @@ const PHOTO_OFFSET := Vector2(-360, -60)
 const SHARE_WIDTH := 250.0
 const SHARE_GAP := 22.0
 const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
+## The Play again button: a fresh green, standing out on the pink splat.
+const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
 @export var detector: OverflowDetector
 @export var cursor: Node3D
@@ -26,18 +28,19 @@ const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
 @export_range(0.5, 20.0, 0.1) var recap_length := 4.0
 ## Seconds the last picture stays up before the recap starts again.
 @export_range(0.0, 5.0, 0.1) var recap_hold := 1.5
-## Clicks this close to the share buttons (or between them) are ignored
-## instead of starting a new game, so a near miss doesn't lose the recap.
-@export_range(0, 200) var share_safe_margin := 32
-## Seconds after game over before input restarts, so a click that was already
-## on its way (dropping a fruit) doesn't restart straight away.
-@export_range(0.0, 3.0, 0.1) var restart_delay := 0.75
+## Seconds after game over that the Play again button stays disabled (and
+## looks it), so a click that was already on its way (dropping a fruit)
+## doesn't restart straight away.
+@export_range(0.0, 3.0, 0.1) var restart_delay := 1.0
 ## Seconds the splat takes to pop out to full size.
 @export_range(0.05, 2.0, 0.05) var pop_time := 0.55
 ## Size of the splat's area, in pixels; the splat itself fills about two thirds.
 @export var card_size := Vector2(900, 560)
 
-var _restart_allowed := false
+## The only way to start a new game: clicks elsewhere and other keys do
+## nothing, so the player can look at the recap and share it without losing
+## it. Once enabled it has keyboard focus, so Space or Enter presses it.
+var _play_again: Button
 var _dim: ColorRect
 ## The splat and the text on it, scaled together from its middle.
 var _card: Control
@@ -98,7 +101,21 @@ func _build():
 	column.add_child(FruityText.make("Game over!", 76, "wave amp=40 freq=3"))
 	_score_label = FruityText.make("", 38)
 	column.add_child(_score_label)
-	column.add_child(FruityText.make("Click or press any key to play again", 22))
+	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 34)
+	_play_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play_again.custom_minimum_size.x = 260
+	_play_again.disabled = true  # Until restart_delay has passed.
+	# Takes focus (unlike the other buttons) so Space / Enter press it. With
+	# focus, its dark border turns white: the focus box is a copy of the
+	# button's own box (same corners and border, so it lies exactly over the
+	# border), drawn on top with the centre left out.
+	_play_again.focus_mode = Control.FOCUS_ALL
+	var ring: StyleBoxFlat = _play_again.get_theme_stylebox("normal").duplicate()
+	ring.draw_center = false
+	ring.border_color = Color.WHITE
+	_play_again.add_theme_stylebox_override("focus", ring)
+	_play_again.pressed.connect(_restart)
+	column.add_child(_play_again)
 
 	if recorder:
 		_shift(_card, CARD_OFFSET_WITH_PHOTO)
@@ -154,7 +171,8 @@ func _on_overflowed():
 	_pop_in()
 	_start_recap()
 	await get_tree().create_timer(restart_delay).timeout
-	_restart_allowed = true
+	_play_again.disabled = false
+	_play_again.grab_focus()
 
 ## Take the last picture (the box as the game ended), then pop the photo in
 ## and start playing the recap.
@@ -201,11 +219,6 @@ func _start_share():
 	_share.modulate.a = 0.0
 	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
 
-## Whether `point` (in screen pixels) is on or near the share buttons.
-func _near_share_buttons(point: Vector2) -> bool:
-	return _share != null and _share.visible \
-			and _share.get_global_rect().grow(share_safe_margin).has_point(point)
-
 ## Step through the recap, holding the last picture before starting again.
 func _process(delta):
 	if _recap.is_empty():
@@ -230,14 +243,7 @@ func _pop_in():
 	tween.tween_property(_card, "rotation", 0.0, pop_time) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func _unhandled_input(event: InputEvent):
-	if not _restart_allowed:
-		return
-	if event is InputEventMouseButton and _near_share_buttons(event.position):
-		# A click that just missed a button: do nothing, rather than restart.
-		get_viewport().set_input_as_handled()
-		return
-	var pressed := (event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()
-	if pressed and not event.is_echo():
-		get_viewport().set_input_as_handled()
-		get_tree().reload_current_scene()
+## The Play again button was pressed (it's disabled until restart_delay has
+## passed, so this can't come too early).
+func _restart():
+	get_tree().reload_current_scene()

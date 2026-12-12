@@ -139,32 +139,8 @@ func _file_name() -> String:
 	var t := Time.get_datetime_dict_from_system()
 	return "%s-%04d%02d%02d-%02d%02d%02d.gif" % [_game_name(), t.year, t.month, t.day, t.hour, t.minute, t.second]
 
-## A chunky, rounded button in `color`, which doesn't take keyboard focus (keys
-## start a new game on this screen).
+## A chunky, rounded button in `color` (see FruityText.make_button).
 func _make_button(text: String, color: Color) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_override("font", FruityText.font())
-	button.add_theme_font_size_override("font_size", 17)
-	button.add_theme_constant_override("outline_size", 4)
-	button.add_theme_color_override("font_outline_color", FruityText.OUTLINE_COLOR)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		button.add_theme_color_override(state, Color.WHITE)
-	button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
-	button.add_theme_stylebox_override("normal", _button_style(color))
-	button.add_theme_stylebox_override("hover", _button_style(color.lightened(0.2)))
-	button.add_theme_stylebox_override("pressed", _button_style(color.darkened(0.2)))
-	button.add_theme_stylebox_override("disabled", _button_style(color.lerp(Color(0.5, 0.5, 0.5), 0.6)))
+	var button := FruityText.make_button(text, color)
 	_buttons.append(button)
 	return button
-
-func _button_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(6)
-	style.border_color = FruityText.OUTLINE_COLOR
-	style.set_border_width_all(2)
-	return style

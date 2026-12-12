@@ -74,3 +74,35 @@ static func colored(text: String) -> String:
 		out += "[color=#%s]%s[/color]" % [COLORS[n % COLORS.size()].to_html(false), letter]
 		n += 1
 	return out
+
+## A chunky, rounded button in `color` with white outlined text, in the same
+## font as the labels. It doesn't take keyboard focus, so Space (the drop
+## key) or Enter can't press it by accident; set focus_mode to opt in, as the
+## game-over screen does for Play again.
+static func make_button(text: String, color: Color, font_size := 17) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", font())
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_constant_override("outline_size", maxi(4, roundi(font_size * 0.25)))
+	button.add_theme_color_override("font_outline_color", OUTLINE_COLOR)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, Color.WHITE)
+	button.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.6))
+	var padding := maxf(6.0, font_size * 0.35)
+	button.add_theme_stylebox_override("normal", _button_style(color, padding))
+	button.add_theme_stylebox_override("hover", _button_style(color.lightened(0.2), padding))
+	button.add_theme_stylebox_override("pressed", _button_style(color.darkened(0.2), padding))
+	button.add_theme_stylebox_override("disabled", _button_style(color.lerp(Color(0.5, 0.5, 0.5), 0.6), padding))
+	return button
+
+static func _button_style(color: Color, padding: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(int(padding + 4.0))
+	style.set_content_margin_all(padding)
+	style.border_color = OUTLINE_COLOR
+	style.set_border_width_all(2)
+	return style

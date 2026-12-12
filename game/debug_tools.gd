@@ -37,8 +37,8 @@ func _ready():
 		return
 	set_process(false)
 
-## Caught before anything else, so the game-over screen's "any key restarts"
-## doesn't also see F1 / F2.
+## Caught before anything else, so no other key handling in the game (such as
+## the drop key) also sees F1 / F2.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
