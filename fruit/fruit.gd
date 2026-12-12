@@ -270,6 +270,9 @@ static func see_through_materials(model: Mesh) -> Array:
 			var original := model.surface_get_material(i) as BaseMaterial3D
 			var copy: BaseMaterial3D = original.duplicate() if original else StandardMaterial3D.new()
 			make_see_through(copy)
+			# Draw the surfaces in order, body (surface 0) first, so details lying
+			# on it (seeds, leaves) are drawn over it rather than under it.
+			copy.render_priority = i
 			copies.append(copy)
 		_see_through_cache[model] = copies
 	return _see_through_cache[model]
