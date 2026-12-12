@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://game/recap_recorder.gd" id="10_recap"]
 [ext_resource type="Script" path="res://level/supermarket.gd" id="11_supermarket"]
 [ext_resource type="Script" path="res://game/fruit_sounds.gd" id="12_sounds"]
+[ext_resource type="Script" path="res://game/debug_tools.gd" id="13_debug"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -64,3 +65,9 @@ recorder = NodePath("../RecapRecorder")
 [node name="FruitSounds" type="Node" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("12_sounds")
 cursor = NodePath("../Cursor")
+
+[node name="DebugTools" type="Node" parent="." node_paths=PackedStringArray("camera", "cursor", "detector")]
+script = ExtResource("13_debug")
+camera = NodePath("../Camera3D")
+cursor = NodePath("../Cursor")
+detector = NodePath("../OverflowDetector")

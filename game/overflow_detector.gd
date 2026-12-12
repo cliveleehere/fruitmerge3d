@@ -42,6 +42,14 @@ func danger() -> float:
 func has_overflowed() -> bool:
 	return _overflowed
 
+## End the game now, as if the box had overflowed (the debug shortcut uses
+## this to show the game-over screen). Does nothing if it's already over.
+func force_overflow():
+	if _overflowed:
+		return
+	_overflowed = true
+	overflowed.emit()
+
 func _any_fruit_above(limit: float) -> bool:
 	for node in get_tree().get_nodes_in_group(Fruit.GROUP):
 		var fruit := node as Fruit
