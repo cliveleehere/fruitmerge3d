@@ -177,6 +177,8 @@ func _build_room():
 	var ceiling_material := ShaderMaterial.new()
 	ceiling_material.shader = ROOM_SHADER
 	ceiling_material.set_shader_parameter("part", 1)
+	ceiling_material.set_shader_parameter("room_center", Vector2(global_position.x, global_position.z))
+	ceiling_material.set_shader_parameter("room_half_size", room_half_size)
 	var ceiling_mesh := PlaneMesh.new()
 	ceiling_mesh.size = Vector2(size, size)
 	ceiling_mesh.flip_faces = true  # Seen from below.

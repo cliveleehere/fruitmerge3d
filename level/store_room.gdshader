@@ -21,6 +21,12 @@ uniform float band_top = 4.2;
 uniform float ceiling_tile = 1.5;
 uniform float light_spacing = 4.5;
 uniform vec2 light_size = vec2(2.6, 0.8);
+// The room (set by supermarket.gd): the light panels form a grid centred on
+// it, with as many rows and columns as fit while keeping `light_margin` clear
+// of every wall. An endless grid ran its outer panels into the walls.
+uniform vec2 room_center = vec2(0.0);
+uniform float room_half_size = 11.0;
+uniform float light_margin = 1.0;
 
 varying vec3 world_pos;
 
@@ -47,8 +53,14 @@ void fragment() {
 	} else {
 		vec2 p = world_pos.xz;
 		vec3 col = mix(ceiling_color, ceiling_color * 0.8, lines(p / ceiling_tile, 0.02));
-		vec2 cell = abs(fract(p / light_spacing) - 0.5) * light_spacing;
-		float panel = step(cell.x, light_size.x * 0.5) * step(cell.y, light_size.y * 0.5);
+		// Panels per axis, then which panel this point is nearest, counting
+		// from 0 at one end; points past the last panel get none.
+		vec2 count = floor((2.0 * (room_half_size - light_margin) - light_size) / light_spacing) + 1.0;
+		vec2 q = (p - room_center) / light_spacing + (count - 1.0) * 0.5;
+		vec2 index = round(q);
+		float inside = step(0.0, min(index.x, index.y)) * step(index.x, count.x - 1.0) * step(index.y, count.y - 1.0);
+		vec2 cell = abs(q - index) * light_spacing;
+		float panel = step(cell.x, light_size.x * 0.5) * step(cell.y, light_size.y * 0.5) * inside;
 		ALBEDO = mix(col, light_color, panel);
 	}
 }
