@@ -20,6 +20,8 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   `<godot> --headless --path . -s res://fruit/models/make_<fruit>.gd`
 - Rebake collision hulls after any model change:
   `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
+- Remake the low-poly shelf fruits (supermarket backdrop) after any model change:
+  `<godot> --headless --path . -s res://fruit/models/make_lowpoly.gd`
 - Regenerate the sound effects after editing their generator, then
   `--import` (below) so Godot reimports the WAVs:
   `<godot> --headless --path . -s res://game/sounds/make_sounds.gd`
@@ -41,7 +43,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 |---|---|
 | `game.tscn` | Main scene: instances the level and cursor, lights, camera, and the game nodes below. Cross-node references are `@export` NodePaths set here. |
 | `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box. `half_width = 0.75`, `height = 2.0`. Grid shader on floor/walls. |
-| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader` | The supermarket backdrop, built in code at startup around the PlayField: tiled floor (just under the box floor), walls/ceiling (unshaded), a ring of shelf units, one department per side (fruit, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text, plain glowing fridges along the walls. Products are a few chunky primitives each, one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS` and `VEGETABLE_SHELVES`. Kept big, chunky and well spaced (`GAP`) so it doesn't alias. Shelf parts and products are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. Purely visual: no collision. |
+| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader` | The supermarket backdrop, built in code at startup around the PlayField: tiled floor (just under the box floor), walls/ceiling (unshaded), a ring of shelf units, one department per side (fruit, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text, plain glowing fridges along the walls. Products are a few chunky primitives each (the fruit shelves use low-poly copies of the game's bigger fruits, `fruit/models/<name>_lowpoly.tres`), one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS`, `VEGETABLE_SHELVES` and `FRUIT_SHELVES`. Kept big, chunky and well spaced (`GAP`) so it doesn't alias. Shelf parts and products are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. Purely visual: no collision. |
 | `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click with a cooldown. `next_fruit` is the one on the line; `upcoming` is the queue after it (`upcoming_count` fruits, each picked when it joins). Emits `upcoming_changed(fruits, advanced)`. `ghost_reveal` / `ghost_screen_rect()` let the queue panel hand its flying fruit over to the ghost. |
 | `fruit/fruit.gd`, `Fruit.tscn` | `Fruit` (RigidBody3D): sizing, merging, landing detection, floor clamp, hull helpers. |
 | `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
@@ -50,6 +52,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/model_warmup.gd` | Draws every model once under the floor at startup so shader compilation doesn't hitch during play. |
 | `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
+| `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once landed fruit stays above the walls for `grace_time`; `danger()` gives 0–1 progress. |
 | `game/overflow_warning.gd` | Pulsing red rim on top of the walls while the countdown runs. |
 | `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score and a Play again button out from the screen centre. Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s), then takes keyboard focus so Space / Enter press it. |

@@ -51,10 +51,6 @@ const PACKAGING := [
 	Color(0.95, 0.4, 0.6), Color(0.1, 0.7, 0.75), Color(0.95, 0.95, 0.95),
 	Color(0.2, 0.2, 0.25),
 ]
-const FRUIT := [
-	Color(0.95, 0.5, 0.05), Color(0.85, 0.08, 0.1), Color(1.0, 0.85, 0.15),
-	Color(0.45, 0.75, 0.15), Color(0.45, 0.15, 0.4),
-]
 const BREAD := [Color(0.78, 0.5, 0.22), Color(0.62, 0.36, 0.15), Color(0.9, 0.7, 0.4)]
 ## Tin loaves: one golden colour all over.
 const LOAF_COLOR := Color(0.9, 0.7, 0.42)
@@ -248,6 +244,20 @@ const VEGETABLE_SHELVES := [
 	["yellow_peppers", "eggplants", "eggplants"],
 	["red_peppers", "corn", "corn"],
 ]
+## The fruit on each shelf, laid out like VEGETABLE_SHELVES: low-poly copies
+## of the game's own bigger fruits (fruit/models/<name>_lowpoly.tres, made by
+## fruit/models/make_lowpoly.gd). The biggest go on the bottom shelves.
+const FRUIT_SHELVES := [
+	["watermelon", "honeydew", "pineapple"],
+	["coconut", "dragonfruit", "pineapple"],
+	["apple", "peach", "apple"],
+]
+## How wide each shelf fruit is (its widest side, in metres), roughly true to
+## life; never so small that it shimmers from the play field.
+const FRUIT_WIDTHS := {
+	watermelon = 0.42, honeydew = 0.32, pineapple = 0.36, coconut = 0.24,
+	dragonfruit = 0.26, apple = 0.2, peach = 0.2,
+}
 ## Shelf units along each side.
 const UNITS_PER_SIDE := 3
 ## Each shelf is split into this many blocks of one product each.
@@ -266,20 +276,26 @@ func _stock_shelf(frame: Transform3D, shelf: int, y: float, room: float, stock: 
 	# (aliasing) as the camera moves; these stay several pixels wide.
 	const GAP := 0.08
 	const BLOCK_GAP := 0.2
-	# Vegetables: the whole shelf is one vegetable in one colour, looked up
-	# by which unit (counting from the left) this is.
+	# Vegetables and fruit: the whole shelf is one kind, in one colour, looked
+	# up by which unit (counting from the left) this is.
+	var unit := clampi(int((row_x + UNIT.x * UNITS_PER_SIDE * 0.5) / UNIT.x), 0, UNITS_PER_SIDE - 1)
 	var shelf_color := Color.WHITE
-	var vegetable := ""
+	var per_shelf := false
 	if kind == "vegetables":
-		var unit := clampi(int((row_x + UNIT.x * UNITS_PER_SIDE * 0.5) / UNIT.x), 0, UNITS_PER_SIDE - 1)
 		var row: Array = VEGETABLE_SHELVES[shelf % VEGETABLE_SHELVES.size()]
-		vegetable = row[mini(unit, row.size() - 1)]
+		var vegetable: String = row[mini(unit, row.size() - 1)]
 		shelf_color = _product_color(vegetable)
 		# Red and yellow peppers are the same model.
 		kind = "peppers" if vegetable.ends_with("peppers") else vegetable
+		per_shelf = true
+	elif kind == "fruit":
+		var row: Array = FRUIT_SHELVES[shelf % FRUIT_SHELVES.size()]
+		# The model carries its own colours.
+		kind = "fruit:" + row[mini(unit, row.size() - 1)]
+		per_shelf = true
 	for block in BLOCKS_PER_SHELF:
 		var block_kind := kind
-		var color := shelf_color if vegetable != "" else _product_color(stock)
+		var color := shelf_color if per_shelf else _product_color(stock)
 		var item := _item_size(block_kind, room)
 		# As many as fit, centred in the block.
 		var count := maxi(1, int((span - BLOCK_GAP + GAP) / (item.x + GAP)))
@@ -291,6 +307,20 @@ func _stock_shelf(frame: Transform3D, shelf: int, y: float, room: float, stock: 
 ## One product of `kind`, `size` big, standing on `base`.
 func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3, color: Color):
 	var middle := base + Vector3.UP * size.y * 0.5
+	if kind.begins_with("fruit:"):
+		# A low-poly copy of one of the game's fruits, in its own colours.
+		# `size` is its bounding box scaled up, so the scale is the same on
+		# every axis; the model isn't always centred in its box.
+		var shape := "fruit_" + kind.get_slice(":", 1)
+		var bounds := _fruit_mesh(shape).get_aabb()
+		var factor := size.x / bounds.size.x
+		# Round fruit get a random turn so they don't look stamped out; long
+		# ones (pineapples) stay lying along the shelf so they still fit.
+		var turn := Basis.IDENTITY
+		if absf(bounds.size.x - bounds.size.z) < 0.1:
+			turn = Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
+		_part(frame, shape, middle - turn * (bounds.get_center() * factor), Vector3.ONE * factor, Color.WHITE, "solid", turn)
+		return
 	match kind:
 		"drinks", "cans":
 			_part(frame, "can", middle, size, color)
@@ -352,6 +382,14 @@ func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3,
 
 ## Width, height and depth of one product of `kind`.
 func _item_size(kind: String, room: float) -> Vector3:
+	if kind.begins_with("fruit:"):
+		# The model's box, scaled evenly so its widest side is the fruit's
+		# width, and shrunk further if that would touch the shelf above.
+		var fruit := kind.get_slice(":", 1)
+		var bounds := _fruit_mesh("fruit_" + fruit).get_aabb()
+		var width: float = FRUIT_WIDTHS.get(fruit, 0.24)
+		var factor := minf(width / maxf(bounds.size.x, bounds.size.z), room * 0.85 / bounds.size.y)
+		return bounds.size * factor
 	match kind:
 		"drinks":
 			return Vector3(0.18, minf(_rng.randf_range(0.45, 0.65), room), 0.18)
@@ -383,11 +421,17 @@ func _item_size(kind: String, room: float) -> Vector3:
 			var r := _rng.randf_range(0.2, 0.26)
 			return Vector3(r, r, r)
 
+## The low-poly model `shape` ("fruit_<name>"), loaded on first use and kept
+## in `_meshes` so `_draw_parts()` finds it like the built-in shapes.
+func _fruit_mesh(shape: String) -> Mesh:
+	if not _meshes.has(shape):
+		var path := "res://fruit/models/%s_lowpoly.tres" % shape.trim_prefix("fruit_")
+		_meshes[shape] = load(path)
+	return _meshes[shape]
+
 func _product_color(stock: String) -> Color:
 	var palette: Array = PACKAGING
 	match stock:
-		"fruit":
-			palette = FRUIT
 		"bakery":
 			palette = BREAD
 		_:
