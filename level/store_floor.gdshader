@@ -1,7 +1,10 @@
-// The supermarket's floor: big glossy checkerboard tiles with thin grout
+// The supermarket's floor: big checkerboard tiles with thin grout
 // lines, placed by world position. Far away, where tiles would shimmer, the
-// checkerboard fades to the average of its two colours.
+// checkerboard fades to the average of its two colours. Unshaded, like the
+// walls and ceiling: the scene's lights are aimed for the fruit, and on the
+// floor they left a bright glare and uneven patches.
 shader_type spatial;
+render_mode unshaded;
 
 uniform vec3 tile_a : source_color = vec3(0.95, 0.94, 0.9);
 uniform vec3 tile_b : source_color = vec3(0.72, 0.84, 0.78);
@@ -28,6 +31,4 @@ void fragment() {
 	float edge = 0.5 - max(f.x, f.y);  // Distance to the tile's edge.
 	float grout = (1.0 - smoothstep(grout_width * 0.5, grout_width * 0.5 + fwidth(p.x), edge)) * (1.0 - blur);
 	ALBEDO = mix(mix(tile_a, tile_b, checker), grout_color, grout);
-	ROUGHNESS = mix(0.25, 0.8, grout);
-	SPECULAR = 0.6;
 }
