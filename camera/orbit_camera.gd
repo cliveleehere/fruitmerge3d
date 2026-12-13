@@ -6,6 +6,10 @@ extends Camera3D
 ## How much room to leave around the box: 1 = the box just fits the view.
 ## Only used when there is a PlayField.
 @export_range(0.5, 3.0, 0.01) var fit_margin := 1.1
+## How far above the walls to keep in view too, for the fruit waiting on the
+## drop line (Cursor.drop_height plus a mid-sized fruit).
+## Only used when there is a PlayField.
+@export_range(0.0, 3.0, 0.05) var fit_above := 1.0
 ## Radians of rotation per pixel of mouse movement.
 @export var sensitivity := 0.005
 ## Pitch limits in degrees (angle above the horizontal).
@@ -54,10 +58,11 @@ func _ready():
 	_update_transform()
 
 func _fit_to(field: PlayField) -> float:
-	target = field.global_position + Vector3(0, field.floor_y + field.height * 0.5, 0)
+	var tall := field.height + fit_above
+	target = field.global_position + Vector3(0, field.floor_y + tall * 0.5, 0)
 	# A sphere, so the box fits the view from every angle.
 	var w := field.half_width
-	var radius := sqrt(2.0 * w * w + pow(field.height * 0.5, 2.0))
+	var radius := sqrt(2.0 * w * w + pow(tall * 0.5, 2.0))
 	# The narrower of the two view angles decides how far back we must be.
 	var vfov := deg_to_rad(fov)
 	var aspect := get_viewport().get_visible_rect().size.aspect()

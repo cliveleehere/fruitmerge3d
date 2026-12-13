@@ -89,7 +89,8 @@ func _build_view(field: PlayField):
 	_view.add_child(_camera)
 	_camera.current = true
 
-	var height := field.height + 0.35
+	# Room above the walls for the fruit just dropped (Cursor.drop_height up).
+	var height := field.height + 0.7
 	var target := field.global_position + Vector3(0, field.floor_y + height * 0.5, 0)
 	var radius := sqrt(2.0 * field.half_width * field.half_width + pow(height * 0.5, 2.0))
 	var distance := radius / sin(deg_to_rad(_camera.fov) * 0.5) * fit_margin

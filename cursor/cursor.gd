@@ -20,7 +20,7 @@ var _ghost_sphere := SphereMesh.new()
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
 ## How far above the top of the walls the line starts and fruits are dropped
 ## from, in world units.
-@export_range(0.0, 1.0, 0.01) var drop_height := 0.15
+@export_range(0.0, 1.0, 0.01) var drop_height := 0.5
 ## How fast the WASD keys move the line across the floor, in world units per
 ## second.
 @export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
@@ -203,8 +203,14 @@ func _update_ghost_opacity():
 	for material: BaseMaterial3D in _ghost_current:
 		material.albedo_color.a = alpha
 
+## One limit for every fruit, so the line doesn't jump in when a bigger fruit
+## comes up: the smallest fruit's, against the walls at their top (the widest
+## part). A bigger fruit there hangs over the rim, but its centre is still inside
+## the rim's round, frictionless top, so it slides off into the cart.
 func _move_line_to(pos: Vector3):
-	var clamped: Vector3 = _field.clamp_inside(pos, Fruit.radius_for(next_fruit))
+	var radius := Fruit.radius_for(Fruit.CATALOG.fruits[0])
+	var at_top := Vector3(pos.x, _field.world_floor_y() + _field.height + radius, pos.z)
+	var clamped: Vector3 = _field.clamp_inside(at_top, radius)
 	global_position.x = clamped.x
 	global_position.z = clamped.z
 
@@ -275,5 +281,3 @@ func spawn_fruit(ignore_cooldown := false):
 
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)
-	# The new next fruit may be bigger: pull the line in so it still fits.
-	_move_line_to(global_position)
