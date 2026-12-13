@@ -187,7 +187,7 @@ func get_diameter() -> float:
 static func diameter_for(fruit_data: FruitData) -> float:
 	if fruit_data == null:
 		return 1.0
-	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0)
+	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0) * fruit_data.model_scale
 
 func get_radius() -> float:
 	return radius_for(data)

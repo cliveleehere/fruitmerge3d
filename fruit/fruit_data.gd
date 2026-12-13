@@ -8,6 +8,11 @@ extends Resource
 ## before (1.175x wider), so a merge makes a fruit a little smaller than the two
 ## it replaces.
 @export var size: float = 1.0
+## Shrinks (or grows) the fruit from the size its catalog step gives it, for
+## models whose spikes or crown make them look bigger than their neighbours in
+## the catalog. Applied to everything sized from the diameter: the model, its
+## collision and the ghost.
+@export var model_scale: float = 1.0
 ## Optional 3D model, 1 unit across and centered on the origin (like the default
 ## sphere, so the fruit's scaling and sphere collision fit it). When empty, the
 ## fruit is drawn as a sphere in `color`. `color` is still used for the ghost.
