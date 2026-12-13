@@ -16,12 +16,15 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 
 - Smoke test (runs the main scene headless for 120 frames, prints script errors):
   `<godot> --headless --path . --quit-after 120`
-- Regenerate a fruit model after editing its generator:
+- After changing a fruit model, run these in order: regenerate the model,
+  rebake the collision hulls, then remake the low-poly shelf fruits
+  (supermarket backdrop):
   `<godot> --headless --path . -s res://fruit/models/make_<fruit>.gd`
-- Rebake collision hulls after any model change:
   `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
-- Remake the low-poly shelf fruits (supermarket backdrop) after any model change:
   `<godot> --headless --path . -s res://fruit/models/make_lowpoly.gd`
+  Saving from a script drops the `uid="..."` from a model's first line. Put it
+  back (if nothing else changed, `git checkout` the file) to keep diffs clean;
+  the fruits reference their models by path, so nothing breaks meanwhile.
 - Regenerate the sound effects after editing their generator, then
   `--import` (below) so Godot reimports the WAVs:
   `<godot> --headless --path . -s res://game/sounds/make_sounds.gd`
@@ -31,8 +34,14 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   command-line runs fail with "Identifier not declared":
   `<godot> --headless --path . --import`
 
-There are no automated tests. The VS Code launch config uses the godot-tools
-extension (`.vscode/`, gitignored).
+There are no automated tests. To check visuals, run windowed with a throwaway
+`SceneTree` script that loads `res://game.tscn`, waits some frames, optionally
+moves the camera, and saves `root.get_viewport().get_texture().get_image()`
+as a PNG: `<godot> --path . --resolution 1280x720 --quit-after 400 -s <script>`.
+Always pass `--quit-after` so a script error can't leave the run hanging.
+
+The VS Code launch config uses the godot-tools extension (`.vscode/`,
+gitignored).
 
 Engine settings that matter (`project.godot`): Jolt Physics with
 `penetration_slop=0.002`, GL Compatibility renderer. Main scene is `game.tscn`.
@@ -43,8 +52,8 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 |---|---|
 | `game.tscn` | Main scene: instances the level and cursor, lights, camera, and the game nodes below. Cross-node references are `@export` NodePaths set here. |
 | `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box. `half_width = 0.75`, `height = 2.0`. Grid shader on floor/walls. |
-| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader`, `level/ceiling_lights.gdshaderinc` | The supermarket backdrop, built in code at startup around the PlayField: tiled floor (just under the box floor) showing faked, blurred reflections of the ceiling's light panels (panel layout shared through `ceiling_lights.gdshaderinc`), walls and ceiling (all three unshaded), a ring of shelf units, one department per side (fruit, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text, plain glowing fridges along the walls. Products are a few chunky primitives each (the fruit shelves use low-poly copies of the game's bigger fruits, `fruit/models/<name>_lowpoly.tres`), one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS`, `VEGETABLE_SHELVES` and `FRUIT_SHELVES`. Kept big, chunky and well spaced (`GAP`) so it doesn't alias. Shelf parts and products are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. Purely visual: no collision. |
-| `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click with a cooldown. `next_fruit` is the one on the line; `upcoming` is the queue after it (`upcoming_count` fruits, each picked when it joins). Emits `upcoming_changed(fruits, advanced)`. `ghost_reveal` / `ghost_screen_rect()` let the queue panel hand its flying fruit over to the ghost. |
+| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader`, `level/ceiling_lights.gdshaderinc` | The supermarket backdrop, built in code at startup around the PlayField; purely visual (no collision). **Room:** floor (just under the box floor), walls and ceiling, all unshaded so the scene's two lights don't touch them; the floor fakes blurred reflections of the ceiling's light panels, whose layout both shaders share through `ceiling_lights.gdshaderinc`. **Shelves:** a ring of shelf units, one department per side (fruits, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text; plain glowing fridges along the walls. Products are a few chunky primitives each (the fruit shelves use low-poly copies of the game's bigger fruits, `fruit/models/<name>_lowpoly.tres`), one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS`, `VEGETABLE_SHELVES` and `FRUIT_SHELVES`. Everything is big, chunky and well spaced (`GAP`) so it doesn't alias. Parts are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. |
+| `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click or Space with a cooldown. `next_fruit` is the one on the line; `upcoming` is the queue after it (`upcoming_count` fruits, each picked when it joins). Emits `upcoming_changed(fruits, advanced)`. `ghost_reveal` / `ghost_screen_rect()` let the queue panel hand its flying fruit over to the ghost. |
 | `fruit/fruit.gd`, `Fruit.tscn` | `Fruit` (RigidBody3D): sizing, merging, landing detection, floor clamp, hull helpers. |
 | `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
 | `fruit/fruit_catalog.gd`, `fruit_catalog.tres` | `FruitCatalog`: the single ordered list, smallest to largest (blueberry → watermelon, 11 fruits). Accessed as `Fruit.CATALOG`. |
