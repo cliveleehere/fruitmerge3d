@@ -6,7 +6,6 @@
 [ext_resource type="Script" path="res://fruit/model_warmup.gd" id="4_warmup"]
 [ext_resource type="Script" path="res://game/overflow_detector.gd" id="5_overflow"]
 [ext_resource type="Script" path="res://game/game_over.gd" id="6_game_over"]
-[ext_resource type="Script" path="res://game/overflow_warning.gd" id="7_warning"]
 [ext_resource type="Script" path="res://game/next_fruit_panel.gd" id="8_next_panel"]
 [ext_resource type="Script" path="res://game/drop_counter.gd" id="9_drop_counter"]
 [ext_resource type="Script" path="res://game/recap_recorder.gd" id="10_recap"]
@@ -39,10 +38,6 @@ script = ExtResource("4_warmup")
 
 [node name="OverflowDetector" type="Node" parent="."]
 script = ExtResource("5_overflow")
-
-[node name="OverflowWarning" type="Node3D" parent="." node_paths=PackedStringArray("detector")]
-script = ExtResource("7_warning")
-detector = NodePath("../OverflowDetector")
 
 [node name="NextFruitPanel" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("8_next_panel")

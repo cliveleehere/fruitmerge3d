@@ -1,16 +1,11 @@
 class_name OverflowDetector
 extends Node
-## Only fruits that have landed count (see Fruit.landed): a dropped fruit
-## starts above the walls.
+## Ends the game when a fruit falls out of the cart. A pile above the walls is
+## allowed.
 
 signal overflowed
 
-## Seconds fruit may stay above the walls before the game is over, so a fruit
-## that bounces or rolls over the top briefly doesn't end it.
-@export_range(0.0, 10.0, 0.1) var grace_time := 2.0
-
 var _field: PlayField
-var _above_for := 0.0
 var _overflowed := false
 
 func _ready():
@@ -19,21 +14,30 @@ func _ready():
 		push_error("OverflowDetector: no PlayField in the scene.")
 		set_physics_process(false)
 
-func _physics_process(delta):
+func _physics_process(_delta):
 	if _overflowed:
 		return
-	if _any_fruit_above(_field.world_floor_y() + _field.height):
-		_above_for += delta
-	else:
-		_above_for = 0.0
-	if _above_for >= grace_time:
-		_overflowed = true
-		overflowed.emit()
+	var rim := _field.world_floor_y() + _field.height
+	for node in get_tree().get_nodes_in_group(Fruit.GROUP):
+		var fruit := node as Fruit
+		if fruit == null or fruit.merging:
+			continue
+		if _fell_out(fruit, rim):
+			_overflowed = true
+			overflowed.emit()
+			return
 
-func danger() -> float:
-	if _overflowed or grace_time <= 0.0:
-		return 1.0 if _overflowed else 0.0
-	return clampf(_above_for / grace_time, 0.0, 1.0)
+## Out over the side: below the top of the walls with its centre outside them
+## (a fruit balanced on top of a wall is still above it), or below the floor.
+func _fell_out(fruit: Fruit, rim: float) -> bool:
+	var at := fruit.global_position
+	if at.y < _field.world_floor_y() - 0.1:
+		return true
+	if at.y >= rim:
+		return false
+	var limit := _field.half_width_at(at.y)
+	var center := _field.global_position
+	return absf(at.x - center.x) > limit or absf(at.z - center.z) > limit
 
 func has_overflowed() -> bool:
 	return _overflowed
@@ -44,10 +48,3 @@ func force_overflow():
 		return
 	_overflowed = true
 	overflowed.emit()
-
-func _any_fruit_above(limit: float) -> bool:
-	for node in get_tree().get_nodes_in_group(Fruit.GROUP):
-		var fruit := node as Fruit
-		if fruit and fruit.landed and not fruit.merging and fruit.top_y() > limit:
-			return true
-	return false

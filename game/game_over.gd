@@ -184,7 +184,7 @@ func _start_share():
 
 	_share = RecapShare.new()
 	add_child(_share)
-	_share.setup(maker, "I dropped %d fruits before the box overflowed! 🍓🍊🍋" % dropped)
+	_share.setup(maker, "I dropped %d fruits before one fell out of the cart! 🍓🍊🍋" % dropped)
 	_share.set_anchors_preset(Control.PRESET_CENTER)
 	var top := PHOTO_OFFSET.y + PHOTO_SIZE.y * 0.5 + SHARE_GAP
 	_share.offset_top = top
