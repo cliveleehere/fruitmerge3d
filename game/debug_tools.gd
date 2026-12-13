@@ -37,7 +37,7 @@ func _ready():
 	set_process(false)
 
 ## Caught before anything else, so no other key handling in the game (such as
-## the drop key) also sees F1 / F2 / F3.
+## the drop key) also sees F1 / F2 / F3 or the number keys.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -52,10 +52,25 @@ func _input(event: InputEvent):
 			KEY_F3:
 				_drop_burst()
 				get_viewport().set_input_as_handled()
+			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				_drop_numbered(event.physical_keycode - KEY_0, event.shift_pressed)
+				get_viewport().set_input_as_handled()
 	elif _flying and event is InputEventMouseMotion \
 			and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
+
+## 1 drops the first fruit in the catalog (blueberry), 2 the second and so on;
+## 0 is the tenth (honeydew) and Shift+0 the eleventh (watermelon), since the
+## keys after 0 already zoom the camera.
+func _drop_numbered(digit: int, shifted: bool):
+	var index := 9 if digit == 0 else digit - 1
+	if digit == 0 and shifted:
+		index = 10
+	var fruits := Fruit.CATALOG.fruits
+	if cursor == null or index >= fruits.size() or (detector and detector.has_overflowed()):
+		return
+	cursor.drop(fruits[index])
 
 ## Drops fruits from the queue at the drop line for as long as F3 is held,
 ## ignoring the drop cooldown; moving the mouse meanwhile moves the stream. Goes

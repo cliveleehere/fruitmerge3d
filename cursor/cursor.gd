@@ -266,9 +266,15 @@ func spawn_fruit(ignore_cooldown := false):
 		return
 	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
+	drop(next_fruit)
+	_cooldown_left = spawn_cooldown
+	_advance_queue(true)
 
+## Drops `fruit_data` from the line, counted like any drop, but leaves the queue
+## and the cooldown alone: debug tools use it to drop a chosen fruit.
+func drop(fruit_data: FruitData):
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
-	fruit.data = next_fruit
+	fruit.data = fruit_data
 	get_tree().current_scene.add_child(fruit)
 	fruit.global_position = global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data))
 	_falling[fruit] = _new_shadow()
@@ -278,6 +284,3 @@ func spawn_fruit(ignore_cooldown := false):
 
 	drop_count += 1
 	fruit_dropped.emit(drop_count)
-
-	_cooldown_left = spawn_cooldown
-	_advance_queue(true)
