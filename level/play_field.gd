@@ -4,10 +4,15 @@ extends StaticBody3D
 ## Single source of truth for the box's size. Assumes the node is not rotated
 ## or scaled.
 ##
-## The box is a shopping cart: wire walls leaning in a little towards the
-## bottom, on a frame with four casters, with a handle on one side. The cart's
-## look is built in code, not saved in the scene, so it always matches the
-## settings; the scene holds only the collision shapes.
+## The box is a folding shopping cart: an opaque fabric bag leaning in a little
+## towards the bottom, in a wire-grid frame on four twin casters, with a
+## U-shaped handle on one side. The cart's look is built in code, not saved in the
+## scene, so it always matches the settings; the scene holds only the
+## collision shapes.
+##
+## Opaque walls would hide the fruit, so a side fades out while it stands
+## between the camera and the fruit (see cart_fade.gdshaderinc); its top rim and
+## corner posts only turn see-through.
 
 const GROUP := &"play_field"
 ## How far the floor's collision sits above the floor surface. It must be a bit
@@ -16,7 +21,26 @@ const GROUP := &"play_field"
 ## solver, which would otherwise stop resting fruits from ever falling asleep.
 const FLOOR_COLLISION_RAISE := 0.0025
 const WALL_THICKNESS := 0.2
-const WIRE_SHADER := preload("res://level/cart_wire.gdshader")
+const SIDE_SHADER := preload("res://level/cart_side.gdshader")
+const FRAME_SHADER := preload("res://level/cart_frame.gdshader")
+## How see-through the top rim, corner posts and handle get while in the way: not
+## fully, so the cart keeps its outline.
+const FRAME_HIDDEN_ALPHA := 0.2
+const FABRIC_COLOR := Color(0.74, 0.75, 0.77)
+const FRAME_COLOR := Color(0.09, 0.09, 0.1)
+## How far past a side's plane the camera must go before the side starts to
+## fade, or back before it returns, so it doesn't flicker when seen edge-on.
+const FADE_HYSTERESIS := 0.05
+const FLOOR_SHADER := preload("res://level/cart_floor.gdshader")
+const TUBE := 0.022
+const WIRE := 0.012
+## Out from the fabric, so the frame doesn't cut into it.
+const FRAME_OUT := 0.03
+const GRID_COLUMNS := 4
+const GRID_ROWS := 5
+## How dark the fake wire shadows on the fabric are. Strong enough to read as
+## a scale against the fruit, faint enough not to look like more wires.
+const WIRE_SHADOW_STRENGTH := 0.3
 
 ## Half the inside width of the box at the top: walls stand at +-half_width on
 ## x and z there.
@@ -47,11 +71,22 @@ const WIRE_SHADER := preload("res://level/cart_wire.gdshader")
 		ground_clearance = maxf(value, 0.1)
 		_layout()
 ## Which side the handle is on: the starting camera looks from +x and +z, so
-## a handle there is in view as the game starts.
-@export_enum("+x", "-x", "+z", "-z") var handle_side := 2:
+## a handle on -x or -z rises behind the cart as the game starts, in view
+## without crossing the fruit.
+@export_enum("+x", "-x", "+z", "-z") var handle_side := 3:
 	set(value):
 		handle_side = value
 		_layout()
+## Seconds a side takes to fade out when it gets between the camera and the
+## fruit. The fabric fades in the first half and the wires in the second, so
+## the wires stay in view for a moment as the camera turns.
+@export var side_fade_time := 1.2
+## Seconds a side takes to come back once it is out of the way: wires first,
+## then fabric. Quicker than fading out, so the cart is whole again soon.
+@export var side_fade_in_time := 0.4
+## Seconds the whole cart stays solid as a game starts before the sides in the
+## way fade out, so the player sees that it is a cart.
+@export var start_hold_time := 0.6
 
 static func find(tree: SceneTree) -> PlayField:
 	return tree.get_first_node_in_group(GROUP) as PlayField
@@ -63,17 +98,63 @@ func _enter_tree():
 const _WARNING_CHECK_INTERVAL := 0.5
 var _since_warning_check := 0.0
 var _cart: Node3D
+## Per side: its plane, its fabric and wire materials, how far it has faded in,
+## and whether it is fading out.
+var _sides: Array[Dictionary] = []
+## Per corner post: its material and the indices of the two sides beside it.
+var _posts: Array[Dictionary] = []
+var _handle_materials: Array[ShaderMaterial] = []
+var _handle_side_index := 0
+var _start_hold_left := 0.0
 
 func _ready():
 	_layout()
-	# Re-check the configuration warning in the editor only; the game doesn't need it.
-	set_process(Engine.is_editor_hint())
+	# After the cameras have moved this frame: the side shader recognises the
+	# game's camera by the position passed to it.
+	process_priority = 100
 
 func _process(delta):
-	_since_warning_check += delta
-	if _since_warning_check >= _WARNING_CHECK_INTERVAL:
-		_since_warning_check = 0.0
-		update_configuration_warnings()
+	if Engine.is_editor_hint():
+		# The configuration warning is for the editor only; the game doesn't need it.
+		_since_warning_check += delta
+		if _since_warning_check >= _WARNING_CHECK_INTERVAL:
+			_since_warning_check = 0.0
+			update_configuration_warnings()
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := camera.global_position
+	_start_hold_left -= delta
+	for side in _sides:
+		var outside: float = (eye - side.point).dot(side.normal)
+		if side.hiding:
+			side.hiding = outside > -FADE_HYSTERESIS
+		else:
+			side.hiding = outside > FADE_HYSTERESIS
+		var target := 0.0 if side.hiding and _start_hold_left <= 0.0 else 1.0
+		var fade_time := side_fade_time if target < side.alpha else side_fade_in_time
+		side.alpha = move_toward(side.alpha, target, delta / maxf(fade_time, 0.001))
+		var fabric: ShaderMaterial = side.fabric
+		var wires: ShaderMaterial = side.wires
+		fabric.set_shader_parameter("main_camera_position", eye)
+		fabric.set_shader_parameter("main_alpha", clampf(side.alpha * 2.0 - 1.0, 0.0, 1.0))
+		wires.set_shader_parameter("main_camera_position", eye)
+		wires.set_shader_parameter("main_alpha", clampf(side.alpha * 2.0, 0.0, 1.0))
+		# Over the whole fade time, so the frame changes slowly.
+		var rim: ShaderMaterial = side.rim
+		rim.set_shader_parameter("main_camera_position", eye)
+		rim.set_shader_parameter("main_alpha", lerpf(FRAME_HIDDEN_ALPHA, 1.0, side.alpha))
+	for post in _posts:
+		var shown := maxf(_sides[post.sides[0]].alpha, _sides[post.sides[1]].alpha)
+		var material: ShaderMaterial = post.material
+		material.set_shader_parameter("main_camera_position", eye)
+		material.set_shader_parameter("main_alpha", lerpf(FRAME_HIDDEN_ALPHA, 1.0, shown))
+	if not _handle_materials.is_empty():
+		var handle_alpha := lerpf(FRAME_HIDDEN_ALPHA, 1.0, _sides[_handle_side_index].alpha)
+		for material in _handle_materials:
+			material.set_shader_parameter("main_camera_position", eye)
+			material.set_shader_parameter("main_alpha", handle_alpha)
 
 func _get_configuration_warnings() -> PackedStringArray:
 	if not is_node_ready():
@@ -165,16 +246,10 @@ func _build_cart():
 	_cart = Node3D.new()
 	_cart.name = "Cart"
 	add_child(_cart)
-	var chrome := StandardMaterial3D.new()
-	chrome.albedo_color = Color(0.82, 0.84, 0.88)
-	chrome.roughness = 0.25
-	chrome.metallic_specular = 0.8
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.13, 0.13, 0.15)
-	rubber.roughness = 0.9
-	var grip := StandardMaterial3D.new()
-	grip.albedo_color = Color(0.85, 0.16, 0.14)
-	grip.roughness = 0.45
+	_sides.clear()
+	_start_hold_left = start_hold_time
+	var frame := _plain_material(FRAME_COLOR, 0.35)
+	frame.metallic_specular = 0.6
 
 	var top := floor_y + height
 	var b := bottom_half_width
@@ -185,76 +260,247 @@ func _build_cart():
 		corners_bottom.append(Vector3(corner.x * b, floor_y, corner.y * b))
 		corners_top.append(Vector3(corner.x * w, top, corner.y * w))
 
-	# One mesh per panel, so the see-through panels are sorted back to front.
-	var wire := ShaderMaterial.new()
-	wire.shader = WIRE_SHADER
-	wire.set_shader_parameter("cart_center", global_transform * Vector3(0, floor_y + height * 0.5, 0))
-	wire.set_shader_parameter("fade_range", Vector2(w, height * 0.5).length())
-	wire.set_shader_parameter("floor_y", world_floor_y())
-	wire.set_shader_parameter("wall_height", height)
-	for i in 4:
-		var j := (i + 1) % 4
-		_add_wall([corners_bottom[i], corners_bottom[j], corners_top[j], corners_top[i]], wire)
-	_add_wall(corners_bottom, wire)
+	# Never between the camera and the fruit (it is culled from below), so it
+	# can stay opaque, and the drop shadow lands on it. There are no wires under
+	# it, only their shadows, as if a grid like the sides' held it up.
+	var floor_material := ShaderMaterial.new()
+	floor_material.shader = FLOOR_SHADER
+	floor_material.set_shader_parameter("albedo", FABRIC_COLOR)
+	_set_wire_shadows(floor_material, Vector2(2.0 * b, 2.0 * b), GRID_COLUMNS)
+	_add_wall(corners_bottom, floor_material)
 
-	const TUBE := 0.025
-	for i in 4:
-		var j := (i + 1) % 4
-		_tube(corners_top[i], corners_top[j], TUBE * 1.3, chrome)
-		_tube(corners_bottom[i], corners_bottom[j], TUBE, chrome)
-		_tube(corners_bottom[i], corners_top[i], TUBE, chrome)
-
-	# The frame: a leg down from each bottom corner to a rail along each side,
-	# and a caster under each end of the rails.
-	const WHEEL_RADIUS := 0.14
-	const WHEEL_HALF_WIDTH := 0.06
+	const WHEEL_RADIUS := 0.13
 	var ground := floor_y - ground_clearance
-	var rail_y := ground + WHEEL_RADIUS * 2.0 + 0.1
-	# Right under the basket's corners: tucked in under the floor, the camera,
-	# looking down, couldn't see them.
-	for x in [-b, b]:
-		_tube(Vector3(x, rail_y, -b), Vector3(x, rail_y, b), TUBE * 1.2, chrome)
-		for z in [-b, b]:
-			_tube(Vector3(x, rail_y, z), Vector3(signf(x) * b, floor_y, signf(z) * b), TUBE, chrome)
-			var hub := Vector3(x, ground + WHEEL_RADIUS, z)
-			_tube(hub + Vector3.UP * WHEEL_RADIUS * 0.6, Vector3(x, rail_y, z), TUBE * 1.3, chrome)
-			_tube(hub - Vector3.RIGHT * WHEEL_HALF_WIDTH, hub + Vector3.RIGHT * WHEEL_HALF_WIDTH, WHEEL_RADIUS, rubber)
-			_tube(hub - Vector3.RIGHT * WHEEL_HALF_WIDTH * 1.15, hub + Vector3.RIGHT * WHEEL_HALF_WIDTH * 1.15, WHEEL_RADIUS * 0.4, chrome)
+	var foot_y := ground + WHEEL_RADIUS * 2.0 + 0.1
+	# The frame's corners, just outside the bag's.
+	var post_bottom: Array[Vector3] = []
+	var post_top: Array[Vector3] = []
+	var feet: Array[Vector3] = []
+	for k in 4:
+		var out_k := Vector3(signf(corners_bottom[k].x), 0, signf(corners_bottom[k].z)) * FRAME_OUT
+		post_bottom.append(corners_bottom[k] + out_k)
+		post_top.append(corners_top[k] + out_k)
+		feet.append(Vector3(post_bottom[k].x, foot_y, post_bottom[k].z))
 
-	# The handle: two arms leaning out and up from the top corners of one side,
-	# and a bar between them with a coloured grip.
-	var outward: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][handle_side]
-	var across := outward.cross(Vector3.UP)
-	var reach := outward * 0.28 + Vector3.UP * 0.12
-	var ends: Array[Vector3] = []
-	for s in [-1.0, 1.0]:
-		var root: Vector3 = outward * w + across * s * w * 0.9 + Vector3.UP * top
-		ends.append(root + reach)
-		_tube(root, root + reach, TUBE * 1.2, chrome)
-	_tube(ends[0], ends[1], TUBE * 1.3, chrome)
-	_tube(ends[0].lerp(ends[1], 0.12), ends[0].lerp(ends[1], 0.88), TUBE * 2.0, grip)
+	# Side i runs from corner i to corner i + 1; its plane, in world space, for
+	# telling when it stands between the camera and the fruit.
+	var planes: Array[Dictionary] = []
+	for i in 4:
+		var j := (i + 1) % 4
+		var middle := (corners_bottom[i] + corners_bottom[j]) * 0.5
+		var outward := Vector3(middle.x, 0, middle.z).normalized()
+		planes.append({
+			point = global_transform * ((corners_bottom[i] + corners_bottom[j] + corners_top[i] + corners_top[j]) * 0.25),
+			normal = (outward * height - Vector3.UP * (w - b)).normalized(),
+		})
 
-## A panel through the four `corners`, going round its edge. Faces the inside
-## of the cart, so back-face culling hides it whenever it is between the
-## camera and the fruit.
+	# The frame that holds the bag: a post down each corner to its wheels, and a
+	# rim round the bag's top and bottom, joined with balls so the bends look
+	# smooth. Kept in view when the sides fade, so the bag stays attached to
+	# the wheels; the top rim and the posts, which can cross the fruit, only
+	# turn see-through. A post is in the way only when both its sides are.
+	_posts.clear()
+	var rims: Array[ShaderMaterial] = []
+	for k in 4:
+		var next := (k + 1) % 4
+		var before := (k + 3) % 4
+		var post_material := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[k], planes[before])
+		post_material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
+		var rim_material := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[k])
+		rim_material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
+		rims.append(rim_material)
+		_posts.append({material = post_material, sides = [before, k]})
+		_tube(post_top[k], post_bottom[k], TUBE, post_material)
+		_ball(post_top[k], TUBE, post_material)
+		_tube(post_top[k], post_top[next], TUBE, rim_material)
+		_tube(post_bottom[k], feet[k], TUBE, frame)
+		_tube(post_bottom[k], post_bottom[next], TUBE, frame)
+		_tube(feet[k], feet[next], TUBE, frame)
+		for joint in [post_bottom[k], feet[k]]:
+			_ball(joint, TUBE, frame)
+
+	var out: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][handle_side]
+	var across := out.cross(Vector3.UP)
+	## The corner on the handle (back) or far (front) side, and on side s across.
+	var corner_index := func(back: bool, s: float) -> int:
+		for k in 4:
+			if (corners_bottom[k].dot(out) > 0.0) == back and corners_bottom[k].dot(across) * s > 0.0:
+				return k
+		return 0
+
+	# Each side: its fabric and a grid of wires strung between the frame's posts
+	# and rims. The two sides next to the handle side also get a diagonal from
+	# the front bottom corner to the back top corner, which the handle carries
+	# on from.
+	var diagonals := {}
+	for i in 4:
+		var j := (i + 1) % 4
+		var middle := (corners_bottom[i] + corners_bottom[j]) * 0.5
+		var outward := Vector3(middle.x, 0, middle.z).normalized()
+		var fabric := _fade_material(SIDE_SHADER, FABRIC_COLOR, 0.9, 0.5, planes[i])
+		var wires := _fade_material(SIDE_SHADER, FRAME_COLOR, 0.35, 0.6, planes[i])
+		var panel_size := Vector2(w + b, Vector2(height, w - b).length())
+		_set_wire_shadows(fabric, panel_size, GRID_ROWS)
+		_sides.append({
+			point = planes[i].point,
+			normal = planes[i].normal,
+			fabric = fabric,
+			wires = wires,
+			rim = rims[i],
+			alpha = 1.0,
+			hiding = false,
+		})
+		_add_wall([corners_bottom[i], corners_bottom[j], corners_top[j], corners_top[i]], fabric)
+		for column in range(1, GRID_COLUMNS + 1):
+			var f := float(column) / (GRID_COLUMNS + 1)
+			_tube(post_bottom[i].lerp(post_bottom[j], f), post_top[i].lerp(post_top[j], f), WIRE, wires)
+		for row in range(1, GRID_ROWS + 1):
+			var f := float(row) / (GRID_ROWS + 1)
+			_tube(post_bottom[i].lerp(post_top[i], f), post_bottom[j].lerp(post_top[j], f), WIRE, wires)
+		if absf(outward.dot(out)) < 0.5:
+			var s := signf(outward.dot(across))
+			var front: int = corner_index.call(false, s)
+			var from := post_bottom[front]
+			var to := post_top[corner_index.call(true, s)]
+			_tube(from, to, TUBE, wires)
+			diagonals[s] = [from, to]
+			# UV x runs from corner i to corner j; the diagonal starts low at the front.
+			fabric.set_shader_parameter("diagonal", 1.0 if front == i else -1.0)
+
+	# Black wheels, rolling towards the handle. Small twin casters at the front,
+	# on a swivel; a big wheel at each back corner, set back and out from the
+	# frame so it clears the bag without raising the cart.
+	var tyre := _plain_material(Color(0.12, 0.12, 0.13), 0.9)
+	var rim := _plain_material(Color(0.05, 0.05, 0.06), 0.4)
+	const CASTER_RADIUS := 0.13
+	const BACK_RADIUS := 0.22
+	for s: float in [-1.0, 1.0]:
+		var foot := feet[corner_index.call(false, s)]
+		var hub := Vector3(foot.x, ground + CASTER_RADIUS, foot.z)
+		_tube(foot, hub, TUBE, frame)
+		for side: float in [-1.0, 1.0]:
+			_wheel(hub + across * side * 0.06, CASTER_RADIUS, 0.044, across, tyre, rim)
+		_tube(hub - across * 0.09, hub + across * 0.09, TUBE * 0.7, frame)
+	var axle_ends: Array[Vector3] = []
+	for s: float in [-1.0, 1.0]:
+		var foot := feet[corner_index.call(true, s)]
+		var axle := Vector3(foot.x, ground + BACK_RADIUS, foot.z) + out * 0.12
+		_tube(foot, axle, TUBE, frame)
+		_ball(axle, TUBE, frame)
+		axle_ends.append(axle)
+		_wheel(axle + across * s * 0.07, BACK_RADIUS, 0.06, across, tyre, rim)
+		_tube(axle, axle + across * s * 0.11, TUBE * 0.8, frame)
+	_tube(axle_ends[0], axle_ends[1], TUBE, frame)
+
+	# The handle: carries on from the two diagonal wires past the back top
+	# corners, slanting up and back, then rounds into a bar across the top with
+	# a padded grip. It rises over the handle side, so it turns see-through
+	# along with that side's frame.
+	for i in 4:
+		if planes[i].normal.dot(out) > 0.5:
+			_handle_side_index = i
+	var handle_frame := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[_handle_side_index])
+	var handle_grip := _fade_material(FRAME_SHADER, Color(0.24, 0.24, 0.26), 0.85, 0.5, planes[_handle_side_index])
+	_handle_materials = [handle_frame, handle_grip]
+	for material in _handle_materials:
+		material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
+	const HANDLE := TUBE * 1.3
+	const BEND_RADIUS := 0.14
+	const HANDLE_RISE := 0.55
+	var bar_ends: Array[Vector3] = []
+	for s: float in [-1.0, 1.0]:
+		var from: Vector3 = diagonals[s][0]
+		var root: Vector3 = diagonals[s][1]
+		var slant := (root - from).normalized()
+		var corner := root + slant * (HANDLE_RISE / slant.y)
+		var leg_end := corner - slant * BEND_RADIUS
+		var bar_end := corner - across * s * BEND_RADIUS
+		_ball(root, HANDLE, handle_frame)
+		_tube(root, leg_end, HANDLE, handle_frame)
+		# A curve through the corner, from the leg into the bar.
+		var previous := leg_end
+		for n in range(1, 7):
+			var t := n / 6.0
+			var point := leg_end.lerp(corner, t).lerp(corner.lerp(bar_end, t), t)
+			_ball(previous, HANDLE, handle_frame)
+			_tube(previous, point, HANDLE, handle_frame)
+			previous = point
+		_ball(bar_end, HANDLE, handle_frame)
+		bar_ends.append(bar_end)
+	# The bar stops at the grip rather than running through it: the frame
+	# doesn't write depth (so it can turn see-through), so a bar inside the grip
+	# would show its highlight through it.
+	var grip_start := bar_ends[0].lerp(bar_ends[1], 0.12)
+	var grip_end := bar_ends[0].lerp(bar_ends[1], 0.88)
+	_tube(bar_ends[0], grip_start, HANDLE, handle_frame)
+	_tube(grip_end, bar_ends[1], HANDLE, handle_frame)
+	_tube(grip_start, grip_end, HANDLE * 1.8, handle_grip)
+
+## A wheel turning about `axis`: a tyre, a rim on each face, and spokes.
+func _wheel(center: Vector3, radius: float, width: float, axis: Vector3, tyre: Material, rim: Material):
+	_tube(center - axis * width * 0.5, center + axis * width * 0.5, radius, tyre, 20)
+	_tube(center - axis * width * 0.55, center + axis * width * 0.55, radius * 0.72, rim, 20)
+	_tube(center - axis * width * 0.6, center + axis * width * 0.6, radius * 0.18, tyre, 12)
+	var up := Vector3.UP
+	var forward := axis.cross(up)
+	for face: float in [-1.0, 1.0]:
+		var offset: Vector3 = axis * face * width * 0.58
+		for n in 5:
+			var angle := TAU * n / 5.0
+			var spoke := (up * cos(angle) + forward * sin(angle)) * radius * 0.7
+			_tube(center + offset, center + offset + spoke, radius * 0.06, tyre, 6)
+
+func _plain_material(color: Color, roughness: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	return material
+
+## Lines the fabric's fake wire shadows up with the wires: a panel `size`
+## metres across, with GRID_COLUMNS lines across it and `rows` up it.
+func _set_wire_shadows(material: ShaderMaterial, size: Vector2, rows: int):
+	material.set_shader_parameter("wire_shadow_strength", WIRE_SHADOW_STRENGTH)
+	material.set_shader_parameter("panel_size", size)
+	material.set_shader_parameter("grid_columns", GRID_COLUMNS)
+	material.set_shader_parameter("grid_rows", rows)
+	material.set_shader_parameter("wire_shadow_width", WIRE * 2.5)
+	material.set_shader_parameter("frame_shadow_width", TUBE * 2.5)
+
+## A material for a part that fades when it stands between the camera and the
+## fruit: outside `plane`'s side (and `plane_b`'s too, if given).
+func _fade_material(shader: Shader, color: Color, roughness: float, specular: float, plane: Dictionary, plane_b := {}) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("albedo", color)
+	material.set_shader_parameter("roughness", roughness)
+	material.set_shader_parameter("specular", specular)
+	material.set_shader_parameter("side_point", plane.point)
+	material.set_shader_parameter("side_normal", plane.normal)
+	if not plane_b.is_empty():
+		material.set_shader_parameter("two_sides", true)
+		material.set_shader_parameter("side_point_b", plane_b.point)
+		material.set_shader_parameter("side_normal_b", plane_b.normal)
+	return material
+
+## A panel through the four `corners`, going round its edge, facing the
+## inside of the cart. UV runs from (0, 0) at the first corner to (1, 0) at
+## the second and (1, 1) at the third, for the wire shadows.
 func _add_wall(corners: Array, material: Material):
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var center := Vector3(0, floor_y + height * 0.5, 0)
 	var middle: Vector3 = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25
 	var inward := center - middle
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 	for tri in [[0, 1, 2], [0, 2, 3]]:
-		var a: Vector3 = corners[tri[0]]
-		var b: Vector3 = corners[tri[1]]
-		var c: Vector3 = corners[tri[2]]
+		var order: Array = tri
 		# Front faces wind clockwise.
-		if (c - a).cross(b - a).dot(inward) < 0.0:
-			var swap := b
-			b = c
-			c = swap
-		tool.add_vertex(a)
-		tool.add_vertex(b)
-		tool.add_vertex(c)
+		var a: Vector3 = corners[order[0]]
+		if (corners[order[2]] - a).cross(corners[order[1]] - a).dot(inward) < 0.0:
+			order = [tri[0], tri[2], tri[1]]
+		for k in order:
+			tool.set_uv(uvs[k])
+			tool.add_vertex(corners[k])
 	tool.generate_normals()
 	var instance := MeshInstance3D.new()
 	instance.mesh = tool.commit()
@@ -262,12 +508,12 @@ func _add_wall(corners: Array, material: Material):
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cart.add_child(instance)
 
-func _tube(from: Vector3, to: Vector3, radius: float, material: Material):
+func _tube(from: Vector3, to: Vector3, radius: float, material: Material, segments := 12):
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = from.distance_to(to)
-	mesh.radial_segments = 12
+	mesh.radial_segments = segments
 	mesh.rings = 0
 	mesh.material = material
 	var instance := MeshInstance3D.new()
@@ -275,4 +521,16 @@ func _tube(from: Vector3, to: Vector3, radius: float, material: Material):
 	var up := (to - from).normalized()
 	var side := (Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).cross(up).normalized()
 	instance.transform = Transform3D(Basis(side, up, side.cross(up)), (from + to) * 0.5)
+	_cart.add_child(instance)
+
+func _ball(at: Vector3, radius: float, material: Material):
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	mesh.material = material
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = at
 	_cart.add_child(instance)

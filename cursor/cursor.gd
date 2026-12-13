@@ -98,9 +98,7 @@ func _update_line_length():
 		_place_shadow(_shadow, global_position, Fruit.diameter_for(next_fruit) * 0.5, top.y)
 
 func _place_shadow(shadow: MeshInstance3D, at: Vector3, radius: float, top_y: float):
-	# Down to the ground, not the cart's floor: the cart's floor is see-through
-	# wire, so with nothing under the line the shadow lands on the store floor.
-	var bottom_y := _field.world_ground_y() - 0.05
+	var bottom_y := _field.world_floor_y() - 0.05
 	# Pad the cylinder a little so it always encloses the whole footprint.
 	var pad := 0.02
 	shadow.global_transform = Transform3D(
