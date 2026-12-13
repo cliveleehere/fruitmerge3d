@@ -253,11 +253,12 @@ func _unhandled_input(event: InputEvent):
 			and event.pressed:
 		spawn_fruit()
 
-func spawn_fruit():
+## `ignore_cooldown` is for debug tools that drop several fruits at once.
+func spawn_fruit(ignore_cooldown := false):
 	if next_fruit == null:
 		push_warning("No fruit to drop: check the picker and fruit_catalog.tres.")
 		return
-	if _cooldown_left > 0.0:
+	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
 
 	var fruit: Fruit = FRUIT_SCENE.instantiate()

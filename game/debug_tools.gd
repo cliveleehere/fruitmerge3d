@@ -12,6 +12,12 @@ extends Node
 ## Told to end the game by F2.
 @export var detector: OverflowDetector
 
+@export_group("Drop burst")
+## How many fruits F3 drops, and the seconds between them: a gap, so each has
+## fallen clear of the drop height before the next appears there.
+@export_range(1, 20) var burst_count := 5
+@export_range(0.0, 1.0, 0.01) var burst_interval := 0.12
+
 @export_group("Flying")
 ## Metres per second, and how much faster with Shift held.
 @export_range(0.5, 20.0, 0.5) var fly_speed := 3.0
@@ -21,6 +27,7 @@ extends Node
 @export_range(10.0, 360.0, 5.0) var key_look_speed := 90.0
 
 var _flying := false
+var _bursting := false
 var _yaw := 0.0
 var _pitch := 0.0
 
@@ -31,7 +38,7 @@ func _ready():
 	set_process(false)
 
 ## Caught before anything else, so no other key handling in the game (such as
-## the drop key) also sees F1 / F2.
+## the drop key) also sees F1 / F2 / F3.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -43,10 +50,35 @@ func _input(event: InputEvent):
 				if detector:
 					detector.force_overflow()
 				get_viewport().set_input_as_handled()
+			KEY_F3:
+				_drop_burst()
+				get_viewport().set_input_as_handled()
 	elif _flying and event is InputEventMouseMotion \
 			and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
+
+## Drops the next few fruits from the queue at random spots in the box,
+## ignoring the drop cooldown, then puts the line back where it was. Goes
+## through the cursor so the drops count like real ones (score, sounds, recap).
+func _drop_burst():
+	var field := PlayField.find(get_tree())
+	if _bursting or cursor == null or field == null:
+		return
+	_bursting = true
+	var home := cursor.global_position
+	for i in burst_count:
+		if detector and detector.has_overflowed():
+			break
+		var spot := field.global_position + Vector3(
+				randf_range(-1.0, 1.0) * field.half_width, 0.0,
+				randf_range(-1.0, 1.0) * field.half_width)
+		cursor._move_line_to(spot)
+		cursor.spawn_fruit(true)
+		await get_tree().create_timer(burst_interval).timeout
+	if is_instance_valid(cursor):
+		cursor._move_line_to(home)
+	_bursting = false
 
 func _set_flying(on: bool):
 	if on == _flying or camera == null:

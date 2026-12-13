@@ -72,7 +72,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text, and `FruityText.make_button()` for buttons (chunky, rounded, no keyboard focus). |
 | `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
-| `game/debug_tools.gd` | Debug-build-only shortcuts (the node frees itself in release builds), read as raw physical keys: F1 toggles a free-fly camera (WASD, E/Q up/down, Shift faster, right-drag or arrows to look; pauses the orbit camera and the cursor), F2 ends the game now via `OverflowDetector.force_overflow()`. |
+| `game/debug_tools.gd` | Debug-build-only shortcuts (the node frees itself in release builds), read as raw physical keys: F1 toggles a free-fly camera (WASD, E/Q up/down, Shift faster, right-drag or arrows to look; pauses the orbit camera and the cursor), F2 ends the game now via `OverflowDetector.force_overflow()`, F3 drops the next `burst_count` (5) fruits from the queue at random spots, `burst_interval` apart, ignoring the drop cooldown (`Cursor.spawn_fruit(true)`). |
 | `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField. |
 
 UI and helper nodes build their contents in code (`_build()`), not in scenes.
