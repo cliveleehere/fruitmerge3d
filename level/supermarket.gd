@@ -11,7 +11,7 @@ const ROOM_SHADER := preload("res://level/store_room.gdshader")
 
 ## Half the width of the room, and its height.
 @export var room_half_size := 11.0
-@export var room_height := 6.0
+@export var room_height := 6.5
 ## Distance from the box to the ring of shelves.
 @export var inner_ring := 4.2
 ## Changes the layout of the products.
@@ -71,7 +71,7 @@ var _materials := {}
 func _ready():
 	var field := PlayField.find(get_tree())
 	if field:
-		global_position = Vector3(field.global_position.x, field.world_floor_y(), field.global_position.z)
+		global_position = Vector3(field.global_position.x, field.world_ground_y(), field.global_position.z)
 	_rng.seed = layout_seed
 	_make_shapes()
 	_build_room()
@@ -157,7 +157,7 @@ func _build_room():
 	floor_material.set_shader_parameter("ceiling_y", global_position.y + room_height)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size, size)
-	# Just under the box's floor, so the two never flicker against each other.
+	# Just under the cart's wheels, so the two never flicker against each other.
 	_add_mesh(floor_mesh, floor_material, Transform3D(Basis.IDENTITY, Vector3(0, -0.005, 0)))
 
 	var wall_material := ShaderMaterial.new()

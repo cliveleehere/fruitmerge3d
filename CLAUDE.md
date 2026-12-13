@@ -51,8 +51,8 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | Path | What it is |
 |---|---|
 | `game.tscn` | Main scene: instances the level and cursor, lights, camera, and the game nodes below. Cross-node references are `@export` NodePaths set here. |
-| `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box. `half_width = 0.75`, `height = 2.0`. Grid shader on floor/walls. |
-| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader`, `level/ceiling_lights.gdshaderinc` | The supermarket backdrop, built in code at startup around the PlayField; purely visual (no collision). **Room:** floor (just under the box floor), walls and ceiling, all unshaded so the scene's two lights don't touch them; the floor fakes blurred reflections of the ceiling's light panels, whose layout both shaders share through `ceiling_lights.gdshaderinc`. **Shelves:** a ring of shelf units, one department per side (fruits, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text; plain glowing fridges along the walls. Products are a few chunky primitives each (the fruit shelves use low-poly copies of the game's bigger fruits, `fruit/models/<name>_lowpoly.tres`), one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS`, `VEGETABLE_SHELVES` and `FRUIT_SHELVES`. Everything is big, chunky and well spaced (`GAP`) so it doesn't alias. Parts are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. |
+| `level.tscn`, `level/play_field.gd` | `PlayField` (`@tool`, StaticBody3D): the box, dressed as a shopping cart. `half_width = 0.8` at the top, `bottom_half_width = 0.75` at the floor (a slight taper; the walls' collision slabs lean to match), `height = 2.0`. The scene keeps only the collision shapes; the visible cart (wire floor and walls with `level/cart_wire.gdshader`, upright wires and two horizontal bars like a real cart, fading out on panels seen at a slant, otherwise fully see-through, and not drawn at all when seen from outside, so they never cover the fruit; chrome rim and posts, frame on four casters `ground_clearance` below the floor, handle with a red grip on `handle_side`) is rebuilt in code by `_build_cart()` and not saved into the scene. |
+| `level/supermarket.gd`, `level/store_floor.gdshader`, `level/store_room.gdshader`, `level/ceiling_lights.gdshaderinc` | The supermarket backdrop, built in code at startup around the PlayField; purely visual (no collision). **Room:** floor (just under the cart's wheels), walls and ceiling, all unshaded so the scene's two lights don't touch them; the floor fakes blurred reflections of the ceiling's light panels, whose layout both shaders share through `ceiling_lights.gdshaderinc`. **Shelves:** a ring of shelf units, one department per side (fruits, bakery, vegetables, drinks) with a hanging `Label3D` sign sized to its text; plain glowing fridges along the walls. Products are a few chunky primitives each (the fruit shelves use low-poly copies of the game's bigger fruits, `fruit/models/<name>_lowpoly.tres`), one row deep, in blocks of identical items; what goes on which shelf is set by `SHELF_KINDS`, `VEGETABLE_SHELVES` and `FRUIT_SHELVES`. Everything is big, chunky and well spaced (`GAP`) so it doesn't alias. Parts are gathered by `_part()` and drawn as one MultiMesh per shape/material; layout seeded by `layout_seed`. |
 | `cursor/cursor.gd` (+ `cursor.tscn`) | The drop line: follows the mouse, shows a see-through ghost of the next fruit, casts a fake drop shadow (`drop_shadow.gdshader`), drops on left click or Space with a cooldown. `next_fruit` is the one on the line; `upcoming` is the queue after it (`upcoming_count` fruits, each picked when it joins). Emits `upcoming_changed(fruits, advanced)`. `ghost_reveal` / `ghost_screen_rect()` let the queue panel hand its flying fruit over to the ghost. |
 | `fruit/fruit.gd`, `Fruit.tscn` | `Fruit` (RigidBody3D): sizing, merging, landing detection, floor clamp, hull helpers. |
 | `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
@@ -83,11 +83,14 @@ container resets both when it lays the control out.
 
 - **Finding the box:** scripts call `PlayField.find(get_tree())` (group
   `play_field`, joined in `_enter_tree` so it's available in everyone's
-  `_ready`). Use `world_floor_y()`, `height`, `half_width`, `clamp_inside()`
-  rather than hard-coding dimensions.
+  `_ready`). Use `world_floor_y()`, `world_ground_y()` (where the wheels
+  stand), `height`, `half_width`, `half_width_at(y)` (the box tapers),
+  `clamp_inside()` rather than hard-coding dimensions.
 - **PlayField is the single source of truth for the box.** `_expected_layout()`
   drives both the layout and an editor configuration warning. Resize via
-  `half_width` / `height` / `floor_y`; never move wall/floor nodes directly.
+  `half_width` / `bottom_half_width` / `height` / `floor_y`; never move
+  wall/floor nodes directly. The bottom must stay wider than the largest
+  fruit (watermelon, ~1.35 across) or it can't reach the floor.
 - **Fruit size:** `diameter = Fruit.BASE_DIAMETER * cbrt(data.size)`. Each
   catalog step is ×1.622 in size (×1.175 wider). `mass ≈ cbrt(size)`; keep the
   heaviest within ~32× the lightest or Jolt lets heavy fruits swallow light ones.
