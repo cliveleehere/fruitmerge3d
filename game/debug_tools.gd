@@ -13,9 +13,8 @@ extends Node
 @export var detector: OverflowDetector
 
 @export_group("Drop burst")
-## How many fruits F3 drops, and the seconds between them: a gap, so each has
-## fallen clear of the drop height before the next appears there.
-@export_range(1, 20) var burst_count := 5
+## Seconds between the fruits F3 drops while held: a gap, so each has fallen
+## clear of the drop height before the next appears there.
 @export_range(0.0, 1.0, 0.01) var burst_interval := 0.12
 
 @export_group("Flying")
@@ -58,26 +57,18 @@ func _input(event: InputEvent):
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
 
-## Drops the next few fruits from the queue at random spots in the box,
-## ignoring the drop cooldown, then puts the line back where it was. Goes
+## Drops fruits from the queue at the drop line for as long as F3 is held,
+## ignoring the drop cooldown; moving the mouse meanwhile moves the stream. Goes
 ## through the cursor so the drops count like real ones (score, sounds, recap).
 func _drop_burst():
-	var field := PlayField.find(get_tree())
-	if _bursting or cursor == null or field == null:
+	if _bursting or cursor == null:
 		return
 	_bursting = true
-	var home := cursor.global_position
-	for i in burst_count:
+	while Input.is_physical_key_pressed(KEY_F3) and is_instance_valid(cursor):
 		if detector and detector.has_overflowed():
 			break
-		var spot := field.global_position + Vector3(
-				randf_range(-1.0, 1.0) * field.half_width, 0.0,
-				randf_range(-1.0, 1.0) * field.half_width)
-		cursor._move_line_to(spot)
 		cursor.spawn_fruit(true)
 		await get_tree().create_timer(burst_interval).timeout
-	if is_instance_valid(cursor):
-		cursor._move_line_to(home)
 	_bursting = false
 
 func _set_flying(on: bool):
