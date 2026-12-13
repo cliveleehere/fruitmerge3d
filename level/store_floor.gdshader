@@ -10,6 +10,24 @@ uniform vec3 grout_color : source_color = vec3(0.55, 0.56, 0.54);
 uniform float tile_size = 1.5;
 uniform float grout_width = 0.04;
 
+// The ceiling lights' reflections, faked: a real reflection (a mirror camera
+// or screen-space reflections) would draw the scene again, and the
+// Compatibility renderer has no screen-space reflections.
+#include "res://level/ceiling_lights.gdshaderinc"
+uniform float ceiling_y = 6.0;
+// Share of the real ceiling height the reflections are placed at. A true
+// mirror (1) puts them as far below the floor as the ceiling is above it, which
+// from the play field bunched them up away from their panels; lower spreads
+// them out towards the floor under each panel.
+uniform float reflection_depth : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 reflection_color : source_color = vec3(1.0, 1.0, 0.97);
+uniform float reflection_strength : hint_range(0.0, 1.0) = 0.75;
+// How blurred the reflections are, in metres of edge fade: a polished floor
+// isn't a mirror.
+uniform float gloss_blur = 0.35;
+// Below 1, so the reflections, at full brightness, stand out on the pale tiles.
+uniform float tile_brightness = 0.88;
+
 varying vec3 world_pos;
 
 void vertex() {
@@ -26,5 +44,14 @@ void fragment() {
 	vec2 f = abs(fract(p) - 0.5);
 	float edge = 0.5 - max(f.x, f.y);
 	float grout = (1.0 - smoothstep(grout_width * 0.5, grout_width * 0.5 + fwidth(p.x), edge)) * (1.0 - blur);
-	ALBEDO = mix(mix(tile_a, tile_b, checker), grout_color, grout);
+	vec3 tiles = mix(mix(tile_a, tile_b, checker), grout_color, grout) * tile_brightness;
+	// Where the view ray, bounced off the floor, meets the ceiling.
+	vec3 view = world_pos - CAMERA_POSITION_WORLD;
+	vec2 seen = world_pos.xz + view.xz * (ceiling_y - world_pos.y) * reflection_depth / max(-view.y, 1e-4);
+	// Softened further where the reflection is small on screen, so far-off
+	// panels blur rather than shimmer.
+	float soft = gloss_blur + length(fwidth(seen));
+	// The rough grout reflects less than the glazed tiles.
+	float shine = ceiling_light(seen, soft) * reflection_strength * (1.0 - 0.7 * grout);
+	ALBEDO = mix(tiles, reflection_color, shine);
 }

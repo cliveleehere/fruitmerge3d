@@ -149,8 +149,12 @@ func _draw_parts():
 
 func _build_room():
 	var size := room_half_size * 2.0
+	var room_center := Vector2(global_position.x, global_position.z)
 	var floor_material := ShaderMaterial.new()
 	floor_material.shader = FLOOR_SHADER
+	floor_material.set_shader_parameter("room_center", room_center)
+	floor_material.set_shader_parameter("room_half_size", room_half_size)
+	floor_material.set_shader_parameter("ceiling_y", global_position.y + room_height)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size, size)
 	# Just under the box's floor, so the two never flicker against each other.
@@ -169,7 +173,7 @@ func _build_room():
 	var ceiling_material := ShaderMaterial.new()
 	ceiling_material.shader = ROOM_SHADER
 	ceiling_material.set_shader_parameter("part", 1)
-	ceiling_material.set_shader_parameter("room_center", Vector2(global_position.x, global_position.z))
+	ceiling_material.set_shader_parameter("room_center", room_center)
 	ceiling_material.set_shader_parameter("room_half_size", room_half_size)
 	var ceiling_mesh := PlaneMesh.new()
 	ceiling_mesh.size = Vector2(size, size)

@@ -15,13 +15,8 @@ uniform float band_bottom = 3.4;
 uniform float band_top = 4.2;
 // Kept big, so the grid and panels don't shimmer from afar.
 uniform float ceiling_tile = 1.5;
-uniform float light_spacing = 4.5;
-uniform vec2 light_size = vec2(2.6, 0.8);
-// Set by supermarket.gd, so the light panels can stop `light_margin` short of
-// every wall: an endless grid ran its outer panels into the walls.
-uniform vec2 room_center = vec2(0.0);
-uniform float room_half_size = 11.0;
-uniform float light_margin = 1.0;
+
+#include "res://level/ceiling_lights.gdshaderinc"
 
 varying vec3 world_pos;
 
@@ -48,12 +43,6 @@ void fragment() {
 	} else {
 		vec2 p = world_pos.xz;
 		vec3 col = mix(ceiling_color, ceiling_color * 0.8, lines(p / ceiling_tile, 0.02));
-		vec2 count = floor((2.0 * (room_half_size - light_margin) - light_size) / light_spacing) + 1.0;
-		vec2 q = (p - room_center) / light_spacing + (count - 1.0) * 0.5;
-		vec2 index = round(q);
-		float inside = step(0.0, min(index.x, index.y)) * step(index.x, count.x - 1.0) * step(index.y, count.y - 1.0);
-		vec2 cell = abs(q - index) * light_spacing;
-		float panel = step(cell.x, light_size.x * 0.5) * step(cell.y, light_size.y * 0.5) * inside;
-		ALBEDO = mix(col, light_color, panel);
+		ALBEDO = mix(col, light_color, ceiling_light(p, 0.0));
 	}
 }
