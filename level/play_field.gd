@@ -21,6 +21,11 @@ const GROUP := &"play_field"
 ## solver, which would otherwise stop resting fruits from ever falling asleep.
 const FLOOR_COLLISION_RAISE := 0.0025
 const WALL_THICKNESS := 0.2
+## The walls' collision ends in a round, frictionless rim instead of the slabs'
+## flat tops, which fruit could rest on (out past the thin visible rim, so it
+## looked like it floated) and hold the pile up with. On a round top there is no
+## resting place: a fruit always slides off one side or the other.
+const RIM_RADIUS := WALL_THICKNESS * 0.5
 const SIDE_SHADER := preload("res://level/cart_side.gdshader")
 const FRAME_SHADER := preload("res://level/cart_frame.gdshader")
 ## How see-through the top rim, corner posts and handle get while in the way: not
@@ -105,6 +110,8 @@ var _sides: Array[Dictionary] = []
 var _posts: Array[Dictionary] = []
 var _handle_materials: Array[ShaderMaterial] = []
 var _handle_side_index := 0
+## The handle's collision, added to Rim by _handle_tube().
+var _handle_shapes: Array[CollisionShape3D] = []
 var _start_hold_left := 0.0
 
 func _ready():
@@ -168,7 +175,9 @@ func _get_configuration_warnings() -> PackedStringArray:
 				problems.append(missing)
 			continue
 		var actual = node.get_indexed(entry[1])
-		if actual == null or not actual.is_equal_approx(entry[2]):
+		var matches: bool = actual != null and (is_equal_approx(actual, entry[2]) if actual is float \
+				else actual.is_equal_approx(entry[2]))
+		if not matches:
 			problems.append("- %s %s is %s, expected %s" % [entry[0], entry[1], actual, entry[2]])
 	if problems.is_empty():
 		return PackedStringArray()
@@ -223,9 +232,19 @@ func _expected_layout() -> Array:
 		# Tilted so its top leans outward, over the wider top of the box.
 		var axis := outward.cross(Vector3.UP).normalized()
 		var tilt := Basis(axis, -lean)
-		var size := Vector3(t, length, outer) if along_x else Vector3(outer, length, t)
+		var center := outward * center_out + Vector3.UP * center_height
+		# The slab stops a rim's radius short of the top, where the rim
+		# (in its own frictionless body, Rim) takes over.
+		var up := tilt * Vector3.UP
+		var slab_length := length - RIM_RADIUS
+		var size := Vector3(t, slab_length, outer) if along_x else Vector3(outer, slab_length, t)
 		layout.append(["WallCollision" + side[0], "shape:size", size])
-		layout.append(["WallCollision" + side[0], "transform", Transform3D(tilt, outward * center_out + Vector3.UP * center_height)])
+		layout.append(["WallCollision" + side[0], "transform", Transform3D(tilt, center - up * RIM_RADIUS * 0.5)])
+		var across := tilt * outward
+		var rim_basis := Basis(across, axis, across.cross(axis))
+		layout.append(["Rim/RimCollision" + side[0], "transform", Transform3D(rim_basis, center + up * (length * 0.5 - RIM_RADIUS))])
+	layout.append(["Rim/RimCollisionPosX", "shape:radius", RIM_RADIUS])
+	layout.append(["Rim/RimCollisionPosX", "shape:height", outer])
 	return layout
 
 func _layout():
@@ -243,6 +262,9 @@ func _layout():
 func _build_cart():
 	if _cart:
 		_cart.free()
+	for shape in _handle_shapes:
+		shape.free()
+	_handle_shapes.clear()
 	_cart = Node3D.new()
 	_cart.name = "Cart"
 	add_child(_cart)
@@ -416,14 +438,14 @@ func _build_cart():
 		var leg_end := corner - slant * BEND_RADIUS
 		var bar_end := corner - across * s * BEND_RADIUS
 		_ball(root, HANDLE, handle_frame)
-		_tube(root, leg_end, HANDLE, handle_frame)
+		_handle_tube(root, leg_end, HANDLE, handle_frame)
 		# A curve through the corner, from the leg into the bar.
 		var previous := leg_end
 		for n in range(1, 7):
 			var t := n / 6.0
 			var point := leg_end.lerp(corner, t).lerp(corner.lerp(bar_end, t), t)
 			_ball(previous, HANDLE, handle_frame)
-			_tube(previous, point, HANDLE, handle_frame)
+			_handle_tube(previous, point, HANDLE, handle_frame)
 			previous = point
 		_ball(bar_end, HANDLE, handle_frame)
 		bar_ends.append(bar_end)
@@ -432,9 +454,9 @@ func _build_cart():
 	# would show its highlight through it.
 	var grip_start := bar_ends[0].lerp(bar_ends[1], 0.12)
 	var grip_end := bar_ends[0].lerp(bar_ends[1], 0.88)
-	_tube(bar_ends[0], grip_start, HANDLE, handle_frame)
-	_tube(grip_end, bar_ends[1], HANDLE, handle_frame)
-	_tube(grip_start, grip_end, HANDLE * 1.8, handle_grip)
+	_handle_tube(bar_ends[0], grip_start, HANDLE, handle_frame)
+	_handle_tube(grip_end, bar_ends[1], HANDLE, handle_frame)
+	_handle_tube(grip_start, grip_end, HANDLE * 1.8, handle_grip)
 
 ## A wheel turning about `axis`: a tyre, a rim on each face, and spokes.
 func _wheel(center: Vector3, radius: float, width: float, axis: Vector3, tyre: Material, rim: Material):
@@ -507,6 +529,24 @@ func _add_wall(corners: Array, material: Material):
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cart.add_child(instance)
+
+## A handle tube that fruit bounces off. In Rim's body, so it is as frictionless
+## as the rim: fruit slides off the handle rather than resting on it.
+func _handle_tube(from: Vector3, to: Vector3, radius: float, material: Material):
+	_tube(from, to, radius, material)
+	var rim := get_node_or_null("Rim") as CollisionObject3D
+	if rim == null:
+		return
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = radius
+	capsule.height = from.distance_to(to) + 2.0 * radius
+	var shape := CollisionShape3D.new()
+	shape.shape = capsule
+	var up := (to - from).normalized()
+	var side := (Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).cross(up).normalized()
+	shape.transform = Transform3D(Basis(side, up, side.cross(up)), (from + to) * 0.5)
+	rim.add_child(shape)
+	_handle_shapes.append(shape)
 
 func _tube(from: Vector3, to: Vector3, radius: float, material: Material, segments := 12):
 	var mesh := CylinderMesh.new()

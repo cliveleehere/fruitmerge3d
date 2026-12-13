@@ -6,6 +6,14 @@
 friction = 0.3
 bounce = 0.2
 
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_rim"]
+friction = 0.0
+bounce = 0.2
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_rim"]
+radius = 0.1
+height = 2.0
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
 size = Vector3(1.9, 0.2, 1.9)
 
@@ -41,3 +49,18 @@ shape = SubResource("BoxShape3D_wall_z")
 [node name="WallCollisionNegZ" type="CollisionShape3D" parent="." unique_id=467182935]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.85)
 shape = SubResource("BoxShape3D_wall_z")
+
+[node name="Rim" type="StaticBody3D" parent="."]
+physics_material_override = SubResource("PhysicsMaterial_rim")
+
+[node name="RimCollisionPosX" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionNegX" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionPosZ" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionNegZ" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
