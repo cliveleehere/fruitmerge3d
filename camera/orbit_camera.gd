@@ -39,6 +39,13 @@ var _distance := 1.0
 var _target_distance := 1.0
 var _min_distance := 0.0
 var _max_distance := INF
+## The view the last game ended with. Play again reloads the scene, and the
+## player has usually turned and zoomed to a view they like by then; a new
+## game carries on from it rather than snapping back to the start.
+static var _kept_view := false
+static var _kept_yaw := 0.0
+static var _kept_pitch := 0.0
+static var _kept_distance := 0.0
 ## Set by lock_controls().
 var _locked := false
 
@@ -57,7 +64,18 @@ func _ready():
 	# never clip through the camera.
 	_min_distance = maxf(_distance * min_zoom, inside_radius + near)
 	_max_distance = maxf(_distance * max_zoom, _min_distance)
+	if _kept_view:
+		_yaw = _kept_yaw
+		_pitch = _kept_pitch
+		_distance = clampf(_kept_distance, _min_distance, _max_distance)
+		_target_distance = _distance
 	_update_transform()
+
+func _exit_tree():
+	_kept_view = true
+	_kept_yaw = _yaw
+	_kept_pitch = _pitch
+	_kept_distance = _target_distance
 
 func _fit_to(field: PlayField) -> float:
 	var tall := field.height + fit_above
