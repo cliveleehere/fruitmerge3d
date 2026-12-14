@@ -18,6 +18,10 @@ extends CanvasLayer
 @export_range(0.0, 2.0, 0.01) var fly_time := 0.4
 ## Share of the flight, at its end, spent fading into the cursor's ghost.
 @export_range(0.0, 1.0, 0.01) var fly_fade := 0.4
+## Size of the smallest fruit's model next to the largest's, which fills its
+## view. Fruits in between grow evenly (by the same factor each step), so the
+## queue hints at how big each fruit is without the small ones getting lost.
+@export_range(0.2, 1.0, 0.01) var smallest_scale := 0.7
 
 const VIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const VIEW_FOV := 30.0
@@ -72,7 +76,8 @@ func _update_flight():
 	var e := 1.0 - pow(1.0 - t, 3.0)
 	var target: Rect2 = cursor.ghost_screen_rect()
 	var fill := 1.0 / (2.0 * VIEW_CAMERA_POSITION.length() * tan(deg_to_rad(VIEW_FOV) * 0.5))
-	var width := lerpf(slot_size, target.size.x / fill, e)
+	# Ending with the model as wide as the ghost, however much it is shrunk.
+	var width := lerpf(slot_size, target.size.x / (fill * _flyer.model.scale.x), e)
 	var center := _fly_from.get_center().lerp(target.get_center(), e)
 	var view := _flyer.view
 	view.scale = Vector2.ONE * width / slot_size
@@ -123,6 +128,7 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 		slot.model.material_override = slot.sphere_material
 	# Turned as it will drop, so it matches the ghost it flies into.
 	slot.model.rotation.z = Fruit.drop_tilt_for(fruit)
+	slot.model.scale = Vector3.ONE * _scale_for(fruit)
 
 func _build(count: int):
 	var panel := PanelContainer.new()
@@ -195,3 +201,13 @@ func _build_view(slot: Slot) -> SubViewport:
 	slot.model.rotation.y = randf() * TAU
 	view.add_child(slot.model)
 	return view
+
+func _scale_for(fruit: FruitData) -> float:
+	var fruits := Fruit.CATALOG.fruits
+	var smallest := Fruit.diameter_for(fruits[0])
+	var largest := Fruit.diameter_for(fruits[fruits.size() - 1])
+	if largest <= smallest:
+		return 1.0
+	# Scale = (diameter / largest) ^ k, with k putting the smallest at smallest_scale.
+	var k := log(smallest_scale) / log(smallest / largest)
+	return pow(Fruit.diameter_for(fruit) / largest, k)
