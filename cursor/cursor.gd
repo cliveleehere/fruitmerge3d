@@ -95,9 +95,9 @@ func _update_line_length():
 	_line.scale.y = maxf(length, 0.001)
 	_line.position.y = _top_y() - length * 0.5
 
-	# While a dropped fruit is still falling, its shadow stays as it was and
-	# the next fruit's shadow waits, so the two don't overlap.
-	_shadow.visible = visible_now and next_fruit != null and _falling.is_empty()
+	# Shown while a dropped fruit is still falling too, so it keeps following
+	# the line as the player lines up the next drop.
+	_shadow.visible = visible_now and next_fruit != null
 	if _shadow.visible:
 		_place_shadow(_shadow, global_position, Fruit.diameter_for(next_fruit) * 0.5, top.y)
 
