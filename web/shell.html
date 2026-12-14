@@ -1,9 +1,13 @@
 <!DOCTYPE html>
 <!--
 	The web build's page: Godot 4.7.2's own (godot.html in the web export
-	templates), set as the Web preset's custom HTML shell. Changed only where a
-	browser lacks something the game needs: the notice is styled like the game's
-	juice splat, and says in plain words what to do. Godot 4 has no WebGL1
+	templates), set as the Web preset's custom HTML shell. Changed in three
+	places. The title is the store-style one, with a description for search
+	results. The loading screen shows the boot splash picture
+	(game/splash/splash.png) with a rounded rainbow progress bar just under it,
+	not a thin bar near the bottom edge. And where a browser lacks something the
+	game needs, the notice is styled like the game's pink UI and says in plain
+	words what to do. Godot 4 has no WebGL1
 	fallback, so without WebGL2 (usually graphics acceleration switched off) the
 	game can't run; this is shown before the engine downloads.
 -->
@@ -11,7 +15,8 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>$GODOT_PROJECT_NAME</title>
+		<title>Cartful: Fruit Merge Puzzle</title>
+		<meta name="description" content="Drop fruit into a shopping cart, merge matching ones into bigger fruit, and make watermelons. Don't let anything fall out!">
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -21,7 +26,7 @@ html, body, #canvas {
 
 body {
 	color: white;
-	background-color: black;
+	background-color: $GODOT_SPLASH_COLOR;
 	overflow: hidden;
 	touch-action: none;
 }
@@ -34,13 +39,10 @@ body {
 	outline: none;
 }
 
-#status, #status-splash, #status-progress {
+#status {
 	position: absolute;
 	left: 0;
 	right: 0;
-}
-
-#status, #status-splash {
 	top: 0;
 	bottom: 0;
 }
@@ -54,10 +56,11 @@ body {
 	visibility: hidden;
 }
 
+/* In the column's flow (Godot's own page stacks them absolutely), so the bar
+   sits just under the picture. */
 #status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
+	max-height: 70%;
+	max-width: 92%;
 }
 
 #status-splash.show-image--false {
@@ -65,6 +68,9 @@ body {
 }
 
 #status-splash.fullsize--true {
+	position: absolute;
+	top: 0;
+	left: 0;
 	height: 100%;
 	width: 100%;
 	object-fit: contain;
@@ -78,10 +84,45 @@ body {
 	display: none;
 }
 
+/* Rounded and outlined like the game's buttons, filling with the title's
+   letter colours. Without a size yet (indeterminate), stripes slide along. */
 #status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
+	-webkit-appearance: none;
+	appearance: none;
+	width: min(22rem, 70%);
+	height: 1.25rem;
+	margin-top: 0.5rem;
+	border: 3px solid #3d0d2b;
+	border-radius: 999px;
+	background: #fffaf0;
+	overflow: hidden;
+}
+
+#status-progress::-webkit-progress-bar {
+	background: #fffaf0;
+}
+
+#status-progress::-webkit-progress-value {
+	background: linear-gradient(90deg, #ed3366, #ff9a1f, #ffd21f, #6ccf3a, #3d8bff, #a35cff);
+}
+
+#status-progress::-moz-progress-bar {
+	background: linear-gradient(90deg, #ed3366, #ff9a1f, #ffd21f, #6ccf3a, #3d8bff, #a35cff);
+}
+
+#status-progress:indeterminate,
+#status-progress:indeterminate::-webkit-progress-bar {
+	background: repeating-linear-gradient(-45deg, #ffd21f 0 0.6rem, #ff9a1f 0.6rem 1.2rem);
+	background-size: 1.7rem 100%;
+	animation: status-stripes 0.6s linear infinite;
+}
+
+#status-progress:indeterminate::-moz-progress-bar {
+	background: transparent;
+}
+
+@keyframes status-stripes {
+	to { background-position: 1.7rem 0; }
 }
 
 #status-notice {
@@ -138,6 +179,7 @@ body {
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
+const pageTitle = document.title;
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -263,6 +305,9 @@ const engine = new Engine(GODOT_CONFIG);
 			},
 		}).then(() => {
 			setStatusMode('hidden');
+			// The engine renames the tab to the project name (Cartful) as it starts;
+			// keep the fuller title from <title>.
+			document.title = pageTitle;
 		}, displayFailureNotice);
 	}
 }());

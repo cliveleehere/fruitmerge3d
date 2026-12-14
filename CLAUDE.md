@@ -24,6 +24,9 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
   `<godot> --headless --path . -s res://fruit/models/make_lowpoly.gd`
   `<godot> --path . --quit-after 300 -s res://fruit/icons/make_icons.gd`
+  The loading screen's picture is made from those icons, so remake it too
+  (windowed), then `--import`:
+  `<godot> --path . --quit-after 300 -s res://game/splash/make_splash.gd`
   Saving from a script drops the `uid="..."` from a model's first line. Put it
   back (if nothing else changed, `git checkout` the file) to keep diffs clean;
   the fruits reference their models by path, so nothing breaks meanwhile.
@@ -56,9 +59,13 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   `%APPDATA%\Godot\export_templates\4.7.2.stable\`. To try it, use the
   editor's Run in Browser button: the share sheet only works on a secure page
   (HTTPS or localhost). The page is `web/shell.html` (the preset's custom HTML
-  shell): Godot's own `godot.html` from the 4.7.2 templates, with a friendlier,
-  pink, rounded notice in the game's style when the browser lacks a feature, mainly WebGL2 (Godot 4
-  has no WebGL1 fallback). Shown before the engine downloads.
+  shell): Godot's own `godot.html` from the 4.7.2 templates, changed in three
+  places. The title is the store-style "Cartful: Fruit Merge Puzzle", put back
+  once the engine starts (it renames the tab to the project name). The loading
+  screen is the boot splash picture with a rounded rainbow progress bar under
+  it. And a friendlier pink, rounded notice in the game's style shows when the
+  browser lacks a feature, mainly WebGL2 (Godot 4 has no WebGL1 fallback),
+  before the engine downloads.
 - After adding a new `class_name` (or a new script/shader), rescan the project
   so the class is registered and `.uid` files are generated; until then,
   command-line runs fail with "Identifier not declared":
@@ -92,6 +99,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
 | `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. Per-part tweaks (`PART_TRIANGLES`, `PART_GROW`, `BANDED_PARTS`) keep the pineapple readable; two-sided parts get baked back faces, since the shelves draw with a one-sided material. |
+| `game/splash/make_splash.gd` | Writes `game/splash/splash.png` (720×360, transparent): the fruit icons in a row from smallest to largest, "Cartful" and the tagline "Merge the fruit. Mind the cart." in `FruityText` lettering. It is the project's boot splash (`application/boot_splash/*`, on a cream `bg_color`, not stretched), which the web export also uses as its loading screen. Run windowed. |
 | `fruit/icons/make_icons.gd` | Writes `fruit/icons/<name>.png` (128 px, transparent) for every catalog fruit with a mesh: the model lit like the next-fruit panel, for the merge chain; the dragonfruit and pineapple stand up and the coconut tips its eyes to the camera. Run windowed. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once a fruit falls out of the cart (outside the walls below their top, or below the floor). A pile above the walls is allowed. |
 | `game/game_over.gd` | Stops the cursor, dims the screen and pops up one centred column: Game over!, the recap photo (its caption gives the score; without a photo a score line shows instead), the share buttons (they act on the photo) and, last, Play again. Nothing moves as things appear: the photo sits in a fixed-size placeholder Control (so it can pop in with scale and rotation), and the `RecapShare` is in the column from the start, invisible with its buttons disabled, until `setup()` hands it the GIF maker. The column is centred at its own size and scaled down on windows too small for it (`_fit_card()`, `MIN_SCREEN_MARGIN`). Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s) and never takes keyboard focus, so a stray click or Space can't restart before the player has had a chance to share. Counts watermelons made by merging (`Fruit.merged`) for the share text. Plays a disappointed crowd (`crowd_disappointment.ogg`) as it pops up. |
