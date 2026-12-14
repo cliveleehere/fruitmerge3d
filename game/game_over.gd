@@ -11,6 +11,8 @@ const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
 @export var detector: OverflowDetector
 @export var cursor: Node3D
+## Turning and zooming it stop once the game ends. Optional.
+@export var camera: Camera3D
 ## Records the pictures for the recap. Without one, there is no recap photo.
 @export var recorder: RecapRecorder
 ## Roughly how long one run through the recap takes, in seconds. Pictures
@@ -158,6 +160,8 @@ func _on_merged(result: Fruit):
 func _on_overflowed():
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
+	if camera and camera.has_method("lock_controls"):
+		camera.lock_controls()
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	FruityText.set_text(_score_label, "Fruits dropped: %d" % dropped)
 	_splat_material.set_shader_parameter("seed", randf() * 100.0)

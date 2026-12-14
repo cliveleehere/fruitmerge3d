@@ -58,11 +58,12 @@ cursor = NodePath("../Cursor")
 script = ExtResource("16_help")
 detector = NodePath("../OverflowDetector")
 
-[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor", "recorder")]
+[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor", "recorder", "camera")]
 script = ExtResource("6_game_over")
 detector = NodePath("../OverflowDetector")
 cursor = NodePath("../Cursor")
 recorder = NodePath("../RecapRecorder")
+camera = NodePath("../Camera3D")
 
 [node name="FruitSounds" type="Node" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("12_sounds")

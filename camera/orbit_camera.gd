@@ -39,6 +39,8 @@ var _distance := 1.0
 var _target_distance := 1.0
 var _min_distance := 0.0
 var _max_distance := INF
+## Set by lock_controls().
+var _locked := false
 
 func _ready():
 	var offset := global_position - target
@@ -71,6 +73,8 @@ func _fit_to(field: PlayField) -> float:
 	return radius
 
 func _unhandled_input(event: InputEvent):
+	if _locked:
+		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_yaw -= event.relative.x * sensitivity
 		_pitch += event.relative.y * sensitivity
@@ -83,6 +87,13 @@ func _unhandled_input(event: InputEvent):
 			_zoom(-notches)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(notches)
+
+## Holds the view where it is, for good: no more turning or zooming. The
+## game-over screen sits over the game, and a drag or a wheel turned while
+## reading it shouldn't move the view behind.
+func lock_controls():
+	_locked = true
+	_target_distance = _distance
 
 func _zoom(notches: float):
 	_target_distance = clampf(_target_distance * pow(1.0 + zoom_step, notches),
@@ -98,6 +109,8 @@ func _process(delta: float):
 	_update_transform()
 
 func _handle_keys(delta: float):
+	if _locked:
+		return
 	var turn := Input.get_axis(&"camera_rotate_left", &"camera_rotate_right")
 	if turn != 0.0:
 		# The same way round as dragging the mouse left or right.
