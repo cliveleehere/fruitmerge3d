@@ -90,7 +90,7 @@ func _build():
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
-	column.add_child(FruityText.make("Game over!", 76, "wave amp=40 freq=3"))
+	column.add_child(FruityText.make("Game over!", 68, "wave amp=40 freq=3"))
 	_score_label = FruityText.make("", 38)
 	column.add_child(_score_label)
 	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 34)

@@ -7,8 +7,8 @@ uniform vec4 rim_color : source_color = vec4(0.6, 0.04, 0.22, 1.0);
 uniform vec4 highlight_color : source_color = vec4(1.0, 0.62, 0.72, 1.0);
 uniform float aspect = 1.6;
 uniform float seed = 1.0;
-uniform float body_radius = 0.27;
-uniform float body_stretch = 1.8;
+uniform float body_radius = 0.29;
+uniform float body_stretch = 1.5;
 
 const int SPIKES = 11;
 
