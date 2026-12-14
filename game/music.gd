@@ -4,7 +4,10 @@ extends AudioStreamPlayer
 ## game; carrying on from where it was keeps it feeling like the shop's music
 ## rather than the game's.
 
-const MUSIC := preload("res://game/sounds/music_for_videos-jazz-bossa-nova-163669.mp3")
+## Re-encoded from the 256 kbps MP3 in game/sounds/source/ at about 96 kbps
+## (ffmpeg -q:a 2): under half the size, which matters for the web build's
+## download, and hardly different through laptop or phone speakers.
+const MUSIC := preload("res://game/sounds/bossa_nova.ogg")
 
 static var _resume_at := 0.0
 
