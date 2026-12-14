@@ -6,11 +6,16 @@ extends Node
 
 const DROP_SOUND := preload("res://game/sounds/drop.wav")
 const POP_SOUND := preload("res://game/sounds/pop.wav")
+## A crowd cheering on top of the pop when a merge makes a watermelon, the
+## game's big goal (it is never dropped, so this only ever comes from a merge).
+## Cut from a longer recording (see CLAUDE.md for the ffmpeg command).
+const CHEER_SOUND := preload("res://game/sounds/crowd_cheer.ogg")
 
 ## The cursor whose drops make a sound.
 @export var cursor: Node3D
 @export_range(-40.0, 6.0, 0.5) var drop_volume_db := -8.0
 @export_range(-40.0, 6.0, 0.5) var merge_volume_db := -4.0
+@export_range(-40.0, 6.0, 0.5) var cheer_volume_db := -6.0
 ## Semitones above the pop's base pitch, smallest resulting fruit first.
 const MERGE_NOTES := [19, 16, 14, 12, 9, 7, 4, 2, 0, -3, -5]
 ## Players to share out, so overlapping sounds (merge chains) don't cut each
@@ -44,6 +49,8 @@ func _on_merged(result: Fruit):
 	if result and result.data:
 		index = clampi(Fruit.CATALOG.index_of(result.data), 0, MERGE_NOTES.size() - 1)
 	_play(POP_SOUND, merge_volume_db, pow(2.0, MERGE_NOTES[index] / 12.0))
+	if result and result.data == Fruit.CATALOG.fruits[-1]:
+		_play(CHEER_SOUND, cheer_volume_db, 1.0)
 
 ## The pitch is nudged a little at random so repeats don't sound mechanical.
 func _play(stream: AudioStream, volume_db: float, pitch: float):
