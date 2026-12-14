@@ -30,15 +30,17 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 - Regenerate the sound effects after editing their generator, then
   `--import` (below) so Godot reimports the WAVs:
   `<godot> --headless --path . -s res://game/sounds/make_sounds.gd`
-- The watermelon sounds are cut from recordings in `game/sounds/source/`,
+- The crowd sounds are cut from recordings in `game/sounds/source/`,
   kept in a folder with a `.gdignore` so Godot neither imports nor exports
-  them: `polite_clap.ogg` (making one; the first 3 s, 1 s fade-out) and
-  `crowd_cheer.ogg` (two merging; 1–4.5 s, 1 s fade-out). Re-cut them with
+  them: `polite_clap.ogg` (making a watermelon; the first 3 s, 1 s fade-out),
+  `crowd_cheer.ogg` (two watermelons merging; 1–4.5 s, 1 s fade-out) and the game-over
+  sound `crowd_disappointment.ogg` (whole, just converted). Re-cut them with
   ffmpeg (installed with winget; a shell opened before then needs its full
   path, under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_*`), from
   `game/sounds`:
   `ffmpeg -t 3 -i source/freesound_community-clapping-slight-echo-102675.mp3 -af "afade=t=out:st=2:d=1" -c:a libvorbis -q:a 5 polite_clap.ogg`
   `ffmpeg -ss 1 -to 4.5 -i source/freesound_community-short-crowd-cheer-6713.mp3 -af "afade=t=out:st=2.5:d=1" -c:a libvorbis -q:a 5 crowd_cheer.ogg`
+  `ffmpeg -i source/universfield-crowd-disappointment-reaction-352718.mp3 -c:a libvorbis -q:a 5 crowd_disappointment.ogg`
 - A run that quits while the music plays (any `--quit-after` run) reports
   leaked instances and the music still in use: Godot doesn't free a playing
   sound at exit. It's harmless.
@@ -78,7 +80,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. Per-part tweaks (`PART_TRIANGLES`, `PART_GROW`, `BANDED_PARTS`) keep the pineapple readable; two-sided parts get baked back faces, since the shelves draw with a one-sided material. |
 | `fruit/icons/make_icons.gd` | Writes `fruit/icons/<name>.png` (128 px, transparent) for every catalog fruit with a mesh: the model lit like the next-fruit panel, for the merge chain; the dragonfruit and pineapple stand up and the coconut tips its eyes to the camera. Run windowed. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once a fruit falls out of the cart (outside the walls below their top, or below the floor). A pile above the walls is allowed. |
-| `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score and a Play again button out from the screen centre. Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s), then takes keyboard focus so Space / Enter press it. Counts watermelons made by merging (`Fruit.merged`) for the share text. |
+| `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score and a Play again button out from the screen centre. Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s), then takes keyboard focus so Space / Enter press it. Counts watermelons made by merging (`Fruit.merged`) for the share text. Plays a disappointed crowd (`crowd_disappointment.ogg`) as it pops up. |
 | `game/recap_recorder.gd` | `RecapRecorder`: on each drop (`Cursor.fruit_dropped`) and merge (`Fruit.merged`), renders a 200 px picture from its own fixed camera into an off-screen SubViewport (`UPDATE_ONCE`) and keeps it in `frames`; halves the frames and the recording rate when `max_frames` is reached. `GameOver` calls `finish()` and loops the pictures in a photo beside the splat. |
 | `game/gif_maker.gd`, `game/gif_encoder.gd` | `GifMaker` draws the GIF's pink frame with the score (off-screen SubViewport), then on a `Thread` blits the recap pictures into it and runs `GifEncoder` (pure-GDScript GIF89a: median-cut 256-colour palette, changed-rows-only frames, LZW). Cancels the thread in `_exit_tree`. |
 | `game/recap_share.gd` | `RecapShare`: Save GIF (native file dialog) and X / Bluesky / Reddit buttons under the recap photo. Sharing saves to Pictures/<project name>/, copies the file to the clipboard (Windows: `Set-Clipboard -LiteralPath` via powershell.exe, on a thread; elsewhere it shows the file in the file manager) and opens the site's compose page with text, so the player pastes the GIF with Ctrl+V (share links can't carry files). Buttons take no keyboard focus (`FruityText.make_button()`). |

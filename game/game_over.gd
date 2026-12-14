@@ -1,6 +1,9 @@
 extends CanvasLayer
 
 const SPLAT_SHADER := preload("res://game/splat.gdshader")
+## A disappointed crowd at game over, converted from game/sounds/source/ like
+## the cheers.
+const GROAN_SOUND := preload("res://game/sounds/crowd_disappointment.ogg")
 const PHOTO_SIZE := Vector2(244, 292)
 const PHOTO_OFFSET := Vector2(-360, -60)
 const SHARE_WIDTH := 250.0
@@ -27,6 +30,8 @@ const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 @export_range(0.0, 3.0, 0.1) var restart_delay := 1.0
 ## Seconds the splat takes to pop out to full size.
 @export_range(0.05, 2.0, 0.05) var pop_time := 0.55
+## Volume of the disappointed crowd at game over.
+@export_range(-40.0, 6.0, 0.5) var groan_volume_db := -6.0
 ## Size of the splat's area, in pixels; the splat itself fills about two thirds.
 @export var card_size := Vector2(900, 560)
 
@@ -165,6 +170,11 @@ func _on_overflowed():
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	FruityText.set_text(_score_label, "Fruits dropped: %d" % dropped)
 	_splat_material.set_shader_parameter("seed", randf() * 100.0)
+	var groan := AudioStreamPlayer.new()
+	groan.stream = GROAN_SOUND
+	groan.volume_db = groan_volume_db
+	add_child(groan)
+	groan.play()
 	visible = true
 	_pop_in()
 	_start_recap()
