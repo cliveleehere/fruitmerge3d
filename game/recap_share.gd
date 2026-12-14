@@ -6,31 +6,53 @@ extends VBoxContainer
 ## opens the site's new-post page with a message filled in, for the player to
 ## paste or attach the GIF.
 ##
-## In a web build, a share button opens the browser's share sheet with the GIF
-## attached, the message and a link to the game, where the browser can share
-## files (phones, and some desktop browsers); there the player picks the app,
-## whichever button they pressed. Elsewhere it downloads the GIF and opens the
-## site's new-post page with the message and link, for the player to attach the
-## download. Browsers only let a page copy PNG pictures, not GIFs, so the
-## desktop's paste trick doesn't work on the web.
+## In a web build, Download replay downloads the GIF, and a Share button opens
+## the browser's share sheet with the GIF attached, the message and a link to
+## the game, where the browser can share files. On phones that is all: their
+## share sheet lists the X and Bluesky apps. On desktop the X and Bluesky
+## buttons stay too, as there the share sheet lists installed apps rather than
+## sites: they download the GIF and open the site's new-post page with the
+## message and link, for the player to drag the download in. Browsers only let
+## a page copy text and PNG pictures, not GIFs, so the desktop's paste trick
+## can't work on the web.
 
 ## Where the web build is played, for share messages to link to.
 ## TODO: put the game's real web address here once it is published.
 const GAME_URL := "https://example.com/fruitmerge3d"
 
 ## Share links: {text} is the message, {url} the link to the game (both
-## URL-encoded). Desktop posts have no link, so {url} is empty there.
+## URL-encoded). Desktop posts have no link, so {url} is empty there. A site
+## with an icon shows its logo instead of its name ("X" already reads as one).
+## web = false leaves a site out of the web build: there the GIF can't be
+## pasted, and a Reddit post with just the message and a link reads as
+## self-promotion in most subreddits.
 const SITES := [
 	{name = "X", color = Color(0.1, 0.1, 0.12), url = "https://twitter.com/intent/tweet?text={text}&url={url}"},
-	{name = "Bluesky", color = Color(0.07, 0.52, 1.0), url = "https://bsky.app/intent/compose?text={text}%20{url}"},
-	{name = "Reddit", color = Color(1.0, 0.27, 0.0), url = "https://www.reddit.com/submit?title={text}&url={url}"},
+	{name = "Bluesky", color = Color(0.07, 0.52, 1.0), icon = preload("res://game/icons/bluesky.svg"),
+			url = "https://bsky.app/intent/compose?text={text}%20{url}"},
+	{name = "Reddit", color = Color(1.0, 0.27, 0.0), icon = preload("res://game/icons/reddit.svg"), web = false,
+			url = "https://www.reddit.com/submit?title={text}&url={url}"},
 ]
+const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
+const SHARE_COLOR := Color(0.55, 0.3, 0.85)
+## The Share and site buttons, about square, so up to three fit beside
+## Download replay, which gets the rest of the row.
+const SMALL_BUTTON_WIDTH := 44.0
+## Seconds the "downloaded" message shows before the site's tab opens over the
+## game. Browsers only open a tab soon after a click (Safari allows about a
+## second), so keep it short.
+const SITE_OPEN_DELAY := 0.5
 
-## Shares a GIF through the browser's share sheet. Defined on the page once;
-## the GIF comes in as base64, the simplest way to hand bytes to JavaScript.
-## Returns false where the browser can't share files, so the caller falls back.
+## Helpers for the browser's share sheet, defined on the page once. The GIF
+## comes in as base64, the simplest way to hand bytes to JavaScript.
+## fruitmergeShareGif returns false where the browser can't share files.
 const WEB_SHARE_JS := """
+window.fruitmergeCanShareFiles = function () {
+	if (!navigator.canShare) return false;
+	const file = new File([new Uint8Array([71, 73, 70])], "test.gif", { type: "image/gif" });
+	return navigator.canShare({ files: [file] });
+};
 window.fruitmergeShareGif = function (base64, name, text, url) {
 	if (!navigator.canShare) return false;
 	const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -50,35 +72,60 @@ var _buttons: Array[Button] = []
 var _shared_path := ""
 var _copy_thread: Thread
 var _web_gif_base64 := ""
+## So clicking a second site doesn't download the GIF again.
+var _web_downloaded := false
 
 static func is_web() -> bool:
 	return OS.has_feature("web")
 
+static func is_phone() -> bool:
+	return OS.has_feature("web_android") or OS.has_feature("web_ios")
+
 func setup(maker: GifMaker, message: String):
 	_maker = maker
 	_message = message
+	var can_share_files := false
+	if is_web():
+		JavaScriptBridge.eval(WEB_SHARE_JS, true)
+		# eval hands JavaScript booleans back as 1 or 0.
+		can_share_files = JavaScriptBridge.eval("window.fruitmergeCanShareFiles() ? 1 : 0", true) == 1
+	_build(is_web(), can_share_files, is_phone())
+	_set_ready(not maker.gif.is_empty())
+	maker.finished.connect(_set_ready.bind(true))
+
+## One row: Save GIF / Download replay, then small icon buttons. Web: Share
+## where the browser can share files, then the site buttons, except on phones
+## with a share sheet (it lists the sites' apps).
+func _build(web: bool, can_share_files: bool, phone: bool):
 	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var save := _make_button("Download replay" if is_web() else "Save GIF", SAVE_COLOR)
-	save.pressed.connect(_on_save)
-	add_child(save)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	for site in SITES:
-		var button := _make_button(site.name, site.color)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_on_share.bind(site))
+	var save := _make_button("Download replay" if web else "Save GIF", SAVE_COLOR)
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.pressed.connect(_on_save)
+	row.add_child(save)
+	var small: Array[Button] = []
+	if web and can_share_files:
+		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
+		share.pressed.connect(_on_web_share)
+		small.append(share)
+	if not (web and can_share_files and phone):
+		for site in SITES:
+			if web and not site.get("web", true):
+				continue
+			var button := _make_icon_button(site.icon, site.color, site.name) if site.has("icon") \
+					else _make_button(site.name, site.color)
+			button.pressed.connect(_on_share.bind(site))
+			small.append(button)
+	for button in small:
+		button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
 		row.add_child(button)
 	_status = FruityText.make("", 15)
 	add_child(_status)
-
-	if is_web():
-		JavaScriptBridge.eval(WEB_SHARE_JS, true)
-	_set_ready(not maker.gif.is_empty())
-	maker.finished.connect(_set_ready.bind(true))
 
 func _process(_delta):
 	if _maker and _maker.gif.is_empty():
@@ -92,7 +139,7 @@ func _set_ready(available: bool):
 
 func _on_save():
 	if is_web():
-		JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
+		_web_download()
 		FruityText.set_text(_status, "Downloaded!")
 		return
 	var dialog := FileDialog.new()
@@ -110,7 +157,7 @@ func _on_save():
 
 func _on_share(site: Dictionary):
 	if is_web():
-		_share_on_web(site)
+		_open_site_on_web(site)
 		return
 	if _shared_path == "":
 		var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join(_game_name())
@@ -138,8 +185,8 @@ func _on_share(site: Dictionary):
 	OS.shell_open(_site_link(site, ""))
 
 ## Straight from the click, without waiting a frame: browsers only open the
-## share sheet, a download or a new tab right after the player's click.
-func _share_on_web(site: Dictionary):
+## share sheet right after the player's click.
+func _on_web_share():
 	if _web_gif_base64 == "":
 		_web_gif_base64 = Marshalls.raw_to_base64(_maker.gif)
 	# Untyped: the function is the page's, unknown to Godot.
@@ -147,9 +194,19 @@ func _share_on_web(site: Dictionary):
 	if window and window.fruitmergeShareGif(_web_gif_base64, _file_name(), _message, GAME_URL):
 		FruityText.set_text(_status, "Pick where to share it!")
 		return
-	JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
+	_web_download()
+	FruityText.set_text(_status, "Couldn't open sharing:\nthe GIF is downloaded instead.")
+
+func _open_site_on_web(site: Dictionary):
+	if not _web_downloaded:
+		_web_download()
+	FruityText.set_text(_status, "Replay GIF downloaded!\nOpening %s...\nDrag it into your post." % site.name)
+	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
 	OS.shell_open(_site_link(site, GAME_URL))
-	FruityText.set_text(_status, "GIF downloaded:\nattach it to your post!")
+
+func _web_download():
+	JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
+	_web_downloaded = true
 
 func _site_link(site: Dictionary, game_url: String) -> String:
 	var link: String = site.url
@@ -195,5 +252,10 @@ func _file_name() -> String:
 
 func _make_button(text: String, color: Color) -> Button:
 	var button := FruityText.make_button(text, color)
+	_buttons.append(button)
+	return button
+
+func _make_icon_button(icon: Texture2D, color: Color, tooltip: String) -> Button:
+	var button := FruityText.make_icon_button(icon, color, tooltip)
 	_buttons.append(button)
 	return button

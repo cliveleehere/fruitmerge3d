@@ -6,7 +6,8 @@ const SPLAT_SHADER := preload("res://game/splat.gdshader")
 const GROAN_SOUND := preload("res://game/sounds/crowd_disappointment.ogg")
 const PHOTO_SIZE := Vector2(244, 292)
 const PHOTO_OFFSET := Vector2(-360, -60)
-const SHARE_WIDTH := 250.0
+## Room for the web build's row: Download replay, Share, X and Bluesky.
+const SHARE_WIDTH := 320.0
 const SHARE_GAP := 22.0
 const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
 ## A fresh green, standing out on the pink splat.
