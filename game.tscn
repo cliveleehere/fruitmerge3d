@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://game/fruit_sounds.gd" id="12_sounds"]
 [ext_resource type="Script" path="res://game/debug_tools.gd" id="13_debug"]
 [ext_resource type="Script" path="res://game/music.gd" id="14_music"]
+[ext_resource type="Script" path="res://game/confetti.gd" id="15_confetti"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -71,3 +72,6 @@ detector = NodePath("../OverflowDetector")
 [node name="Music" type="AudioStreamPlayer" parent="."]
 volume_db = -12.0
 script = ExtResource("14_music")
+
+[node name="Confetti" type="Node3D" parent="."]
+script = ExtResource("15_confetti")

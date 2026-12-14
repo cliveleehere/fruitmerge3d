@@ -30,6 +30,9 @@ var merging := false
 signal touched_down
 
 signal merged(result: Fruit)
+## Two of the largest fruit merged and vanished (merged's result is then null),
+## where they met.
+signal cleared(at: Vector3)
 
 ## Touching a wall doesn't count: a fruit dropped right by a wall can graze it,
 ## or its top edge, while still falling.
@@ -114,6 +117,7 @@ func _merge_with(other: Fruit):
 		queue_free()
 		other.queue_free()
 		merged.emit(null)
+		cleared.emit((global_position + other.global_position) * 0.5)
 		return
 
 	var result: Fruit = load(scene_file_path).instantiate()

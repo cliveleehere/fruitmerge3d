@@ -28,12 +28,14 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 - Regenerate the sound effects after editing their generator, then
   `--import` (below) so Godot reimports the WAVs:
   `<godot> --headless --path . -s res://game/sounds/make_sounds.gd`
-- The watermelon cheer `game/sounds/crowd_cheer.ogg` is cut (1–4.5 s, 1 s
-  fade-out) from `game/sounds/source/freesound_community-short-crowd-cheer-6713.mp3`,
-  kept in a folder with a `.gdignore` so Godot neither imports nor exports it.
-  Re-cut it with ffmpeg (installed with winget; a shell opened before then
-  needs its full path, under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_*`),
-  from `game/sounds`:
+- The watermelon sounds are cut from recordings in `game/sounds/source/`,
+  kept in a folder with a `.gdignore` so Godot neither imports nor exports
+  them: `polite_clap.ogg` (making one; the first 3 s, 1 s fade-out) and
+  `crowd_cheer.ogg` (two merging; 1–4.5 s, 1 s fade-out). Re-cut them with
+  ffmpeg (installed with winget; a shell opened before then needs its full
+  path, under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_*`), from
+  `game/sounds`:
+  `ffmpeg -t 3 -i source/freesound_community-clapping-slight-echo-102675.mp3 -af "afade=t=out:st=2:d=1" -c:a libvorbis -q:a 5 polite_clap.ogg`
   `ffmpeg -ss 1 -to 4.5 -i source/freesound_community-short-crowd-cheer-6713.mp3 -af "afade=t=out:st=2.5:d=1" -c:a libvorbis -q:a 5 crowd_cheer.ogg`
 - A run that quits while the music plays (any `--quit-after` run) reports
   leaked instances and the music still in use: Godot doesn't free a playing
@@ -77,7 +79,8 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/recap_recorder.gd` | `RecapRecorder`: on each drop (`Cursor.fruit_dropped`) and merge (`Fruit.merged`), renders a 200 px picture from its own fixed camera into an off-screen SubViewport (`UPDATE_ONCE`) and keeps it in `frames`; halves the frames and the recording rate when `max_frames` is reached. `GameOver` calls `finish()` and loops the pictures in a photo beside the splat. |
 | `game/gif_maker.gd`, `game/gif_encoder.gd` | `GifMaker` draws the GIF's pink frame with the score (off-screen SubViewport), then on a `Thread` blits the recap pictures into it and runs `GifEncoder` (pure-GDScript GIF89a: median-cut 256-colour palette, changed-rows-only frames, LZW). Cancels the thread in `_exit_tree`. |
 | `game/recap_share.gd` | `RecapShare`: Save GIF (native file dialog) and X / Bluesky / Reddit buttons under the recap photo. Sharing saves to Pictures/<project name>/, copies the file to the clipboard (Windows: `Set-Clipboard -LiteralPath` via powershell.exe, on a thread; elsewhere it shows the file in the file manager) and opens the site's compose page with text, so the player pastes the GIF with Ctrl+V (share links can't carry files). Buttons take no keyboard focus (`FruityText.make_button()`). |
-| `game/fruit_sounds.gd` | `FruitSounds`: bubble "bloop" on drop (`Cursor.fruit_dropped`) and "pop" on merge (`Fruit.merged`), preloaded from `game/sounds/*.wav` (rising sine chirps synthesised ahead of time by `game/sounds/make_sounds.gd`; making them at startup cost ~20 ms per restart). Merge pitch follows a pentatonic scale by the resulting fruit's catalog index; a small pool of `AudioStreamPlayer`s lets sounds overlap. A merge that makes a watermelon also plays a crowd cheer (`crowd_cheer.ogg`, cut with ffmpeg; see Running and checking). |
+| `game/fruit_sounds.gd` | `FruitSounds`: bubble "bloop" on drop (`Cursor.fruit_dropped`) and "pop" on merge (`Fruit.merged`), preloaded from `game/sounds/*.wav` (rising sine chirps synthesised ahead of time by `game/sounds/make_sounds.gd`; making them at startup cost ~20 ms per restart). Merge pitch follows a pentatonic scale by the resulting fruit's catalog index; a small pool of `AudioStreamPlayer`s lets sounds overlap. A merge that makes a watermelon also plays polite applause (`polite_clap.ogg`), and two watermelons merging (`merged` with a null result) a crowd cheer (`crowd_cheer.ogg`); both cut with ffmpeg, see Running and checking. |
+| `game/confetti.gd` | A big burst of confetti when two watermelons merge and vanish (`Fruit.cleared`): a blast from where they met and a shower over the cart. `CPUParticles3D` (GPU particles are limited in the Compatibility renderer) of unshaded billboard cards that spin, float down and shrink away (no transparency needed); warms up its material under the floor at startup. |
 | `game/music.gd` | Background music: `game/sounds/music_for_videos-jazz-bossa-nova-163669.mp3` (a 79 s bossa nova track), set to loop in its `.import` (`loop=true`). Keeps its place across Play again (a static resume position), so it feels like the shop's music. |
 | `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text, and `FruityText.make_button()` for buttons (chunky, rounded, no keyboard focus). |
 | `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
@@ -116,7 +119,8 @@ container resets both when it lays the control out.
 - **Merging:** `body_entered` → `_try_merge` sets `merging` on both fruits so
   only one merge happens, then `_merge_with` is deferred. The hull sits slightly
   inside the visible model, so on falling asleep a fruit also checks for a
-  same-kind neighbor within `NEAR_TOUCH`. Two of the largest fruit vanish.
+  same-kind neighbor within `NEAR_TOUCH`. Two of the largest fruit vanish
+  (`merged` with a null result, then `cleared(at)`).
   Fruits with `merging == true` must be ignored by any code counting fruits.
 - **Landing:** `Fruit.landed` becomes true on first contact with another fruit
   or the floor (not walls), emitting `touched_down` (the cursor's
