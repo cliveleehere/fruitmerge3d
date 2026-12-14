@@ -6,10 +6,17 @@ extends Node
 
 signal finished
 
-const BORDER := 14
-const BAND := 58
-const FRAME_COLOR := Color(0.93, 0.2, 0.4)
-const RIM_COLOR := Color(0.6, 0.04, 0.22)
+## Laid out like the recap photo on the game-over screen (GameOver), which
+## shows the 240 px pictures at 220: its 12 px margin, 52 px caption band and
+## caption (GameOver.PHOTO_CAPTION_SIZE), scaled up to match.
+const BORDER := 13
+const BAND := 57
+const CAPTION_SIZE := 22
+## The photo's paper: GameOver uses it too, so the two stay alike.
+const PAPER_COLOR := Color(1.0, 0.98, 0.94)
+## What the photo and the GIF say under the picture.
+static func caption(dropped: int) -> String:
+	return "%d fruit%s dropped!" % [dropped, "" if dropped == 1 else "s"]
 ## Encoding time per frame when there is no thread: keeps the page responsive
 ## (about half a 60 fps frame) while the GIF is made.
 const SLICE_USEC := 8000
@@ -27,10 +34,10 @@ var progress := 0.0
 var _thread: Thread
 var _encoder: GifEncoder
 
-func make(pictures: Array[Image], length: float, hold: float, score_text: String):
+func make(pictures: Array[Image], length: float, hold: float, caption_text: String):
 	if pictures.is_empty() or _thread:
 		return
-	var frame := await _draw_frame(pictures[0].get_size(), score_text)
+	var frame := await _draw_frame(pictures[0].get_size(), caption_text)
 	var count := mini(pictures.size(), max_frames)
 	var chosen: Array[Image] = []
 	for i in count:
@@ -84,7 +91,7 @@ func _work(frame: Image, pictures: Array[Image], delays: PackedInt32Array) -> Pa
 		frames.append(image)
 	return await _encoder.encode(frames, delays)
 
-func _draw_frame(picture_size: Vector2i, score_text: String) -> Image:
+func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)
 	var view := SubViewport.new()
 	view.size = size
@@ -93,19 +100,14 @@ func _draw_frame(picture_size: Vector2i, score_text: String) -> Image:
 	add_child(view)
 
 	var background := ColorRect.new()
-	background.color = FRAME_COLOR
+	background.color = PAPER_COLOR
 	background.size = Vector2(size)
 	view.add_child(background)
-	var rim := ColorRect.new()
-	rim.color = RIM_COLOR
-	rim.position = Vector2(BORDER - 3, BORDER - 3)
-	rim.size = Vector2(picture_size + Vector2i(6, 6))
-	view.add_child(rim)
 	var band := CenterContainer.new()
 	band.position = Vector2(0, BORDER + picture_size.y)
 	band.size = Vector2(size.x, BAND)
 	view.add_child(band)
-	band.add_child(FruityText.make(score_text, 24))
+	band.add_child(FruityText.make(caption_text, CAPTION_SIZE))
 
 	# Two frames: one for the text to lay itself out, one to draw it.
 	await RenderingServer.frame_post_draw

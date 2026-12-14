@@ -9,6 +9,8 @@ const PHOTO_OFFSET := Vector2(-360, -60)
 ## Room for the web build's row: Download replay, Share, X and Bluesky.
 const SHARE_WIDTH := 320.0
 const SHARE_GAP := 22.0
+## Small enough for "999 fruits dropped!" to fit across the photo.
+const PHOTO_CAPTION_SIZE := 20
 const CARD_OFFSET_WITH_PHOTO := Vector2(120, 0)
 ## A fresh green, standing out on the pink splat.
 const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
@@ -46,6 +48,7 @@ var _score_label: RichTextLabel
 
 var _photo: Control
 var _photo_image: TextureRect
+var _photo_caption: RichTextLabel
 var _recap: Array[Image] = []
 var _recap_texture: ImageTexture
 var _recap_index := 0
@@ -122,7 +125,7 @@ func _build():
 func _build_photo():
 	_photo = PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1.0, 0.98, 0.94)
+	style.bg_color = GifMaker.PAPER_COLOR
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(12)
 	style.content_margin_bottom = 6
@@ -148,7 +151,8 @@ func _build_photo():
 	_photo_image.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_photo_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_photo_image)
-	column.add_child(FruityText.make("Replay", 24))
+	_photo_caption = FruityText.make("", PHOTO_CAPTION_SIZE)
+	column.add_child(_photo_caption)
 
 func _shift(control: Control, by: Vector2):
 	control.offset_left += by.x
@@ -170,6 +174,8 @@ func _on_overflowed():
 		camera.lock_controls()
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	FruityText.set_text(_score_label, "Fruits dropped: %d" % dropped)
+	if _photo_caption:
+		FruityText.set_text(_photo_caption, GifMaker.caption(dropped))
 	_splat_material.set_shader_parameter("seed", randf() * 100.0)
 	var groan := AudioStreamPlayer.new()
 	groan.stream = GROAN_SOUND
@@ -207,8 +213,7 @@ func _start_share():
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	var maker := GifMaker.new()
 	add_child(maker)
-	maker.make(_recap, recap_length, recap_hold,
-			"%d fruit%s dropped!" % [dropped, "" if dropped == 1 else "s"])
+	maker.make(_recap, recap_length, recap_hold, GifMaker.caption(dropped))
 
 	_share = RecapShare.new()
 	add_child(_share)
