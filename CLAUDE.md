@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-A 3D fruit-merging game in Godot 4.7 (GDScript). The player drops fruits into an
+Cartful, a 3D fruit-merging game in Godot 4.7 (GDScript) (`application/config/name`; the repo keeps its working name, fruitmerge3d). The player drops fruits into an
 open-topped box; two touching fruits of the same kind merge into the next fruit
 up; the game ends when a fruit falls out of the cart.
 

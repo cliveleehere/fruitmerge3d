@@ -18,7 +18,7 @@ extends VBoxContainer
 
 ## Where the web build is played, for share messages to link to.
 ## TODO: put the game's real web address here once it is published.
-const GAME_URL := "https://example.com/fruitmerge3d"
+const GAME_URL := "https://example.com/cartful"
 
 ## Share links: {text} is the message, {url} the link to the game (both
 ## URL-encoded). Desktop posts have no link, so {url} is empty there. A site
