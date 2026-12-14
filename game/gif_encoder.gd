@@ -2,10 +2,17 @@ class_name GifEncoder
 extends RefCounted
 ## Each frame after the first stores only the band of rows that changed, which
 ## keeps time-lapses of a mostly still scene small and quick to encode. Plain
-## GDScript, so slow for big images: run it on a thread (see GifMaker).
+## GDScript, so slow for big images: run it on a thread, or in slices across
+## frames where there are no threads (see GifMaker).
 
 var progress := 0.0
 var cancelled := false
+## When above 0, encode() works in slices of about this many microseconds,
+## waiting a frame between them, for builds without threads (the web's
+## usual export): a few seconds of encoding would otherwise freeze the page.
+## encode() must then be awaited. 0 (on a thread): straight through.
+var slice_usec := 0
+var _slice_start := 0
 
 ## `delays` are in hundredths of a second.
 func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
@@ -19,7 +26,8 @@ func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 		rgb.convert(Image.FORMAT_RGB8)
 		pixels.append(rgb.get_data())
 
-	var palette := _make_palette(pixels)
+	_slice_start = Time.get_ticks_usec()
+	var palette: Dictionary = await _make_palette(pixels)
 	if cancelled:
 		return PackedByteArray()
 
@@ -43,6 +51,7 @@ func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 		})
 		previous = indices
 		progress = 0.1 + 0.4 * (f + 1) / pixels.size()
+		await _breathe()
 		if cancelled:
 			return PackedByteArray()
 
@@ -73,6 +82,7 @@ func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 		out.append(8)  # Minimum LZW code size.
 		out.append_array(_blocks(_lzw(part.indices)))
 		progress = 0.5 + 0.5 * (i + 1) / parts.size()
+		await _breathe()
 		if cancelled:
 			return PackedByteArray()
 	out.append(0x3B)
@@ -94,6 +104,7 @@ func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
 	var counts := PackedInt32Array()
 	counts.resize(32768)
 	for data in pixels:
+		await _breathe()
 		for i in range(0, data.size(), 6):
 			counts[_key(data[i], data[i + 1], data[i + 2])] += 1
 	var keys := PackedInt32Array()
@@ -112,6 +123,7 @@ func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
 		var halves := _split(boxes[best], counts)
 		boxes[best] = halves[0]
 		boxes.append(halves[1])
+		await _breathe()
 		if cancelled:
 			break
 
@@ -283,3 +295,8 @@ func _blocks(data: PackedByteArray) -> PackedByteArray:
 		out.append_array(chunk)
 	out.append(0)
 	return out
+
+func _breathe():
+	if slice_usec > 0 and Time.get_ticks_usec() - _slice_start > slice_usec:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		_slice_start = Time.get_ticks_usec()

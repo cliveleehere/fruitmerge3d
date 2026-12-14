@@ -1,8 +1,8 @@
 class_name GifMaker
 extends Node
 ## The frame is drawn once on the main thread (it needs the renderer); putting
-## the pictures in it and encoding happen on a thread, so the game-over screen
-## keeps running.
+## the pictures in it and encoding happen on a thread (or, without threads, in
+## slices across frames), so the game-over screen keeps running.
 
 signal finished
 
@@ -10,10 +10,16 @@ const BORDER := 14
 const BAND := 58
 const FRAME_COLOR := Color(0.93, 0.2, 0.4)
 const RIM_COLOR := Color(0.6, 0.04, 0.22)
+## Encoding time per frame when there is no thread: keeps the page responsive
+## (about half a 60 fps frame) while the GIF is made.
+const SLICE_USEC := 8000
 
 ## Most pictures in the GIF: more are thinned out evenly. Keeps the file
 ## small and the encoding quick.
 @export_range(2, 200) var max_frames := 48
+## Off in builds without threads: web exports are usually made without them,
+## as threads need the page served with special headers.
+var use_thread := not OS.has_feature("web") or OS.has_feature("threads")
 
 var gif := PackedByteArray()
 var progress := 0.0
@@ -34,26 +40,38 @@ func make(pictures: Array[Image], length: float, hold: float, score_text: String
 	delays.fill(clampi(roundi(length * 100.0 / count), 3, 12))
 	delays[count - 1] = maxi(roundi(hold * 100.0), delays[0])
 	_encoder = GifEncoder.new()
-	_thread = Thread.new()
-	_thread.start(_work.bind(frame, chosen, delays))
+	if use_thread:
+		_thread = Thread.new()
+		_thread.start(_work.bind(frame, chosen, delays))
+		return
+	_encoder.slice_usec = SLICE_USEC
+	var result: PackedByteArray = await _work(frame, chosen, delays)
+	if not _encoder.cancelled:
+		_done(result)
 
 func _process(_delta):
-	if _thread == null:
-		return
-	progress = _encoder.progress
-	if not _thread.is_alive():
-		gif = _thread.wait_to_finish()
+	if _encoder and gif.is_empty():
+		progress = _encoder.progress
+	if _thread and not _thread.is_alive():
+		var result: PackedByteArray = _thread.wait_to_finish()
 		_thread = null
-		progress = 1.0
-		finished.emit()
+		_done(result)
+
+func _done(result: PackedByteArray):
+	gif = result
+	progress = 1.0
+	finished.emit()
 
 func _exit_tree():
-	# Leaving (a new game started): stop the thread rather than wait it out.
-	if _thread:
+	# Leaving (a new game started): stop the work rather than wait it out.
+	if _encoder:
 		_encoder.cancelled = true
+	if _thread:
 		_thread.wait_to_finish()
 		_thread = null
 
+## Awaited when encoding in slices; on a thread nothing in it waits, so it just
+## returns.
 func _work(frame: Image, pictures: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
 	var frames: Array[Image] = []
 	for picture in pictures:
@@ -64,7 +82,7 @@ func _work(frame: Image, pictures: Array[Image], delays: PackedInt32Array) -> Pa
 		var image := frame.duplicate() as Image
 		image.blit_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i(BORDER, BORDER))
 		frames.append(image)
-	return _encoder.encode(frames, delays)
+	return await _encoder.encode(frames, delays)
 
 func _draw_frame(picture_size: Vector2i, score_text: String) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)
