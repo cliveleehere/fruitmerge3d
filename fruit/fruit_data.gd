@@ -29,3 +29,8 @@ extends Resource
 ## fruits from being pushed into very heavy ones resting on them (at 1000x, a
 ## watermelon swallowed whole blueberries in testing).
 @export var mass: float = 1.0
+## Dropped (and shown in the queue and on the line) standing on end, for long
+## fruits whose models lie on their side (they roll and settle better that
+## way): upright, they take up less room across the cart, so the drop line can
+## go closer to the walls.
+@export var drop_upright := false

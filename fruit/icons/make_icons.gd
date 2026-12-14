@@ -15,11 +15,9 @@ const CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const FOV := 25.0
 ## Turned so each fruit shows its best side: the stem leaning a little away.
 const TURN := 0.6
-## Models the game shows lying down (they roll better) stand up in their icons,
-## so they read as the fruit at a glance. Rotating +X back to up undoes the
-## models' LAY_DOWN.
-const STAND_UP := ["dragonfruit", "pineapple"]
-## Standing, they are taller than the picture; shrunk to fit, crown and all.
+## Fruits dropped standing up (FruitData.drop_upright) stand up in their icons
+## too, as they look in the queue and on the drop line.
+## Standing, they are taller than the picture: shrunk to fit, crown and all.
 const STAND_UP_SCALE := 0.72
 ## The coconut's three eyes sit near its top, which the camera only grazes;
 ## tipped toward the camera, they show.
@@ -55,8 +53,8 @@ func _initialize():
 			continue
 		model.mesh = data.mesh
 		var pose := Basis(Vector3.UP, TURN)
-		if data.fruit_name in STAND_UP:
-			pose = pose * Basis(Vector3.BACK, PI / 2).scaled(Vector3.ONE * STAND_UP_SCALE)
+		if data.drop_upright:
+			pose = pose * Fruit.drop_basis_for(data).scaled(Vector3.ONE * STAND_UP_SCALE)
 		elif data.fruit_name == "coconut":
 			pose = Basis(Vector3.RIGHT, COCONUT_TILT) * pose
 		model.basis = pose

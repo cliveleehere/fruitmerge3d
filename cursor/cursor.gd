@@ -99,7 +99,7 @@ func _update_line_length():
 	# the line as the player lines up the next drop.
 	_shadow.visible = visible_now and next_fruit != null
 	if _shadow.visible:
-		_place_shadow(_shadow, global_position, Fruit.diameter_for(next_fruit) * 0.5, top.y)
+		_place_shadow(_shadow, global_position, Fruit.drop_half_width_for(next_fruit), top.y)
 
 func _place_shadow(shadow: MeshInstance3D, at: Vector3, radius: float, top_y: float):
 	var bottom_y := _field.world_floor_y() - 0.05
@@ -139,9 +139,9 @@ func _new_shadow() -> MeshInstance3D:
 ## Each shadow ends just below its fruit, so the fruit itself isn't darkened.
 func _update_falling_shadows():
 	for fruit: Fruit in _falling:
-		var bottom := fruit.global_position.y - Fruit.rest_height_for(fruit.data)
+		var bottom := fruit.global_position.y - Fruit.rest_height_for(fruit.data, fruit.global_basis.orthonormalized())
 		var shadow: MeshInstance3D = _falling[fruit]
-		_place_shadow(shadow, fruit.global_position, fruit.get_diameter() * 0.5, bottom)
+		_place_shadow(shadow, fruit.global_position, Fruit.drop_half_width_for(fruit.data), bottom)
 		shadow.visible = true
 
 func _end_falling_shadow(fruit: Fruit):
@@ -197,9 +197,10 @@ func _update_ghost():
 		_ghost.material_override = _ghost_sphere_material
 		_ghost_current = [_ghost_sphere_material]
 	_update_ghost_opacity()
+	_ghost.rotation = Vector3(0, 0, Fruit.drop_tilt_for(next_fruit))
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
-	_ghost.position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit), 0)
+	_ghost.position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
 
 func _update_ghost_opacity():
 	var alpha := ghost_alpha if can_spawn() else cooldown_ghost_alpha
@@ -211,7 +212,9 @@ func _update_ghost_opacity():
 ## widest part) and falls past the rim and frame without touching them, rather
 ## than landing on the rim and bouncing off.
 func _move_line_to(pos: Vector3):
-	var radius := Fruit.radius_for(next_fruit) + RIM_CLEARANCE
+	# Sideways reach, not the overall size: a long fruit dropped on end needs
+	# less room across than its length.
+	var radius := Fruit.drop_half_width_for(next_fruit) + RIM_CLEARANCE
 	var at_top := Vector3(pos.x, _field.world_floor_y() + _field.height + radius, pos.z)
 	var clamped: Vector3 = _field.clamp_inside(at_top, radius)
 	global_position.x = clamped.x
@@ -281,7 +284,8 @@ func drop(fruit_data: FruitData):
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
 	fruit.data = fruit_data
 	get_tree().current_scene.add_child(fruit)
-	fruit.global_position = global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data))
+	var turn := Fruit.drop_basis_for(fruit.data)
+	fruit.global_transform = Transform3D(turn, global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data, turn)))
 	_falling[fruit] = _new_shadow()
 	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	fruit.tree_exiting.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)

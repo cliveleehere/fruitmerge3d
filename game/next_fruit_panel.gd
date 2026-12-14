@@ -121,6 +121,8 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 		slot.model.mesh = _sphere
 		slot.sphere_material.albedo_color = fruit.color
 		slot.model.material_override = slot.sphere_material
+	# Turned as it will drop, so it matches the ghost it flies into.
+	slot.model.rotation.z = Fruit.drop_tilt_for(fruit)
 
 func _build(count: int):
 	var panel := PanelContainer.new()

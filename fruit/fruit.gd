@@ -281,12 +281,35 @@ static func radius_for(fruit_data: FruitData) -> float:
 		furthest = maxf(furthest, p.length())
 	return d * furthest
 
-static func rest_height_for(fruit_data: FruitData) -> float:
+## The models lie on their side, long way along +X; a quarter turn about Z
+## stands an upright fruit on end, crown up.
+static func drop_tilt_for(fruit_data: FruitData) -> float:
+	return PI / 2 if fruit_data and fruit_data.drop_upright else 0.0
+
+static func drop_basis_for(fruit_data: FruitData) -> Basis:
+	return Basis(Vector3.BACK, drop_tilt_for(fruit_data))
+
+## How far the fruit reaches sideways from its centre as it drops, turned
+## as it is dropped: the room it needs to clear the walls.
+static func drop_half_width_for(fruit_data: FruitData) -> float:
+	var d := diameter_for(fruit_data)
+	var hull := hull_for(fruit_data)
+	if hull == null:
+		return d * 0.5
+	var turn := drop_basis_for(fruit_data)
+	var furthest := 0.0
+	for p in hull.points:
+		var q := turn * p
+		furthest = maxf(furthest, Vector2(q.x, q.z).length())
+	return d * furthest
+
+## How far the fruit reaches below its centre, turned by `turn`.
+static func rest_height_for(fruit_data: FruitData, turn := Basis.IDENTITY) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)
 	if hull == null:
 		return d * 0.5
 	var lowest := INF
 	for p in hull.points:
-		lowest = minf(lowest, p.y)
+		lowest = minf(lowest, (turn * p).y)
 	return d * -lowest

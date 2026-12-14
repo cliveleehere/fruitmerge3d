@@ -135,6 +135,7 @@ container resets both when it lays the control out.
   Jolt slop) and `Fruit._integrate_forces` hard-clamps fruits above the floor,
   except shallow fast impacts so bounces still work. Outside the walls it clamps
   to the store floor (`world_ground_y()`) instead, so spilled fruit falls. Change these together.
+- **Upright drops:** models lie on their side, long way along +X. Fruits with `FruitData.drop_upright` (dragonfruit, pineapple) are dropped, queued and ghosted standing on end (`Fruit.drop_tilt_for()` / `drop_basis_for()`); fruits made by merging still appear lying down. The drop line's wall limit and the drop shadows use `Fruit.drop_half_width_for()`, the fruit's sideways reach as dropped, so upright fruits can go closer to the walls.
 - **Picking:** the droppable range is the first `max(base_count, largest in
   play + 1)` fruits, but never the watermelon (the last), which only comes
   from a merge; `Fruit.largest_index_in_play()` feeds it.
