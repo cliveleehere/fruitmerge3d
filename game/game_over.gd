@@ -44,10 +44,16 @@ var _recap_index := 0
 var _recap_wait := 0.0
 var _recap_frame_time := 0.1
 var _share: RecapShare
+## Watermelons made by merging this game, for the share text.
+var _watermelons := 0
 
 func _ready():
 	visible = false
 	_build()
+	# Fruits made after now (dropped or merged) report their merges.
+	get_tree().node_added.connect(func(node: Node):
+		if node is Fruit:
+			node.merged.connect(_on_merged))
 	if detector:
 		detector.overflowed.connect(_on_overflowed)
 	else:
@@ -142,6 +148,13 @@ func _shift(control: Control, by: Vector2):
 	control.offset_top += by.y
 	control.offset_bottom += by.y
 
+func _on_merged(result: Fruit):
+	# The fruit keeps moving after the game ends; merges then don't count.
+	if visible:
+		return
+	if result and result.data == Fruit.CATALOG.fruits[-1]:
+		_watermelons += 1
+
 func _on_overflowed():
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
@@ -184,7 +197,9 @@ func _start_share():
 
 	_share = RecapShare.new()
 	add_child(_share)
-	_share.setup(maker, "I dropped %d fruits before one fell out of the cart! 🍓🍊🍋" % dropped)
+	var melons := "no watermelons" if _watermelons == 0 \
+			else "%d watermelon%s 🍉" % [_watermelons, "" if _watermelons == 1 else "s"]
+	_share.setup(maker, "I dropped %d fruits and made %s before one fell out of the cart! 🍓🍊🍋" % [dropped, melons])
 	_share.set_anchors_preset(Control.PRESET_CENTER)
 	var top := PHOTO_OFFSET.y + PHOTO_SIZE.y * 0.5 + SHARE_GAP
 	_share.offset_top = top
