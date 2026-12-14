@@ -1,0 +1,7 @@
+<!-- Leave full screen: four corners pointing in. White with the UI's dark outline. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-2 -2 28 28">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3" stroke="#3d0d2b" stroke-width="6"/>
+<path d="M3 9H9V3M15 3V9H21M21 15H15V21M9 21V15H3" stroke="#fff" stroke-width="3"/>
+</g>
+</svg>
