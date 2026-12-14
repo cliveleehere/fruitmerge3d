@@ -18,6 +18,10 @@ boot_splash/bg_color=Color(0.984, 0.953, 0.894, 1)
 boot_splash/fullsize=false
 boot_splash/image="res://game/splash/splash.png"
 
+[autoload]
+
+DisplayScale="*uid://bekc6q3jrnweg"
+
 [input]
 
 cursor_left={

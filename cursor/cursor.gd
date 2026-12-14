@@ -60,6 +60,20 @@ var _cooldown_left := 0.0
 ## stays where the keys put it while the mouse is still.
 var _mouse_moved := false
 
+## Touch: a finger aims the line and lifting it drops, so the player can see
+## where the fruit will go first (a tap still drops where it lands). A second
+## finger means a camera gesture (OrbitCamera), so it cancels the drop.
+## Fingers down on the game (not on the UI), by touch index.
+var _touches := {}
+var _aim_touch := -1
+## When a finger last touched or lifted, to ignore the mouse events browsers
+## make from it.
+var _last_touch_msec := -TOUCH_MOUSE_GUARD_MSEC
+## Browsers send their own mouse events for a finger (device 32, not Godot's
+## emulation id), some just after it lifts; aimed at the floor like the
+## mouse, they pinned the line to the back wall.
+const TOUCH_MOUSE_GUARD_MSEC := 700
+
 var drop_count := 0
 
 func _ready():
@@ -233,12 +247,38 @@ func _process(delta):
 	_update_line_length()
 
 func _follow_mouse():
-	var mouse_pos := get_viewport().get_mouse_position()
-	var ray_origin := camera.project_ray_origin(mouse_pos)
-	var ray_direction := camera.project_ray_normal(mouse_pos)
-	if abs(ray_direction.y) > 0.001:
-		var distance: float = (_field.world_floor_y() - ray_origin.y) / ray_direction.y
-		_move_line_to(ray_origin + ray_direction * distance)
+	_aim_at(get_viewport().get_mouse_position(), _field.world_floor_y())
+
+## The mouse aims at the cart's floor, where the drop shadow shows it.
+func _aim_at(screen_pos: Vector2, plane_y: float):
+	var point: Variant = _point_on_plane(screen_pos, plane_y)
+	if point != null:
+		_move_line_to(point)
+
+## A finger doesn't aim: it slides the line by as much as it moves, so it can
+## stay clear of the fruit instead of covering it, and touching down never
+## jumps the line. The movement is measured on screen at the waiting fruit, so
+## the fruit moves as far as the finger; measured under the finger (lower on
+## the screen, so nearer), the fruit lagged it by a third.
+func _slide_by_touch(event: InputEventScreenDrag):
+	var plane_y := _touch_plane_y()
+	var fruit_at := camera.unproject_position(Vector3(global_position.x, plane_y, global_position.z))
+	var from: Variant = _point_on_plane(fruit_at, plane_y)
+	var to: Variant = _point_on_plane(fruit_at + event.relative, plane_y)
+	if from != null and to != null:
+		_move_line_to(global_position + (to - from))
+
+## The point at height `plane_y` under `screen_pos`, or null if the view
+## doesn't reach that height there.
+func _point_on_plane(screen_pos: Vector2, plane_y: float) -> Variant:
+	var ray_origin := camera.project_ray_origin(screen_pos)
+	var ray_direction := camera.project_ray_normal(screen_pos)
+	if abs(ray_direction.y) <= 0.001:
+		return null
+	var distance: float = (plane_y - ray_origin.y) / ray_direction.y
+	if distance < 0.0:
+		return null
+	return ray_origin + ray_direction * distance
 
 func _move_with_keys(delta: float):
 	var input := Input.get_vector(&"cursor_left", &"cursor_right", &"cursor_forward", &"cursor_back")
@@ -256,7 +296,18 @@ func stop():
 	visible = false
 
 func _unhandled_input(event: InputEvent):
-	if event is InputEventMouseMotion:
+	# Godot and browsers also turn fingers into mouse events; touches are handled
+	# as touches, so ignore those.
+	if event is InputEventMouse and (event.device == InputEvent.DEVICE_ID_EMULATION \
+			or not _touches.is_empty() \
+			or Time.get_ticks_msec() - _last_touch_msec < TOUCH_MOUSE_GUARD_MSEC):
+		return
+	if event is InputEventScreenTouch:
+		_on_touch(event)
+	elif event is InputEventScreenDrag:
+		if event.index == _aim_touch:
+			_slide_by_touch(event)
+	elif event is InputEventMouseMotion:
 		_mouse_moved = true
 	elif event.is_action_pressed(&"drop_fruit"):
 		spawn_fruit()
@@ -264,6 +315,36 @@ func _unhandled_input(event: InputEvent):
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and event.pressed:
 		spawn_fruit()
+
+func _on_touch(event: InputEventScreenTouch):
+	_last_touch_msec = Time.get_ticks_msec()
+	if event.pressed:
+		_touches[event.index] = true
+		if _touches.size() == 1:
+			_aim_touch = event.index
+		else:
+			_aim_touch = -1
+		return
+	_touches.erase(event.index)
+	if event.index == _aim_touch:
+		_aim_touch = -1
+		if not event.canceled:
+			spawn_fruit()
+
+## Where the waiting fruit's middle is: Fruit.rest_height_for() above the top
+## of the line, as drop() places it.
+func _touch_plane_y() -> float:
+	var height := _top_y()
+	if next_fruit:
+		height += Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit))
+	return _field.world_floor_y() + height
+
+func _notification(what: int):
+	# Fingers lifted while the game was paused (the help screen) were never
+	# seen lifting.
+	if what == NOTIFICATION_UNPAUSED:
+		_touches.clear()
+		_aim_touch = -1
 
 ## `ignore_cooldown` is for debug tools that drop several fruits at once.
 func spawn_fruit(ignore_cooldown := false):

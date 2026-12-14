@@ -12,6 +12,8 @@ extends Camera3D
 @export_range(0.0, 3.0, 0.05) var fit_above := 1.0
 ## Radians of rotation per pixel of mouse movement.
 @export var sensitivity := 0.005
+## Radians of rotation per pixel two fingers move together on a touch screen.
+@export var touch_sensitivity := 0.005
 ## Pitch limits in degrees (angle above the horizontal).
 @export_range(-89.0, 89.0) var min_pitch_deg := 10.0
 @export_range(-89.0, 89.0) var max_pitch_deg := 85.0
@@ -48,6 +50,10 @@ static var _kept_pitch := 0.0
 static var _kept_distance := 0.0
 ## Set by lock_controls().
 var _locked := false
+## Touch: two fingers dragging turn the camera and pinching zooms (one finger
+## aims the drop line: Cursor). Where each finger down on the game (not on the
+## UI) is, by touch index.
+var _touches := {}
 
 func _ready():
 	var offset := global_position - target
@@ -93,6 +99,16 @@ func _fit_to(field: PlayField) -> float:
 func _unhandled_input(event: InputEvent):
 	if _locked:
 		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		return
+	if event is InputEventScreenDrag:
+		if _touches.has(event.index):
+			_on_touch_drag(event)
+		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_yaw -= event.relative.x * sensitivity
 		_pitch += event.relative.y * sensitivity
@@ -105,6 +121,38 @@ func _unhandled_input(event: InputEvent):
 			_zoom(-notches)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(notches)
+
+## The two fingers' midpoint moving turns the camera like a right-drag; the
+## change in the gap between them zooms. Further fingers are ignored.
+func _on_touch_drag(event: InputEventScreenDrag):
+	var fingers := _touches.keys()
+	if _touches.size() < 2 or event.index not in fingers.slice(0, 2):
+		_touches[event.index] = event.position
+		return
+	var a: Vector2 = _touches[fingers[0]]
+	var b: Vector2 = _touches[fingers[1]]
+	var mid_before := (a + b) * 0.5
+	var gap_before := a.distance_to(b)
+	_touches[event.index] = event.position
+	a = _touches[fingers[0]]
+	b = _touches[fingers[1]]
+	var moved := (a + b) * 0.5 - mid_before
+	_yaw -= moved.x * touch_sensitivity
+	_pitch = clampf(_pitch + moved.y * touch_sensitivity,
+		deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+	var gap := a.distance_to(b)
+	if gap_before > 1.0 and gap > 1.0:
+		# Fingers apart zooms in, as on a photo; straight to the new distance,
+		# so it stays under the fingers.
+		_target_distance = clampf(_target_distance * gap_before / gap, _min_distance, _max_distance)
+		_distance = _target_distance
+	_update_transform()
+
+func _notification(what: int):
+	# Fingers lifted while the game was paused (the help screen) were never
+	# seen lifting.
+	if what == NOTIFICATION_UNPAUSED:
+		_touches.clear()
 
 ## Holds the view where it is, for good: no more turning or zooming. The
 ## game-over screen sits over the game, and a drag or a wheel turned while

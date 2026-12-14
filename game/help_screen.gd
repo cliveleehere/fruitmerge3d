@@ -24,6 +24,13 @@ const CONTROLS := [
 	[InputIcons.Mouse.RIGHT_DRAG, ["left", "up", "down", "right"], "Turn the camera"],
 	[InputIcons.Mouse.WHEEL, ["+", "-"], "Zoom"],
 ]
+## On a touch screen: the gesture, and what it's for (Cursor, OrbitCamera).
+const TOUCH_CONTROLS := [
+	["Drag", "Move the drop line"],
+	["Lift your finger", "Drop"],
+	["Drag two fingers", "Turn the camera"],
+	["Pinch", "Zoom"],
+]
 ## Fruity colours: an orange ? button, and the same fresh green as Play again.
 const BUTTON_COLOR := Color(1.0, 0.6, 0.12)
 const CLOSE_COLOR := Color(0.3, 0.72, 0.25)
@@ -105,8 +112,39 @@ func _build():
 	_close_button.pressed.connect(_close)
 	column.add_child(_close_button)
 
-## Rows of mouse "or" keys, then what they do, lined up in columns.
+## The touch controls where there is a touch screen, and the mouse and keys
+## except on phones (a computer with a touch screen gets both).
 func _controls() -> Control:
+	var touch := DisplayServer.is_touchscreen_available()
+	if touch and RecapShare.is_phone():
+		return _touch_controls()
+	if not touch:
+		return _mouse_and_key_controls()
+	var both := VBoxContainer.new()
+	both.add_theme_constant_override("separation", 14)
+	both.add_child(_mouse_and_key_controls())
+	both.add_child(_touch_controls())
+	return both
+
+## Each gesture, then what it does, lined up in two columns.
+func _touch_controls() -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 8)
+	for control: Array in TOUCH_CONTROLS:
+		var gesture := _body(control[0], 20)
+		gesture.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gesture.add_theme_color_override("font_color", BUTTON_COLOR)
+		grid.add_child(gesture)
+		var action := _body(control[1], 20)
+		action.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(action)
+	return grid
+
+## Rows of mouse "or" keys, then what they do, lined up in columns.
+func _mouse_and_key_controls() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
