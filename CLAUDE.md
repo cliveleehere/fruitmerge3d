@@ -119,7 +119,8 @@ container resets both when it lays the control out.
   except shallow fast impacts so bounces still work. Outside the walls it clamps
   to the store floor (`world_ground_y()`) instead, so spilled fruit falls. Change these together.
 - **Picking:** the droppable range is the first `max(base_count, largest in
-  play + 1)` fruits; `Fruit.largest_index_in_play()` feeds it.
+  play + 1)` fruits, but never the watermelon (the last), which only comes
+  from a merge; `Fruit.largest_index_in_play()` feeds it.
 - **Controls:** keyboard controls are input actions in `project.godot`
   (`cursor_*` WASD, `drop_fruit` Space, `camera_zoom_*` +/-, `camera_rotate_*`
   arrow keys), using physical keycodes. The mouse uses raw events. The cursor jumps to the mouse

@@ -22,8 +22,11 @@ func pick(largest_index_in_play: int) -> FruitData:
 		return null
 	return choices[_rng.rand_weighted(weights(choices.size()))]
 
+## Never the largest fruit (watermelon): making one is the game's big goal, so
+## it only comes from a merge. Dropped, it was a 1-in-230 lottery that either
+## cleared the cart or lost the game, whatever the player did.
 func choice_count(largest_index_in_play: int) -> int:
-	return maxi(base_count, largest_index_in_play + 1)
+	return mini(maxi(base_count, largest_index_in_play + 1), Fruit.CATALOG.fruits.size() - 1)
 
 func weights(count: int) -> PackedFloat32Array:
 	var result := PackedFloat32Array()
