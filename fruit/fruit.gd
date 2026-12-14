@@ -112,6 +112,8 @@ func _on_sleeping_state_changed():
 			return
 
 func _merge_with(other: Fruit):
+	_wake_neighbors()
+	other._wake_neighbors()
 	var next: FruitData = CATALOG.next_of(data)
 	if next == null:
 		queue_free()
@@ -135,6 +137,20 @@ func _merge_with(other: Fruit):
 	queue_free()
 	other.queue_free()
 	merged.emit(result)
+
+## Fruits asleep on this one would stay put once it is gone, hanging in the
+## air (seen with coconuts left on two watermelons that merged away): the
+## physics doesn't wake bodies when what they rest on is freed.
+func _wake_neighbors():
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = collision_shape.shape
+	query.transform = collision_shape.global_transform
+	query.margin = get_diameter() * 0.1
+	query.exclude = [get_rid()]
+	for hit in get_world_3d().direct_space_state.intersect_shape(query, 32):
+		var body := hit.collider as RigidBody3D
+		if body:
+			body.sleeping = false
 
 func apply_fruit_data():
 	if data == null:
