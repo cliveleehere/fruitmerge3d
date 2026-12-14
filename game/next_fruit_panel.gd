@@ -133,7 +133,7 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 func _build(count: int):
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0, 0, 0, 0.35)
+	style.bg_color = Color(0, 0, 0, 0.45)
 	style.set_corner_radius_all(12)
 	style.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", style)

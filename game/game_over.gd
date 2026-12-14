@@ -68,7 +68,7 @@ func _ready():
 
 func _build():
 	_dim = ColorRect.new()
-	_dim.color = Color(0, 0, 0, 0.45)
+	_dim.color = Color(0, 0, 0, 0.55)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)

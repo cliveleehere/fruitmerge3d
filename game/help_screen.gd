@@ -58,7 +58,7 @@ func _build():
 	add_child(_button)
 
 	_screen = ColorRect.new()
-	_screen.color = Color(0, 0, 0, 0.45)
+	_screen.color = Color(0, 0, 0, 0.55)
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.visible = false
 	_screen.gui_input.connect(func(event: InputEvent):
@@ -71,7 +71,7 @@ func _build():
 
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.06, 0.1, 0.85)
+	style.bg_color = Color(0.1, 0.06, 0.1, 0.9)
 	style.set_corner_radius_all(24)
 	style.set_content_margin_all(28)
 	style.border_color = FruityText.OUTLINE_COLOR
