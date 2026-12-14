@@ -55,7 +55,10 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   Needs the 4.7.2 web export templates in
   `%APPDATA%\Godot\export_templates\4.7.2.stable\`. To try it, use the
   editor's Run in Browser button: the share sheet only works on a secure page
-  (HTTPS or localhost).
+  (HTTPS or localhost). The page is `web/shell.html` (the preset's custom HTML
+  shell): Godot's own `godot.html` from the 4.7.2 templates, with a friendlier,
+  splat-styled notice when the browser lacks a feature, mainly WebGL2 (Godot 4
+  has no WebGL1 fallback). Shown before the engine downloads.
 - After adding a new `class_name` (or a new script/shader), rescan the project
   so the class is registered and `.uid` files are generated; until then,
   command-line runs fail with "Identifier not declared":
