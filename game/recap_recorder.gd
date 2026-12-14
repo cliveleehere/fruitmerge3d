@@ -13,6 +13,10 @@ extends Node
 @export_range(16, 1000) var max_frames := 240
 ## How much room to leave around the box: 1 = the box just fits the picture.
 @export_range(0.8, 2.0, 0.01) var fit_margin := 1.0
+## Which way the recap camera looks at the box from: always the same, however
+## the player has turned the game camera (which keeps its view across games).
+## The default matches the game camera's first view, a corner seen from above.
+@export var view_direction := Vector3(1, 1.84, 1)
 
 var frames: Array[Image] = []
 
@@ -94,8 +98,4 @@ func _build_view(field: PlayField):
 	var target := field.global_position + Vector3(0, field.floor_y + height * 0.5, 0)
 	var radius := sqrt(2.0 * field.half_width * field.half_width + pow(height * 0.5, 2.0))
 	var distance := radius / sin(deg_to_rad(_camera.fov) * 0.5) * fit_margin
-	var game_camera := get_viewport().get_camera_3d()
-	var direction := Vector3(1, 1, 1).normalized()
-	if game_camera:
-		direction = (game_camera.global_position - target).normalized()
-	_camera.look_at_from_position(target + direction * distance, target)
+	_camera.look_at_from_position(target + view_direction.normalized() * distance, target)
