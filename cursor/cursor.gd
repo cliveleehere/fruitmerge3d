@@ -5,6 +5,10 @@ signal upcoming_changed(fruits: Array, advanced: bool)
 signal fruit_dropped(count: int)
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
+## Extra room between the line's fruit and the walls: the rim's round top dips a
+## little inside the wall's top edge, and the physics reports a contact slightly
+## before the shapes meet, so a fruit only just inside still grazed the rim.
+const RIM_CLEARANCE := 0.03
 ## Same size as Fruit.tscn's sphere.
 var _ghost_sphere := SphereMesh.new()
 
@@ -203,12 +207,11 @@ func _update_ghost_opacity():
 	for material: BaseMaterial3D in _ghost_current:
 		material.albedo_color.a = alpha
 
-## One limit for every fruit, so the line doesn't jump in when a bigger fruit
-## comes up: the smallest fruit's, against the walls at their top (the widest
-## part). A bigger fruit there hangs over the rim, but its centre is still inside
-## the rim's round, frictionless top, so it slides off into the cart.
+## Kept far enough in that the next fruit clears the walls at their top (the
+## widest part) and falls past the rim and frame without touching them, rather
+## than landing on the rim and bouncing off.
 func _move_line_to(pos: Vector3):
-	var radius := Fruit.radius_for(Fruit.CATALOG.fruits[0])
+	var radius := Fruit.radius_for(next_fruit) + RIM_CLEARANCE
 	var at_top := Vector3(pos.x, _field.world_floor_y() + _field.height + radius, pos.z)
 	var clamped: Vector3 = _field.clamp_inside(at_top, radius)
 	global_position.x = clamped.x
@@ -269,6 +272,8 @@ func spawn_fruit(ignore_cooldown := false):
 	drop(next_fruit)
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)
+	# The new next fruit may be bigger: pull the line in so it still fits.
+	_move_line_to(global_position)
 
 ## Drops `fruit_data` from the line, counted like any drop, but leaves the queue
 ## and the cooldown alone: debug tools use it to drop a chosen fruit.
