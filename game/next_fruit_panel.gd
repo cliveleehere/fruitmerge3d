@@ -6,6 +6,10 @@ extends CanvasLayer
 @export var cursor: Node3D
 ## Width and height of each fruit's view, in pixels.
 @export_range(32, 256) var slot_size := 90
+## Phones show the queue in a row across the top, not a column down the
+## side, where it covered the cart on their small screens; smaller, so the row
+## fits beside the score in portrait.
+@export_range(32, 256) var phone_slot_size := 60
 ## Space between the views, in pixels.
 @export_range(0, 64) var slot_gap := 4
 ## Gap between the panel and the screen corner, in pixels.
@@ -37,6 +41,9 @@ var _queue_area: Control
 var _sphere := SphereMesh.new()
 var _tween: Tween
 
+## Left to right (phones) rather than top to bottom.
+var _horizontal := false
+
 var _flyer: Slot
 var _fly_left := 0.0
 var _fly_from := Rect2()
@@ -47,6 +54,9 @@ func _ready():
 		visible = false
 		set_process(false)
 		return
+	_horizontal = RecapShare.is_phone()
+	if _horizontal:
+		slot_size = phone_slot_size
 	_build(cursor.upcoming_count)
 	cursor.upcoming_changed.connect(_show)
 	_show(cursor.upcoming, false)  # Already chosen if the cursor was ready first.
@@ -90,7 +100,8 @@ func _update_flight():
 		cursor.ghost_reveal = 1.0
 
 func _slot_position(i: int) -> Vector2:
-	return Vector2(0, i * (slot_size + slot_gap))
+	var along := i * (slot_size + slot_gap)
+	return Vector2(along, 0) if _horizontal else Vector2(0, along)
 
 func _show(fruits: Array, advanced: bool):
 	if advanced:
@@ -149,8 +160,9 @@ func _build(count: int):
 	column.add_child(FruityText.make("Next", 20))
 
 	_queue_area = Control.new()
-	_queue_area.custom_minimum_size = Vector2(slot_size, _slot_position(count).y - slot_gap)
-	# Hides the new last fruit until it slides in from below.
+	var length := count * (slot_size + slot_gap) - slot_gap
+	_queue_area.custom_minimum_size = Vector2(length, slot_size) if _horizontal else Vector2(slot_size, length)
+	# Hides the new last fruit until it slides in from below (or the right).
 	_queue_area.clip_contents = true
 	_queue_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_queue_area)
