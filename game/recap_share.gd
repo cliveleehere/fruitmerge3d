@@ -35,6 +35,9 @@ const SITES := [
 ]
 const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
+const STATUS_SIZE := 15
+## Lines kept for the status message: keep every message within them.
+const STATUS_LINES := 2
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
 ## The Share and site buttons, about square, so up to three fit beside
 ## Download replay, which gets the rest of the row.
@@ -81,15 +84,20 @@ static func is_web() -> bool:
 static func is_phone() -> bool:
 	return OS.has_feature("web_android") or OS.has_feature("web_ios")
 
-func setup(maker: GifMaker, message: String):
-	_maker = maker
-	_message = message
+## Built straight away, buttons disabled, so a layout can hold its place
+## before there is a GIF; setup() hands it one.
+func _ready():
 	var can_share_files := false
 	if is_web():
 		JavaScriptBridge.eval(WEB_SHARE_JS, true)
 		# eval hands JavaScript booleans back as 1 or 0.
 		can_share_files = JavaScriptBridge.eval("window.fruitmergeCanShareFiles() ? 1 : 0", true) == 1
 	_build(is_web(), can_share_files, is_phone())
+	_set_ready(false)
+
+func setup(maker: GifMaker, message: String):
+	_maker = maker
+	_message = message
 	_set_ready(not maker.gif.is_empty())
 	maker.finished.connect(_set_ready.bind(true))
 
@@ -124,7 +132,10 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	for button in small:
 		button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
 		row.add_child(button)
-	_status = FruityText.make("", 15)
+	_status = FruityText.make("", STATUS_SIZE)
+	# Room for the longest message from the start, so what is under this
+	# doesn't move when a message comes or goes.
+	_status.custom_minimum_size.y = FruityText.font().get_height(STATUS_SIZE) * STATUS_LINES
 	add_child(_status)
 
 func _process(_delta):
@@ -200,7 +211,7 @@ func _on_web_share():
 func _open_site_on_web(site: Dictionary):
 	if not _web_downloaded:
 		_web_download()
-	FruityText.set_text(_status, "Replay GIF downloaded!\nOpening %s...\nDrag it into your post." % site.name)
+	FruityText.set_text(_status, "GIF downloaded! Opening %s...\nDrag it into your post." % site.name)
 	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
 	OS.shell_open(_site_link(site, GAME_URL))
 
