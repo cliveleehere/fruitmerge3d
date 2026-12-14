@@ -45,6 +45,14 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   leaked instances and the music still in use: Godot doesn't free a playing
   sound at exit. It's harmless.
 
+- Web build: the `Web` preset in `export_presets.cfg` (no thread support, so
+  it runs on plain hosts such as itch.io; no mobile texture compression, as
+  no texture is VRAM-compressed) exports to `.export/web/` (gitignored):
+  `<godot> --headless --path . --export-release "Web" .export/web/index.html`
+  Needs the 4.7.2 web export templates in
+  `%APPDATA%\Godot\export_templates\4.7.2.stable\`. To try it, use the
+  editor's Run in Browser button: the share sheet only works on a secure page
+  (HTTPS or localhost).
 - After adding a new `class_name` (or a new script/shader), rescan the project
   so the class is registered and `.uid` files are generated; until then,
   command-line runs fail with "Identifier not declared":
