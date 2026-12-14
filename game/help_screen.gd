@@ -1,0 +1,169 @@
+extends CanvasLayer
+## A round ? button in the bottom-left corner that opens a help screen: how to
+## play, the merge chain and the controls. The game pauses while it is open.
+## It closes with its button, the ? button, Esc or a click outside it.
+
+## Once the game ends, the ? button goes: the game-over screen has the stage.
+@export var detector: OverflowDetector
+## Gap between the ? button and the screen's bottom-left corner, in pixels.
+@export_range(0, 200) var margin := 16
+@export_range(24, 128) var button_size := 52
+## Least room kept between the help panel and the screen's edges, in pixels;
+## on a small window the panel shrinks to keep it.
+@export_range(0, 200) var screen_margin := 40
+
+const HELP := [
+	"Drop fruits into the cart.",
+	"Two of the same fruit merge into the next one up.",
+	"Don't let any fruit fall out!",
+]
+## Each control: what the mouse does, the keys, and what it's for.
+const CONTROLS := [
+	[InputIcons.Mouse.MOVE, ["W", "A", "S", "D"], "Move the drop line"],
+	[InputIcons.Mouse.LEFT_CLICK, ["Space"], "Drop"],
+	[InputIcons.Mouse.RIGHT_DRAG, ["left", "up", "down", "right"], "Turn the camera"],
+	[InputIcons.Mouse.WHEEL, ["+", "-"], "Zoom"],
+]
+## Fruity colours: an orange ? button, and the same fresh green as Play again.
+const BUTTON_COLOR := Color(1.0, 0.6, 0.12)
+const CLOSE_COLOR := Color(0.3, 0.72, 0.25)
+
+var _button: Button
+var _screen: Control
+var _close_button: Button
+var _panel: Control
+
+func _ready():
+	# Keeps running while the help pauses the rest of the game, so it can close.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build()
+	if detector:
+		detector.overflowed.connect(func():
+			_close()
+			_button.visible = false)
+
+func _build():
+	_button = FruityText.make_button("?", BUTTON_COLOR, 30)
+	_button.custom_minimum_size = Vector2.ONE * button_size
+	var round_style: StyleBoxFlat
+	for state in ["normal", "hover", "pressed"]:
+		round_style = _button.get_theme_stylebox(state).duplicate()
+		round_style.set_corner_radius_all(button_size)
+		round_style.set_content_margin_all(0)
+		round_style.set_border_width_all(3)
+		_button.add_theme_stylebox_override(state, round_style)
+	_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, margin)
+	_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_button.pressed.connect(_toggle)
+	add_child(_button)
+
+	_screen = ColorRect.new()
+	_screen.color = Color(0, 0, 0, 0.45)
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.visible = false
+	_screen.gui_input.connect(func(event: InputEvent):
+		# Only a click: the wheel sends button presses too, and scrolling
+		# shouldn't close it.
+		if event is InputEventMouseButton and event.pressed \
+				and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			_close())
+	add_child(_screen)
+
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.06, 0.1, 0.85)
+	style.set_corner_radius_all(24)
+	style.set_content_margin_all(28)
+	style.border_color = FruityText.OUTLINE_COLOR
+	style.set_border_width_all(3)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_screen.add_child(panel)
+	_panel = panel
+	panel.resized.connect(_fit_panel)
+	get_viewport().size_changed.connect(_fit_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	panel.add_child(column)
+	column.add_child(FruityText.make("How to play", 48, "wave amp=30 freq=3"))
+	column.add_child(_body("\n".join(HELP), 22))
+	column.add_child(MergeChain.new())
+	column.add_child(_controls())
+	_close_button = FruityText.make_button("Got it!", CLOSE_COLOR, 26)
+	# Focused while open, so Space or Enter closes the help. The focus box is a
+	# copy of the button's own box, so it lies exactly over the border.
+	_close_button.focus_mode = Control.FOCUS_ALL
+	var ring: StyleBoxFlat = _close_button.get_theme_stylebox("normal").duplicate()
+	ring.draw_center = false
+	ring.border_color = Color.WHITE
+	_close_button.add_theme_stylebox_override("focus", ring)
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_close_button.custom_minimum_size.x = 200
+	_close_button.pressed.connect(_close)
+	column.add_child(_close_button)
+
+## Rows of mouse "or" keys, then what they do, lined up in columns.
+func _controls() -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	for control: Array in CONTROLS:
+		var mouse := InputIcons.mouse(control[0])
+		mouse.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		grid.add_child(mouse)
+		grid.add_child(_body("or", 15))
+		grid.add_child(InputIcons.keys(control[1]))
+		var action := _body(control[2], 20)
+		action.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(action)
+	return grid
+
+## Plain white text in the UI's font, outlined like the fruity letters:
+## rainbow letters are hard to read in whole sentences.
+func _body(text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", FruityText.font())
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_constant_override("outline_size", maxi(4, font_size / 4))
+	label.add_theme_color_override("font_outline_color", FruityText.OUTLINE_COLOR)
+	label.add_theme_constant_override("line_spacing", 4)
+	return label
+
+func _toggle():
+	if _screen.visible:
+		_close()
+	else:
+		_open()
+
+func _open():
+	_screen.visible = true
+	get_tree().paused = true
+	_close_button.grab_focus()
+
+func _close():
+	if _screen.visible:
+		_screen.visible = false
+		get_tree().paused = false
+
+func _unhandled_input(event: InputEvent):
+	if _screen.visible and event.is_action_pressed(&"ui_cancel"):
+		_close()
+		get_viewport().set_input_as_handled()
+
+## Scaled rather than squeezed: the panel's contents don't wrap or shrink.
+## It sits on a ColorRect, not in a container, so the scale stays put.
+func _fit_panel():
+	var room := get_viewport().get_visible_rect().size - Vector2.ONE * screen_margin * 2.0
+	var fit := minf(1.0, minf(room.x / _panel.size.x, room.y / _panel.size.y))
+	_panel.pivot_offset = _panel.size * 0.5
+	_panel.scale = Vector2.ONE * fit

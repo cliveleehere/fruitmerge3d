@@ -17,11 +17,13 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
 - Smoke test (runs the main scene headless for 120 frames, prints script errors):
   `<godot> --headless --path . --quit-after 120`
 - After changing a fruit model, run these in order: regenerate the model,
-  rebake the collision hulls, then remake the low-poly shelf fruits
-  (supermarket backdrop):
+  rebake the collision hulls, remake the low-poly shelf fruits (supermarket
+  backdrop), then re-render the UI icons (windowed: it needs a real renderer)
+  and `--import` so Godot picks up the pictures:
   `<godot> --headless --path . -s res://fruit/models/make_<fruit>.gd`
   `<godot> --headless --path . -s res://fruit/models/bake_hulls.gd`
   `<godot> --headless --path . -s res://fruit/models/make_lowpoly.gd`
+  `<godot> --path . --quit-after 300 -s res://fruit/icons/make_icons.gd`
   Saving from a script drops the `uid="..."` from a model's first line. Put it
   back (if nothing else changed, `git checkout` the file) to keep diffs clean;
   the fruits reference their models by path, so nothing breaks meanwhile.
@@ -74,6 +76,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
 | `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. Per-part tweaks (`PART_TRIANGLES`, `PART_GROW`, `BANDED_PARTS`) keep the pineapple readable; two-sided parts get baked back faces, since the shelves draw with a one-sided material. |
+| `fruit/icons/make_icons.gd` | Writes `fruit/icons/<name>.png` (128 px, transparent) for every catalog fruit with a mesh: the model lit like the next-fruit panel, for the merge chain; the dragonfruit and pineapple stand up and the coconut tips its eyes to the camera. Run windowed. |
 | `game/overflow_detector.gd` | `OverflowDetector`: emits `overflowed` once a fruit falls out of the cart (outside the walls below their top, or below the floor). A pile above the walls is allowed. |
 | `game/game_over.gd`, `game/splat.gdshader` | Stops the cursor, pops a juice splat (procedural shader, new shape each game) with the score and a Play again button out from the screen centre. Only that button reloads the scene (other keys and clicks do nothing); it stays disabled for `restart_delay` (1 s), then takes keyboard focus so Space / Enter press it. Counts watermelons made by merging (`Fruit.merged`) for the share text. |
 | `game/recap_recorder.gd` | `RecapRecorder`: on each drop (`Cursor.fruit_dropped`) and merge (`Fruit.merged`), renders a 200 px picture from its own fixed camera into an off-screen SubViewport (`UPDATE_ONCE`) and keeps it in `frames`; halves the frames and the recording rate when `max_frames` is reached. `GameOver` calls `finish()` and loops the pictures in a photo beside the splat. |
@@ -85,6 +88,9 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text, and `FruityText.make_button()` for buttons (chunky, rounded, no keyboard focus). |
 | `game/next_fruit_panel.gd` | Top-right UI panel: vertical queue of `Cursor.upcoming`, each fruit turning in its own SubViewport world. After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up. |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
+| `game/help_screen.gd` | A round orange ? button in the bottom-left corner opens a help screen (how to play, the merge chain, the controls as mouse and key icons); it pauses the game (`get_tree().paused`; the help and the music run `PROCESS_MODE_ALWAYS`) and closes with Got it! (focused while open, so Space / Enter press it), the ? button, Esc or a click outside it (not the wheel). The button goes once the game ends. |
+| `game/merge_chain.gd` | `MergeChain` (HBoxContainer): each fruit's icon (`fruit/icons/`) from smallest to largest with a chevron to the next, icons growing by a constant factor along the chain (`smallest_icon`–`largest_icon` px). Shown on the help screen. |
+| `game/input_icons.gd` | `InputIcons`: key caps (`key()`, `keys()`; "left"/"up"/... draw arrows) and a mouse with the button, wheel or motion in use picked out (`mouse(Mouse.…)`), drawn in code, for the help screen's controls. |
 | `game/debug_tools.gd` | Debug-build-only shortcuts (the node frees itself in release builds), read as raw physical keys: F1 toggles a free-fly camera (WASD, E/Q up/down, Shift faster, right-drag or arrows to look; pauses the orbit camera and the cursor), F2 ends the game now via `OverflowDetector.force_overflow()`, holding F3 keeps dropping fruits from the queue at the drop line, `burst_interval` apart, ignoring the drop cooldown (`Cursor.spawn_fruit(true)`); number keys drop a chosen fruit at the line without touching the queue or cooldown (`Cursor.drop()`): 1 = blueberry, 2 = strawberry and so on, 0 = honeydew, Shift+0 = watermelon (`-` and `=` zoom the camera). |
 | `camera/orbit_camera.gd` | Right-drag orbit, wheel zoom; auto-fits to the PlayField and `fit_above` over it (room for the fruit on the drop line). |
 

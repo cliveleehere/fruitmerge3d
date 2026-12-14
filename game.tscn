@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://game/debug_tools.gd" id="13_debug"]
 [ext_resource type="Script" path="res://game/music.gd" id="14_music"]
 [ext_resource type="Script" path="res://game/confetti.gd" id="15_confetti"]
+[ext_resource type="Script" path="res://game/help_screen.gd" id="16_help"]
 
 [node name="Game" type="Node3D" unique_id=600718130]
 
@@ -52,6 +53,10 @@ cursor = NodePath("../Cursor")
 [node name="RecapRecorder" type="Node" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("10_recap")
 cursor = NodePath("../Cursor")
+
+[node name="HelpScreen" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector")]
+script = ExtResource("16_help")
+detector = NodePath("../OverflowDetector")
 
 [node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor", "recorder")]
 script = ExtResource("6_game_over")
