@@ -75,8 +75,6 @@ var _buttons: Array[Button] = []
 var _shared_path := ""
 var _copy_thread: Thread
 var _web_gif_base64 := ""
-## So clicking a second site doesn't download the GIF again.
-var _web_downloaded := false
 
 static func is_web() -> bool:
 	return OS.has_feature("web")
@@ -208,16 +206,16 @@ func _on_web_share():
 	_web_download()
 	FruityText.set_text(_status, "Couldn't open sharing:\nthe GIF is downloaded instead.")
 
+## Downloads every time, even if the player already did: the browser then shows
+## the file in its downloads pop-up, ready to drag into the post.
 func _open_site_on_web(site: Dictionary):
-	if not _web_downloaded:
-		_web_download()
+	_web_download()
 	FruityText.set_text(_status, "GIF downloaded! Opening %s...\nDrag it into your post." % site.name)
 	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
 	OS.shell_open(_site_link(site, GAME_URL))
 
 func _web_download():
 	JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
-	_web_downloaded = true
 
 func _site_link(site: Dictionary, game_url: String) -> String:
 	var link: String = site.url
