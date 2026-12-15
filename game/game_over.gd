@@ -3,7 +3,7 @@ extends CanvasLayer
 ## A disappointed crowd at game over, converted from game/sounds/source/ like
 ## the cheers.
 const GROAN_SOUND := preload("res://game/sounds/crowd_disappointment.ogg")
-const PHOTO_SIZE := Vector2(244, 292)
+const PHOTO_SIZE := Vector2(244, 304)
 ## Extra room above and below the photo, on top of the column's spacing, so
 ## it stands apart from the title and the button.
 const PHOTO_MARGIN_TOP := 8.0
@@ -153,8 +153,7 @@ func _build_photo():
 	_photo_image.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_photo_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_photo_image)
-	_photo_caption = FruityText.make("", PHOTO_CAPTION_SIZE)
-	column.add_child(_photo_caption)
+	_photo_caption = GifMaker.add_footer(column, "", PHOTO_CAPTION_SIZE)
 
 func _on_merged(result: Fruit):
 	# The fruit keeps moving after the game ends; merges then don't count.

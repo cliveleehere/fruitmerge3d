@@ -7,16 +7,32 @@ extends Node
 signal finished
 
 ## Laid out like the recap photo on the game-over screen (GameOver), which
-## shows the 240 px pictures at 220: its 12 px margin, 52 px caption band and
+## shows the 240 px pictures at 220: its 12 px margin, 60 px caption band and
 ## caption (GameOver.PHOTO_CAPTION_SIZE), scaled up to match.
 const BORDER := 13
-const BAND := 57
+const BAND := 65
 const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
 const PAPER_COLOR := Color(1.0, 0.98, 0.94)
 ## What the photo and the GIF say under the picture.
 static func caption(dropped: int) -> String:
 	return "%d fruit%s dropped!" % [dropped, "" if dropped == 1 else "s"]
+
+## Keep the score and the small splash-style signature together in both views.
+static func add_footer(parent: Control, text: String, font_size: int) -> RichTextLabel:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(column)
+	var score := FruityText.make(text, font_size)
+	column.add_child(score)
+	var title := FruityText.make(ProjectSettings.get_setting("application/config/name"), roundi(font_size * 0.6))
+	title.add_theme_constant_override("outline_size", 2)
+	title.add_theme_constant_override("shadow_outline_size", 2)
+	title.add_theme_constant_override("shadow_offset_y", 1)
+	column.add_child(title)
+	return score
+
 ## Encoding time per frame when there is no thread: keeps the page responsive
 ## (about half a 60 fps frame) while the GIF is made.
 const SLICE_USEC := 8000
@@ -107,7 +123,7 @@ func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	band.position = Vector2(0, BORDER + picture_size.y)
 	band.size = Vector2(size.x, BAND)
 	view.add_child(band)
-	band.add_child(FruityText.make(caption_text, CAPTION_SIZE))
+	add_footer(band, caption_text, CAPTION_SIZE)
 
 	# Two frames: one for the text to lay itself out, one to draw it.
 	await RenderingServer.frame_post_draw
