@@ -50,6 +50,7 @@ var _last_tick := 0
 var _resume_at := 0
 var _budget := 0
 var _finishing := false
+var _cancelled := false
 var _full_size := Vector2i.ZERO
 var _hold := 0.0
 var _footer: Image
@@ -60,6 +61,8 @@ func rest():
 	_resume_at = maxi(_resume_at, Time.get_ticks_usec() + REST_USEC)
 
 func prepare(pictures: Array[GifEncoder.Picture], thinned: bool):
+	if _cancelled:
+		return
 	_pictures = pictures
 	if thinned:
 		_next = 1
@@ -67,7 +70,7 @@ func prepare(pictures: Array[GifEncoder.Picture], thinned: bool):
 			_encoder.cancelled = true
 
 func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String):
-	if pictures.is_empty() or _finishing:
+	if pictures.is_empty() or _finishing or _cancelled:
 		return
 	_finishing = true
 	_hold = hold
@@ -77,6 +80,8 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 			_completed += 1
 	progress = float(_completed) / pictures.size()
 	var frame := await _draw_frame(pictures[0].size, caption_text)
+	if _cancelled:
+		return
 	frame.blit_rect(pictures[0].decode(), Rect2i(Vector2i.ZERO, pictures[0].size), Vector2i(BORDER, BORDER))
 	_full_size = frame.get_size()
 	_footer = frame
@@ -139,11 +144,25 @@ func _complete_picture():
 	_active = null
 
 func _exit_tree():
+	cancel()
+
+## Stop both the browser's time-sliced work and any native worker before
+## the next game starts allocating its scene and viewports.
+func cancel():
+	if _cancelled:
+		return
+	_cancelled = true
+	set_process(false)
 	if _encoder:
 		_encoder.cancelled = true
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	_encoder = null
+	_active = null
+	_footer = null
+	_pictures = []
+	gif = PackedByteArray()
 
 func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)
@@ -164,8 +183,10 @@ func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	add_footer(band, caption_text, CAPTION_SIZE)
 
 	# Two frames: one for the text to lay itself out, one to draw it.
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
+	for i in 2:
+		await RenderingServer.frame_post_draw
+		if _cancelled:
+			return null
 	var image := view.get_texture().get_image()
 	view.queue_free()
 	image.convert(Image.FORMAT_RGB8)

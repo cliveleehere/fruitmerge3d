@@ -27,6 +27,7 @@ var _camera: Camera3D
 ## Taking a picture takes a frame.
 var _busy := false
 var _stopped := false
+var _discarded := false
 var _events := 0
 var _stride := 1
 var _stored_bytes := 0
@@ -68,16 +69,30 @@ func finish():
 	if _stopped or _view == null:
 		return
 	_stopped = true
-	while _busy:
+	while _busy and not _discarded:
 		await RenderingServer.frame_post_draw
-	await _take(_events)
+	if not _discarded:
+		await _take(_events)
+
+## The recorder, GIF maker and game-over photo share the same frame array.
+## Stop the encoder before releasing it, even if the last capture is pending.
+func discard():
+	_stopped = true
+	_discarded = true
+	gif_maker.cancel()
+	frames.clear()
+	_stored_bytes = 0
 
 func _take(index: int):
 	_busy = true
 	await get_tree().process_frame
+	if _discarded or not is_inside_tree():
+		_busy = false
+		return
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	_add(_view.get_texture().get_image(), index, index == _events)
+	if not _discarded and is_inside_tree():
+		_add(_view.get_texture().get_image(), index, index == _events)
 	_busy = false
 
 func _add(image: Image, index: int, final := false):

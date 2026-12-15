@@ -37,6 +37,7 @@ const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 ## Clicks elsewhere and other keys do nothing, so the player can look at the
 ## recap and share it without losing it.
 var _play_again: Button
+var _restarting := false
 var _dim: ColorRect
 var _card: Control
 var _column: VBoxContainer
@@ -181,6 +182,8 @@ func _start_recap():
 	if recorder == null:
 		return
 	await recorder.finish()
+	if _restarting:
+		return
 	_recap = recorder.frames
 	if _recap.is_empty():
 		_score_label.visible = true
@@ -247,6 +250,13 @@ func _fit_scale() -> float:
 	var card_size := _column.get_combined_minimum_size()
 	return minf(1.0, minf(room.x / card_size.x, room.y / card_size.y))
 
-## Disabled until restart_delay has passed, so this can't come too early.
 func _restart():
-	get_tree().reload_current_scene()
+	if _restarting:
+		return
+	_restarting = true
+	_play_again.disabled = true
+	set_process(false)
+	if recorder:
+		recorder.discard()
+	# Let the button signal and any other callbacks this frame finish first.
+	get_tree().reload_current_scene.call_deferred()
