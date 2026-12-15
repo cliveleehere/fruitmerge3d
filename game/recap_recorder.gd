@@ -19,6 +19,7 @@ extends Node
 @export var view_direction := Vector3(1, 1.84, 1)
 
 var frames: Array[Image] = []
+var gif_maker := GifMaker.new()
 
 var _view: SubViewport
 var _camera: Camera3D
@@ -29,6 +30,7 @@ var _events := 0
 var _stride := 1
 
 func _ready():
+	add_child(gif_maker)
 	var field := PlayField.find(get_tree())
 	if field == null:
 		push_warning("RecapRecorder: no PlayField in the scene; nothing to record.")
@@ -48,6 +50,7 @@ func _on_node_added(node: Node):
 func _on_event():
 	if _stopped:
 		return
+	gif_maker.rest()
 	_events += 1
 	if (_events - 1) % _stride == 0:
 		_take()
@@ -74,12 +77,15 @@ func _take():
 
 func _add(image: Image):
 	frames.append(image)
-	if frames.size() > max_frames:
+	var thinned := frames.size() > max_frames
+	if thinned:
 		var kept: Array[Image] = []
 		for i in range(0, frames.size(), 2):
 			kept.append(frames[i])
 		frames = kept
 		_stride *= 2
+	if not _stopped:
+		gif_maker.prepare(frames, thinned)
 
 func _build_view(field: PlayField):
 	_view = SubViewport.new()

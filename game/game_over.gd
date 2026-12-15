@@ -208,8 +208,7 @@ func _start_recap():
 
 func _start_share():
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
-	var maker := GifMaker.new()
-	add_child(maker)
+	var maker := recorder.gif_maker
 	maker.make(_recap, recap_length, recap_hold, GifMaker.caption(dropped))
 
 	var melons := "no watermelons" if _watermelons == 0 \

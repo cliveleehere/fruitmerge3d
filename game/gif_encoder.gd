@@ -1,302 +1,122 @@
 class_name GifEncoder
 extends RefCounted
-## Each frame after the first stores only the band of rows that changed, which
-## keeps time-lapses of a mostly still scene small and quick to encode. Plain
-## GDScript, so slow for big images: run it on a thread, or in slices across
-## frames where there are no threads (see GifMaker).
+## One independently compressed picture. Its position and delay aren't known
+## until the recorder picks the final frames. Only the first needs the footer.
 
-var progress := 0.0
+const PALETTE := preload("res://game/gif_palette.res")
+const CLEAR := 256
+const END := 257
+
 var cancelled := false
-## When above 0, encode() works in slices of about this many microseconds,
-## waiting a frame between them, for builds without threads (the web's
-## usual export): a few seconds of encoding would otherwise freeze the page.
-## encode() must then be awaited. 0 (on a thread): straight through.
-var slice_usec := 0
-var _slice_start := 0
+var blocks := PackedByteArray()
+var _colors := PALETTE.get_data()
+var _pixels: PackedByteArray
+var _stride: int
+var _offset := 0
+var _prefix := -1
+var _table := {}
+var _bits := 0
+var _bit_count := 0
+var _code_size := 9
+var _next_code := END + 1
+var _block_start := 0
 
-## `delays` are in hundredths of a second.
-func encode(frames: Array[Image], delays: PackedInt32Array) -> PackedByteArray:
-	if frames.is_empty():
-		return PackedByteArray()
-	var width := frames[0].get_width()
-	var height := frames[0].get_height()
-	var pixels: Array[PackedByteArray] = []
-	for image in frames:
-		var rgb := image.duplicate() as Image
-		rgb.convert(Image.FORMAT_RGB8)
-		pixels.append(rgb.get_data())
+func _init(image: Image):
+	if image.get_format() != Image.FORMAT_RGB8 and image.get_format() != Image.FORMAT_RGBA8:
+		image = image.duplicate()
+		image.convert(Image.FORMAT_RGB8)
+	_stride = 3 if image.get_format() == Image.FORMAT_RGB8 else 4
+	_pixels = image.get_data()
+	blocks.append(0) # Filled in when this GIF data block ends.
+	_write(CLEAR)
 
-	_slice_start = Time.get_ticks_usec()
-	var palette: Dictionary = await _make_palette(pixels)
-	if cancelled:
-		return PackedByteArray()
-
-	var parts: Array[Dictionary] = []  # {top, rows, indices, delay}
-	var previous := PackedByteArray()
-	for f in pixels.size():
-		var indices := _index(pixels[f], palette)
-		var top := 0
-		var bottom := height - 1
-		if not previous.is_empty():
-			while top < height and _row(indices, top, width) == _row(previous, top, width):
-				top += 1
-			if top == height:
-				parts.back().delay += delays[f]
+## A zero deadline runs to completion on a worker. Check often enough that
+## even a single frame's colour mapping and LZW can span many browser ticks.
+func advance(deadline: int = 0) -> bool:
+	while _offset < _pixels.size():
+		if cancelled or (deadline and Time.get_ticks_usec() >= deadline):
+			return false
+		var stop := mini(_pixels.size(), _offset + 128 * _stride)
+		while _offset < stop:
+			var key := ((_pixels[_offset] >> 3) << 10) | ((_pixels[_offset + 1] >> 3) << 5) | (_pixels[_offset + 2] >> 3)
+			var k := _colors[768 + key]
+			_offset += _stride
+			if _prefix < 0:
+				_prefix = k
 				continue
-			while _row(indices, bottom, width) == _row(previous, bottom, width):
-				bottom -= 1
-		parts.append({
-			top = top, rows = bottom - top + 1, delay = delays[f],
-			indices = indices.slice(top * width, (bottom + 1) * width),
-		})
-		previous = indices
-		progress = 0.1 + 0.4 * (f + 1) / pixels.size()
-		await _breathe()
-		if cancelled:
-			return PackedByteArray()
+			var pair := (_prefix << 8) | k
+			var found: int = _table.get(pair, -1)
+			if found != -1:
+				_prefix = found
+				continue
+			_write(_prefix)
+			if _next_code == 4096:
+				_write(CLEAR)
+				_table.clear()
+				_next_code = END + 1
+				_code_size = 9
+			else:
+				if _next_code == 1 << _code_size:
+					_code_size += 1
+				_table[pair] = _next_code
+				_next_code += 1
+			_prefix = k
 
-	var out := PackedByteArray()
-	out.append_array("GIF89a".to_ascii_buffer())
-	_u16(out, width)
-	_u16(out, height)
-	out.append_array([0xF7, 0, 0])  # Global palette of 256 colours follows.
-	out.append_array(palette.colors)
-	# Loop forever (the NETSCAPE2.0 extension).
+	_write(_prefix)
+	# The decoder adds one last dictionary entry when it reads the prefix.
+	if _next_code == 1 << _code_size and _code_size < 12:
+		_code_size += 1
+	_write(END)
+	if _bit_count:
+		_byte(_bits & 255)
+	var remaining := blocks.size() - _block_start - 1
+	if remaining:
+		blocks[_block_start] = remaining
+		blocks.append(0)
+	return true
+
+func _write(code: int):
+	_bits |= code << _bit_count
+	_bit_count += _code_size
+	while _bit_count >= 8:
+		_byte(_bits & 255)
+		_bits >>= 8
+		_bit_count -= 8
+
+func _byte(value: int):
+	blocks.append(value)
+	if blocks.size() - _block_start == 256:
+		blocks[_block_start] = 255
+		_block_start = blocks.size()
+		blocks.append(0)
+
+static func _u16(out: PackedByteArray, value: int):
+	out.append(value & 255)
+	out.append((value >> 8) & 255)
+
+## Leave the first frame's paper and caption in place. All subsequent
+## pictures overwrite the whole square, so dropping frames never breaks it.
+static func assemble(pictures: Array[Image], cache: Dictionary, border: int, length: float, hold: float) -> PackedByteArray:
+	var out := "GIF89a".to_ascii_buffer()
+	_u16(out, pictures[0].get_width())
+	_u16(out, pictures[0].get_height())
+	out.append_array([0xF7, 0, 0])
+	out.append_array(PALETTE.get_data().slice(0, 768))
 	out.append_array([0x21, 0xFF, 0x0B])
 	out.append_array("NETSCAPE2.0".to_ascii_buffer())
 	out.append_array([3, 1, 0, 0, 0])
-	for i in parts.size():
-		var part: Dictionary = parts[i]
-		# Graphic control: leave the frame in place under the next (disposal
-		# 1), and how long to show it.
+	var delay := clampi(roundi(length * 100.0 / pictures.size()), 3, 12)
+	for i in pictures.size():
+		var image := pictures[i]
+		var inset := 0 if i == 0 else border
 		out.append_array([0x21, 0xF9, 4, 0x04])
-		_u16(out, part.delay)
-		out.append_array([0, 0])
-		# Image descriptor: this frame's band of rows, full width.
-		out.append(0x2C)
-		_u16(out, 0)
-		_u16(out, part.top)
-		_u16(out, width)
-		_u16(out, part.rows)
-		out.append(0)
-		out.append(8)  # Minimum LZW code size.
-		out.append_array(_blocks(_lzw(part.indices)))
-		progress = 0.5 + 0.5 * (i + 1) / parts.size()
-		await _breathe()
-		if cancelled:
-			return PackedByteArray()
+		_u16(out, maxi(roundi(hold * 100.0), delay) if i == pictures.size() - 1 else delay)
+		out.append_array([0, 0, 0x2C])
+		_u16(out, inset)
+		_u16(out, inset)
+		_u16(out, image.get_width())
+		_u16(out, image.get_height())
+		out.append_array([0, 8])
+		out.append_array(cache[image])
 	out.append(0x3B)
 	return out
-
-func _row(indices: PackedByteArray, y: int, width: int) -> PackedByteArray:
-	return indices.slice(y * width, (y + 1) * width)
-
-func _u16(out: PackedByteArray, value: int):
-	out.append(value & 0xFF)
-	out.append((value >> 8) & 0xFF)
-
-static func _key(r: int, g: int, b: int) -> int:
-	return ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
-
-## The palette: {colors: 768 bytes of RGB, lookup: colour key -> palette index
-## (-1 where not worked out yet)}.
-func _make_palette(pixels: Array[PackedByteArray]) -> Dictionary:
-	var counts := PackedInt32Array()
-	counts.resize(32768)
-	for data in pixels:
-		await _breathe()
-		for i in range(0, data.size(), 6):
-			counts[_key(data[i], data[i + 1], data[i + 2])] += 1
-	var keys := PackedInt32Array()
-	for k in 32768:
-		if counts[k] > 0:
-			keys.append(k)
-
-	var boxes: Array[Dictionary] = [_box(keys, counts)]
-	while boxes.size() < 256:
-		var best := -1
-		for b in boxes.size():
-			if boxes[b].keys.size() > 1 and (best == -1 or boxes[b].score > boxes[best].score):
-				best = b
-		if best == -1:
-			break
-		var halves := _split(boxes[best], counts)
-		boxes[best] = halves[0]
-		boxes.append(halves[1])
-		await _breathe()
-		if cancelled:
-			break
-
-	var colors := PackedByteArray()
-	colors.resize(768)
-	var lookup := PackedInt32Array()
-	lookup.resize(32768)
-	lookup.fill(-1)
-	for b in boxes.size():
-		var r := 0.0
-		var g := 0.0
-		var bl := 0.0
-		var total := 0.0
-		for k in boxes[b].keys:
-			var n := float(counts[k])
-			r += ((k >> 10) & 31) * n
-			g += ((k >> 5) & 31) * n
-			bl += (k & 31) * n
-			total += n
-			lookup[k] = b
-		colors[b * 3] = mini(255, int(r / total * 8.0 + 4.0))
-		colors[b * 3 + 1] = mini(255, int(g / total * 8.0 + 4.0))
-		colors[b * 3 + 2] = mini(255, int(bl / total * 8.0 + 4.0))
-	progress = 0.1
-	return {colors = colors, lookup = lookup, size = boxes.size()}
-
-func _box(keys: PackedInt32Array, counts: PackedInt32Array) -> Dictionary:
-	var lo := [31, 31, 31]
-	var hi := [0, 0, 0]
-	var population := 0
-	for k in keys:
-		var c := [(k >> 10) & 31, (k >> 5) & 31, k & 31]
-		for ch in 3:
-			lo[ch] = mini(lo[ch], c[ch])
-			hi[ch] = maxi(hi[ch], c[ch])
-		population += counts[k]
-	var axis := 0
-	for ch in 3:
-		if hi[ch] - lo[ch] > hi[axis] - lo[axis]:
-			axis = ch
-	return {keys = keys, axis = axis, score = float(hi[axis] - lo[axis] + 1) * population}
-
-func _split(box: Dictionary, counts: PackedInt32Array) -> Array[Dictionary]:
-	var shift: int = [10, 5, 0][box.axis]
-	# Packing the channel above the key lets a plain integer sort do it.
-	var sorted := PackedInt32Array()
-	for k in box.keys:
-		sorted.append((((k >> shift) & 31) << 15) | k)
-	sorted.sort()
-	var population := 0
-	for v in sorted:
-		population += counts[v & 0x7FFF]
-	var running := 0
-	var cut := 1
-	for i in sorted.size() - 1:
-		running += counts[sorted[i] & 0x7FFF]
-		cut = i + 1
-		if running * 2 >= population:
-			break
-	var first := PackedInt32Array()
-	var second := PackedInt32Array()
-	for i in sorted.size():
-		if i < cut:
-			first.append(sorted[i] & 0x7FFF)
-		else:
-			second.append(sorted[i] & 0x7FFF)
-	return [_box(first, counts), _box(second, counts)]
-
-func _index(data: PackedByteArray, palette: Dictionary) -> PackedByteArray:
-	var lookup: PackedInt32Array = palette.lookup
-	var out := PackedByteArray()
-	out.resize(data.size() / 3)
-	for p in out.size():
-		var i := p * 3
-		var key := _key(data[i], data[i + 1], data[i + 2])
-		var index := lookup[key]
-		if index < 0:
-			# A colour the palette sampling missed: use the nearest colour.
-			index = _nearest(key, palette)
-			lookup[key] = index
-		out[p] = index
-	return out
-
-func _nearest(key: int, palette: Dictionary) -> int:
-	var colors: PackedByteArray = palette.colors
-	var r := ((key >> 10) & 31) * 8 + 4
-	var g := ((key >> 5) & 31) * 8 + 4
-	var b := (key & 31) * 8 + 4
-	var best := 0
-	var best_distance := 1 << 30
-	for i in palette.size:
-		var dr := colors[i * 3] - r
-		var dg := colors[i * 3 + 1] - g
-		var db := colors[i * 3 + 2] - b
-		var distance := dr * dr + dg * dg + db * db
-		if distance < best_distance:
-			best_distance = distance
-			best = i
-	return best
-
-func _lzw(indices: PackedByteArray) -> PackedByteArray:
-	const CLEAR := 256
-	const END := 257
-	var out := PackedByteArray()
-	var bits := 0
-	var bit_count := 0
-	var code_size := 9
-	var next_code := END + 1
-	var table := {}
-
-	# Codes go in least significant bit first. Written out in each place rather
-	# than in a lambda: lambdas can't change the locals around them.
-	bits |= CLEAR << bit_count
-	bit_count += code_size
-	while bit_count >= 8:
-		out.append(bits & 0xFF)
-		bits >>= 8
-		bit_count -= 8
-
-	var prefix := int(indices[0])
-	for i in range(1, indices.size()):
-		var k := int(indices[i])
-		var key := (prefix << 8) | k
-		var found: int = table.get(key, -1)
-		if found != -1:
-			prefix = found
-			continue
-		bits |= prefix << bit_count
-		bit_count += code_size
-		while bit_count >= 8:
-			out.append(bits & 0xFF)
-			bits >>= 8
-			bit_count -= 8
-		if next_code == 4096:
-			bits |= CLEAR << bit_count
-			bit_count += code_size
-			while bit_count >= 8:
-				out.append(bits & 0xFF)
-				bits >>= 8
-				bit_count -= 8
-			table.clear()
-			next_code = END + 1
-			code_size = 9
-		else:
-			# Codes grow a bit once the next one wouldn't fit, in step with
-			# what the decoder does.
-			if next_code >= (1 << code_size):
-				code_size += 1
-			table[key] = next_code
-			next_code += 1
-		prefix = k
-
-	for code in [prefix, END]:
-		bits |= code << bit_count
-		bit_count += code_size
-		while bit_count >= 8:
-			out.append(bits & 0xFF)
-			bits >>= 8
-			bit_count -= 8
-	if bit_count > 0:
-		out.append(bits & 0xFF)
-	return out
-
-func _blocks(data: PackedByteArray) -> PackedByteArray:
-	var out := PackedByteArray()
-	for start in range(0, data.size(), 255):
-		var chunk := data.slice(start, start + 255)
-		out.append(chunk.size())
-		out.append_array(chunk)
-	out.append(0)
-	return out
-
-func _breathe():
-	if slice_usec > 0 and Time.get_ticks_usec() - _slice_start > slice_usec:
-		await (Engine.get_main_loop() as SceneTree).process_frame
-		_slice_start = Time.get_ticks_usec()
