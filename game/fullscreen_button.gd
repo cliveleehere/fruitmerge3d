@@ -2,9 +2,8 @@ class_name FullscreenButton
 extends CanvasLayer
 
 ## A round button in the bottom-right corner that takes the page full screen
-## and back. Phones in the web build only: there the browser's bars take a
-## good part of a small screen. Left out where the browser can't make a page
-## full screen (iPhone Safari only lets videos go full screen).
+## and back on standalone mobile pages. An embedding page such as itch.io
+## controls its own fullscreen state, which the game canvas cannot exit.
 
 @export_range(0, 200) var margin := 16
 ## Matches the help screen's ? button in the other corner.
@@ -22,6 +21,7 @@ var _button: Button
 
 func _ready():
 	if not (RecapShare.is_phone() and _can_go_full_screen()):
+		set_process(false)
 		queue_free()
 		return
 	# Above the game-over screen, and working while the help screen pauses the
@@ -32,7 +32,7 @@ func _ready():
 
 static func _can_go_full_screen() -> bool:
 	return JavaScriptBridge.eval(
-			"(document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 1 : 0", true) == 1
+			"window.self === window.top && (document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 1 : 0", true) == 1
 
 func _build():
 	_button = FruityText.make_icon_button(ENTER_ICON, COLOR, "Full screen")
