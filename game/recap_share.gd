@@ -34,6 +34,7 @@ const SITES := [
 ]
 const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
+const CREATING_LABEL := "Creating replay..."
 const STATUS_SIZE := 15
 ## Lines kept for the status message: keep every message within them.
 const STATUS_LINES := 2
@@ -69,6 +70,8 @@ window.fruitmergeShareGif = function (base64, name, text, url) {
 var _maker: GifMaker
 var _message := ""
 var _status: RichTextLabel
+var _save_button: Button
+var _save_label: String
 var _save_progress: ProgressBar
 var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
@@ -110,11 +113,16 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	var save := _make_button("Download replay" if web else "Save GIF", SAVE_COLOR)
-	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save.pressed.connect(_on_save)
-	row.add_child(save)
-	_build_save_progress(save)
+	_save_label = "Download replay" if web else "Save GIF"
+	_save_button = _make_button(CREATING_LABEL, SAVE_COLOR)
+	_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_button.pressed.connect(_on_save)
+	row.add_child(_save_button)
+	_build_save_progress(_save_button)
+	# Reserve both labels so the share icons stay put when encoding finishes.
+	var loading_width := _save_button.get_minimum_size().x
+	_save_button.text = _save_label
+	_save_button.custom_minimum_size.x = maxf(loading_width, _save_button.get_minimum_size().x)
 	var small: Array[Button] = []
 	if web and can_share_files:
 		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
@@ -131,7 +139,7 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	for button in small:
 		button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
 		row.add_child(button)
-	_status = FruityText.make("", STATUS_SIZE)
+	_status = FruityText.make("Share your replay!", STATUS_SIZE)
 	# Room for the longest message from the start, so what is under this
 	# doesn't move when a message comes or goes.
 	_status.custom_minimum_size.y = FruityText.font().get_height(STATUS_SIZE) * STATUS_LINES
@@ -142,13 +150,12 @@ func _build_save_progress(save: Button):
 	var outline := save.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
 	outline.draw_center = false
 	save.add_theme_stylebox_override("disabled", outline)
-	save.add_theme_color_override("font_disabled_color", Color.WHITE)
 	var inset := outline.border_width_left
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color("#655965")
 	track.set_corner_radius_all(outline.corner_radius_top_left - inset)
 	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = SAVE_COLOR
+	fill.bg_color = outline.bg_color
 	_save_progress = ProgressBar.new()
 	_save_progress.show_percentage = false
 	_save_progress.show_behind_parent = true
@@ -163,17 +170,15 @@ func _process(_delta):
 		var percent := roundi(_maker.progress * 100.0)
 		if _save_progress.value != percent:
 			_save_progress.value = percent
-			FruityText.set_text(_status, "Making GIF... %d%%" % percent)
 
 func _set_ready(available: bool):
 	for button in _buttons:
 		button.disabled = not available
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
+	_save_button.text = _save_label if available else CREATING_LABEL
 	_save_progress.visible = not available
-	if available:
-		FruityText.set_text(_status, "Share your game!")
-	else:
+	if not available:
 		_save_progress.value = 0
-		FruityText.set_text(_status, "Making GIF... 0%")
 
 func _on_save():
 	if is_web():
