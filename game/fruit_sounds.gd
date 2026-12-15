@@ -21,8 +21,7 @@ const CHEER_SOUND := preload("res://game/sounds/crowd_cheer.ogg")
 @export_range(-40.0, 6.0, 0.5) var cheer_volume_db := -6.0
 ## Semitones above the pop's base pitch, smallest resulting fruit first.
 const MERGE_NOTES := [19, 16, 14, 12, 9, 7, 4, 2, 0, -3, -5]
-## Players to share out, so overlapping sounds (merge chains) don't cut each
-## other off; each sets its own pitch.
+## Reusable players for short drops and merge pops, each with its own pitch.
 const VOICES := 8
 
 var _players: Array[AudioStreamPlayer] = []
@@ -59,8 +58,15 @@ func _on_merged(result: Fruit):
 
 ## The pitch is nudged a little at random so repeats don't sound mechanical.
 func _play(stream: AudioStream, volume_db: float, pitch: float):
-	var player := _players[_next_player]
-	_next_player = (_next_player + 1) % _players.size()
+	var player: AudioStreamPlayer
+	if stream == CHEER_SOUND or stream == CLAP_SOUND:
+		# Crowd reactions can outlast a full rotation of the short sounds.
+		player = AudioStreamPlayer.new()
+		add_child(player)
+		player.finished.connect(player.queue_free)
+	else:
+		player = _players[_next_player]
+		_next_player = (_next_player + 1) % _players.size()
 	player.stream = stream
 	player.volume_db = volume_db
 	player.pitch_scale = pitch * randf_range(0.97, 1.03)
