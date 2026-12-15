@@ -1,7 +1,34 @@
 class_name GifEncoder
 extends RefCounted
-## One independently compressed picture. Its position and delay aren't known
-## until the recorder picks the final frames. Only the first needs the footer.
+## Only the first picture needs the footer.
+
+## Lossless, random-access playback without keeping viewport images alive.
+## Event numbers are absolute, so skipping samples never shortens the replay.
+class Picture:
+	const EVENTS_PER_SECOND := 12.0
+	var event: int
+	var size: Vector2i
+	var pixels: PackedByteArray
+	var blocks := PackedByteArray()
+
+	func _init(image: Image, index: int):
+		event = index
+		size = image.get_size()
+		image.convert(Image.FORMAT_RGB8)
+		pixels = image.get_data().compress(FileAccess.COMPRESSION_ZSTD)
+
+	func decode() -> Image:
+		var data := pixels.decompress(size.x * size.y * 3, FileAccess.COMPRESSION_ZSTD)
+		return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, data)
+
+	# Round timestamps, not individual delays, to avoid drift at 12 fps.
+	func time_cs() -> int:
+		return roundi(event * 100.0 / EVENTS_PER_SECOND)
+
+static func delay_cs(pictures: Array[Picture], i: int, hold: float) -> int:
+	if i == pictures.size() - 1:
+		return maxi(3, roundi(hold * 100.0))
+	return pictures[i + 1].time_cs() - pictures[i].time_cs()
 
 const PALETTE := preload("res://game/gif_palette.res")
 const CLEAR := 256
@@ -96,27 +123,27 @@ static func _u16(out: PackedByteArray, value: int):
 
 ## Leave the first frame's paper and caption in place. All subsequent
 ## pictures overwrite the whole square, so dropping frames never breaks it.
-static func assemble(pictures: Array[Image], cache: Dictionary, border: int, length: float, hold: float) -> PackedByteArray:
+static func assemble(pictures: Array[Picture], full_size: Vector2i, border: int, hold: float) -> PackedByteArray:
 	var out := "GIF89a".to_ascii_buffer()
-	_u16(out, pictures[0].get_width())
-	_u16(out, pictures[0].get_height())
+	_u16(out, full_size.x)
+	_u16(out, full_size.y)
 	out.append_array([0xF7, 0, 0])
 	out.append_array(PALETTE.get_data().slice(0, 768))
 	out.append_array([0x21, 0xFF, 0x0B])
 	out.append_array("NETSCAPE2.0".to_ascii_buffer())
 	out.append_array([3, 1, 0, 0, 0])
-	var delay := clampi(roundi(length * 100.0 / pictures.size()), 3, 12)
 	for i in pictures.size():
-		var image := pictures[i]
+		var size := full_size if i == 0 else pictures[i].size
 		var inset := 0 if i == 0 else border
 		out.append_array([0x21, 0xF9, 4, 0x04])
-		_u16(out, maxi(roundi(hold * 100.0), delay) if i == pictures.size() - 1 else delay)
+		_u16(out, delay_cs(pictures, i, hold))
 		out.append_array([0, 0, 0x2C])
 		_u16(out, inset)
 		_u16(out, inset)
-		_u16(out, image.get_width())
-		_u16(out, image.get_height())
+		_u16(out, size.x)
+		_u16(out, size.y)
 		out.append_array([0, 8])
-		out.append_array(cache[image])
+		out.append_array(pictures[i].blocks)
+		pictures[i].blocks = PackedByteArray()
 	out.append(0x3B)
 	return out

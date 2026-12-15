@@ -22,10 +22,6 @@ const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 @export var camera: Camera3D
 ## Records the pictures for the recap. Without one, there is no recap photo.
 @export var recorder: RecapRecorder
-## Roughly how long one run through the recap takes, in seconds. Pictures
-## change at most every 0.12 s and at least every 1/30 s, so short games play
-## slower and very long ones longer.
-@export_range(0.5, 20.0, 0.1) var recap_length := 4.0
 ## Seconds the last picture stays up before the recap starts again.
 @export_range(0.0, 5.0, 0.1) var recap_hold := 1.5
 ## Seconds after game over that the Play again button stays disabled (and
@@ -52,11 +48,10 @@ var _photo_slot: Control
 var _photo: Control
 var _photo_image: TextureRect
 var _photo_caption: RichTextLabel
-var _recap: Array[Image] = []
+var _recap: Array[GifEncoder.Picture] = []
 var _recap_texture: ImageTexture
 var _recap_index := 0
 var _recap_wait := 0.0
-var _recap_frame_time := 0.1
 var _share: RecapShare
 ## Watermelons made by merging this game, for the share text.
 var _watermelons := 0
@@ -193,11 +188,10 @@ func _start_recap():
 		_share.visible = false
 		_fit_card()
 		return
-	_recap_frame_time = clampf(recap_length / _recap.size(), 1.0 / 30.0, 0.12)
 	_recap_index = 0
-	_recap_texture = ImageTexture.create_from_image(_recap[0])
+	_recap_texture = ImageTexture.create_from_image(_recap[0].decode())
 	_photo_image.texture = _recap_texture
-	_recap_wait = _recap_frame_time
+	_recap_wait = GifEncoder.delay_cs(_recap, 0, recap_hold) * 0.01
 	_photo.visible = true
 	_start_share()
 	_photo.scale = Vector2.ONE * 0.05
@@ -209,7 +203,7 @@ func _start_recap():
 func _start_share():
 	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	var maker := recorder.gif_maker
-	maker.make(_recap, recap_length, recap_hold, GifMaker.caption(dropped))
+	maker.make(_recap, recap_hold, GifMaker.caption(dropped))
 
 	var melons := "no watermelons" if _watermelons == 0 \
 			else "%d watermelon%s 🍉" % [_watermelons, "" if _watermelons == 1 else "s"]
@@ -223,8 +217,8 @@ func _process(delta):
 	if _recap_wait > 0.0:
 		return
 	_recap_index = (_recap_index + 1) % _recap.size()
-	_recap_texture.update(_recap[_recap_index])
-	_recap_wait = recap_hold if _recap_index == _recap.size() - 1 else _recap_frame_time
+	_recap_texture.update(_recap[_recap_index].decode())
+	_recap_wait += GifEncoder.delay_cs(_recap, _recap_index, recap_hold) * 0.01
 
 func _pop_in():
 	_dim.modulate.a = 0.0

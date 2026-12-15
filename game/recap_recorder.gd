@@ -7,10 +7,11 @@ extends Node
 @export var cursor: Node3D
 ## Width and height of each picture, in pixels.
 @export_range(64, 512) var image_size := 240
-## Most pictures kept. When full, every other one is dropped and from then on
-## only every other event is recorded, so the recap still covers the whole
-## game, evenly.
-@export_range(16, 1000) var max_frames := 240
+## Bound both playback storage and GIF work on phones. Keep the final
+## game-over picture separately even when the event budget is full.
+const MOBILE_FRAMES := 360
+const MOBILE_BYTES := 32 * 1024 * 1024
+var mobile_limits := RecapShare.is_phone() or OS.has_feature("mobile")
 ## How much room to leave around the box: 1 = the box just fits the picture.
 @export_range(0.8, 2.0, 0.01) var fit_margin := 1.0
 ## Which way the recap camera looks at the box from: always the same, however
@@ -18,7 +19,7 @@ extends Node
 ## The default matches the game camera's first view, a corner seen from above.
 @export var view_direction := Vector3(1, 1.84, 1)
 
-var frames: Array[Image] = []
+var frames: Array[GifEncoder.Picture] = []
 var gif_maker := GifMaker.new()
 
 var _view: SubViewport
@@ -28,6 +29,7 @@ var _busy := false
 var _stopped := false
 var _events := 0
 var _stride := 1
+var _stored_bytes := 0
 
 func _ready():
 	add_child(gif_maker)
@@ -45,15 +47,22 @@ func _ready():
 
 func _on_node_added(node: Node):
 	if node is Fruit:
-		node.merged.connect(_on_event.unbind(1))
+		node.merged.connect(_on_merged)
+
+func _on_merged(result: Fruit):
+	# Two watermelons clear each other, so that merge has no result fruit.
+	if result == null or result.data == Fruit.CATALOG.fruits[-1]:
+		_on_event()
 
 func _on_event():
 	if _stopped:
 		return
 	gif_maker.rest()
+	var index := _events
 	_events += 1
-	if (_events - 1) % _stride == 0:
-		_take()
+	# Multiple events before a draw share its picture and combined delay.
+	if not _busy and index % _stride == 0:
+		_take(index)
 
 func finish():
 	if _stopped or _view == null:
@@ -61,31 +70,33 @@ func finish():
 	_stopped = true
 	while _busy:
 		await RenderingServer.frame_post_draw
-	await _take()
+	await _take(_events)
 
-## Waits until the event's changes are in place (a new fruit, a merge
-## finished).
-func _take():
-	if _busy:
-		return
+func _take(index: int):
 	_busy = true
 	await get_tree().process_frame
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	_add(_view.get_texture().get_image())
+	_add(_view.get_texture().get_image(), index, index == _events)
 	_busy = false
 
-func _add(image: Image):
-	frames.append(image)
-	var thinned := frames.size() > max_frames
-	if thinned:
-		var kept: Array[Image] = []
-		for i in range(0, frames.size(), 2):
-			kept.append(frames[i])
-		frames = kept
-		_stride *= 2
-	if not _stopped:
-		gif_maker.prepare(frames, thinned)
+func _add(image: Image, index: int, final := false):
+	var picture := GifEncoder.Picture.new(image, index)
+	frames.append(picture)
+	_stored_bytes += picture.pixels.size()
+	var thinned := false
+	if mobile_limits and not final:
+		while frames.size() > MOBILE_FRAMES or (_stored_bytes > MOBILE_BYTES and frames.size() > 1):
+			_stride *= 2
+			thinned = true
+			var kept: Array[GifEncoder.Picture] = []
+			for sample in frames:
+				if sample.event % _stride == 0:
+					kept.append(sample)
+				else:
+					_stored_bytes -= sample.pixels.size()
+			frames = kept
+	gif_maker.prepare(frames, thinned)
 
 func _build_view(field: PlayField):
 	_view = SubViewport.new()
