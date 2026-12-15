@@ -43,9 +43,10 @@ script = ExtResource("4_warmup")
 [node name="OverflowDetector" type="Node" parent="."]
 script = ExtResource("5_overflow")
 
-[node name="NextFruitPanel" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor")]
+[node name="NextFruitPanel" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor", "detector")]
 script = ExtResource("8_next_panel")
 cursor = NodePath("../Cursor")
+detector = NodePath("../OverflowDetector")
 
 [node name="DropCounter" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("9_drop_counter")

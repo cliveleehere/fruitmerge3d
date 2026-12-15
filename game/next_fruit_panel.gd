@@ -4,6 +4,7 @@ extends CanvasLayer
 
 ## The cursor whose queue is shown.
 @export var cursor: Node3D
+@export var detector: OverflowDetector
 ## Width and height of each fruit's view, in pixels.
 @export_range(32, 256) var slot_size := 90
 ## Phones show the queue in a row across the top, not a column down the
@@ -29,9 +30,11 @@ extends CanvasLayer
 
 const VIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const VIEW_FOV := 30.0
+const MOBILE_INTERVAL := 1.0 / 30.0
 
 class Slot:
 	var view: SubViewportContainer
+	var viewport: SubViewport
 	var model: MeshInstance3D
 	var sphere_material := StandardMaterial3D.new()
 
@@ -42,7 +45,9 @@ var _sphere := SphereMesh.new()
 var _tween: Tween
 
 ## Left to right (phones) rather than top to bottom.
-var _horizontal := false
+var _horizontal := RecapShare.is_phone() or OS.has_feature("mobile")
+var _refresh_elapsed := 0.0
+var _turn_elapsed := 0.0
 
 var _flyer: Slot
 var _fly_left := 0.0
@@ -54,20 +59,35 @@ func _ready():
 		visible = false
 		set_process(false)
 		return
-	_horizontal = RecapShare.is_phone()
 	if _horizontal:
 		slot_size = phone_slot_size
 	_build(cursor.upcoming_count)
+	if detector:
+		detector.overflowed.connect(_stop)
 	cursor.upcoming_changed.connect(_show)
 	_show(cursor.upcoming, false)  # Already chosen if the cursor was ready first.
 
-func _process(delta):
-	for slot in _slots:
-		slot.model.rotate_y(TAU * turn_speed * delta)
-	_flyer.model.rotate_y(TAU * turn_speed * delta)
+func _process(delta: float):
+	_turn_elapsed += delta
+	_refresh_elapsed += delta
+	if not _horizontal or _refresh_elapsed >= MOBILE_INTERVAL:
+		for slot in _slots:
+			slot.model.rotate_y(TAU * turn_speed * _turn_elapsed)
+			if _horizontal:
+				slot.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_turn_elapsed = 0.0
+		_refresh_elapsed = fmod(_refresh_elapsed, MOBILE_INTERVAL) if _horizontal else 0.0
 	if _fly_left > 0.0:
+		_flyer.model.rotate_y(TAU * turn_speed * delta)
 		_fly_left = maxf(_fly_left - delta, 0.0)
 		_update_flight()
+
+func _stop():
+	set_process(false)
+	_flyer.view.visible = false
+	cursor.ghost_reveal = 1.0
+	for slot in _slots:
+		slot.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _start_flight(turn: float):
 	if fly_time <= 0.0:
@@ -109,6 +129,8 @@ func _show(fruits: Array, advanced: bool):
 		_slots.push_back(_slots.pop_front())
 	for i in _slots.size():
 		_set_fruit(_slots[i], fruits[i] if i < fruits.size() else null)
+		if _horizontal:
+			_slots[i].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 	if _tween:
 		_tween.kill()
@@ -183,7 +205,8 @@ func _build_slot() -> Slot:
 	slot.view.stretch = true
 	slot.view.size = Vector2.ONE * slot_size
 	slot.view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.view.add_child(_build_view(slot))
+	slot.viewport = _build_view(slot)
+	slot.view.add_child(slot.viewport)
 	return slot
 
 ## Lights placed like the game's key and fill lights, so fruits look as they do
@@ -192,7 +215,7 @@ func _build_view(slot: Slot) -> SubViewport:
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
-	view.msaa_3d = Viewport.MSAA_4X
+	view.msaa_3d = Viewport.MSAA_2X if _horizontal else Viewport.MSAA_4X
 
 	var camera := Camera3D.new()
 	camera.fov = VIEW_FOV

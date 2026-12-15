@@ -113,6 +113,8 @@ var _handle_side_index := 0
 ## The handle's collision, added to Rim by _handle_tube().
 var _handle_shapes: Array[CollisionShape3D] = []
 var _start_hold_left := 0.0
+var _last_eye := Vector3.INF
+var _fading := false
 
 func _ready():
 	_layout()
@@ -132,7 +134,15 @@ func _process(delta):
 	if camera == null:
 		return
 	var eye := camera.global_position
-	_start_hold_left -= delta
+	var moved := eye != _last_eye
+	var holding := _start_hold_left > 0.0
+	_start_hold_left = maxf(0.0, _start_hold_left - delta)
+	var hold_ended := holding and _start_hold_left == 0.0
+	if not moved and not _fading and not hold_ended:
+		return
+	_last_eye = eye
+	_fading = false
+	var alpha_changed := false
 	for side in _sides:
 		var outside: float = (eye - side.point).dot(side.normal)
 		if side.hiding:
@@ -141,27 +151,38 @@ func _process(delta):
 			side.hiding = outside > FADE_HYSTERESIS
 		var target := 0.0 if side.hiding and _start_hold_left <= 0.0 else 1.0
 		var fade_time := side_fade_time if target < side.alpha else side_fade_in_time
-		side.alpha = move_toward(side.alpha, target, delta / maxf(fade_time, 0.001))
+		var previous: float = side.alpha
+		side.alpha = move_toward(previous, target, delta / maxf(fade_time, 0.001))
+		if side.alpha != target:
+			_fading = true
 		var fabric: ShaderMaterial = side.fabric
 		var wires: ShaderMaterial = side.wires
-		fabric.set_shader_parameter("main_camera_position", eye)
+		var rim: ShaderMaterial = side.rim
+		if moved:
+			fabric.set_shader_parameter("main_camera_position", eye)
+			wires.set_shader_parameter("main_camera_position", eye)
+			rim.set_shader_parameter("main_camera_position", eye)
+		if previous == side.alpha:
+			continue
+		alpha_changed = true
 		fabric.set_shader_parameter("main_alpha", clampf(side.alpha * 2.0 - 1.0, 0.0, 1.0))
-		wires.set_shader_parameter("main_camera_position", eye)
 		wires.set_shader_parameter("main_alpha", clampf(side.alpha * 2.0, 0.0, 1.0))
 		# Over the whole fade time, so the frame changes slowly.
-		var rim: ShaderMaterial = side.rim
-		rim.set_shader_parameter("main_camera_position", eye)
 		rim.set_shader_parameter("main_alpha", lerpf(FRAME_HIDDEN_ALPHA, 1.0, side.alpha))
 	for post in _posts:
-		var shown := maxf(_sides[post.sides[0]].alpha, _sides[post.sides[1]].alpha)
 		var material: ShaderMaterial = post.material
-		material.set_shader_parameter("main_camera_position", eye)
-		material.set_shader_parameter("main_alpha", lerpf(FRAME_HIDDEN_ALPHA, 1.0, shown))
+		if moved:
+			material.set_shader_parameter("main_camera_position", eye)
+		if alpha_changed:
+			var shown := maxf(_sides[post.sides[0]].alpha, _sides[post.sides[1]].alpha)
+			material.set_shader_parameter("main_alpha", lerpf(FRAME_HIDDEN_ALPHA, 1.0, shown))
 	if not _handle_materials.is_empty():
 		var handle_alpha := lerpf(FRAME_HIDDEN_ALPHA, 1.0, _sides[_handle_side_index].alpha)
 		for material in _handle_materials:
-			material.set_shader_parameter("main_camera_position", eye)
-			material.set_shader_parameter("main_alpha", handle_alpha)
+			if moved:
+				material.set_shader_parameter("main_camera_position", eye)
+			if alpha_changed:
+				material.set_shader_parameter("main_alpha", handle_alpha)
 
 func _get_configuration_warnings() -> PackedStringArray:
 	if not is_node_ready():
@@ -269,6 +290,8 @@ func _build_cart():
 	_cart.name = "Cart"
 	add_child(_cart)
 	_sides.clear()
+	_last_eye = Vector3.INF
+	_fading = false
 	_start_hold_left = start_hold_time
 	var frame := _plain_material(FRAME_COLOR, 0.35)
 	frame.metallic_specular = 0.6

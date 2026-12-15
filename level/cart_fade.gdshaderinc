@@ -14,7 +14,7 @@ uniform bool two_sides = false;
 uniform vec3 side_point_b;
 uniform vec3 side_normal_b = vec3(0.0, 0.0, 1.0);
 uniform float hidden_alpha : hint_range(0.0, 1.0) = 0.0;
-// Set every frame by PlayField. Far away by default, so no camera matches
+// Updated by PlayField as the camera moves. Far away by default, so no camera matches
 // until it is set.
 uniform vec3 main_camera_position = vec3(1e9);
 uniform float main_alpha : hint_range(0.0, 1.0) = 1.0;
