@@ -17,11 +17,10 @@ extends VBoxContainer
 ## can't work on the web.
 
 ## Where the web build is played, for share messages to link to.
-## TODO: put the game's real web address here once it is published.
-const GAME_URL := "https://example.com/cartful"
+const GAME_URL := "https://shoohoo.itch.io/cartful"
 
 ## Share links: {text} is the message, {url} the link to the game (both
-## URL-encoded). Desktop posts have no link, so {url} is empty there. A site
+## URL-encoded). A site
 ## with an icon shows its logo instead of its name ("X" already reads as one).
 ## web = false leaves a site out of the web build: there the GIF can't be
 ## pasted, and a Reddit post with just the message and a link reads as
@@ -191,7 +190,7 @@ func _on_share(site: Dictionary):
 	else:
 		OS.shell_show_in_file_manager(_shared_path)
 		FruityText.set_text(_status, "GIF saved in Pictures:\nattach it to your post!")
-	OS.shell_open(_site_link(site, ""))
+	OS.shell_open(_site_link(site))
 
 ## Straight from the click, without waiting a frame: browsers only open the
 ## share sheet right after the player's click.
@@ -212,17 +211,14 @@ func _open_site_on_web(site: Dictionary):
 	_web_download()
 	FruityText.set_text(_status, "GIF downloaded! Opening %s...\nDrag it into your post." % site.name)
 	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
-	OS.shell_open(_site_link(site, GAME_URL))
+	OS.shell_open(_site_link(site))
 
 func _web_download():
 	JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
 
-func _site_link(site: Dictionary, game_url: String) -> String:
+func _site_link(site: Dictionary) -> String:
 	var link: String = site.url
-	if game_url == "":
-		# No link to add: drop its parameter, or the space before it.
-		link = link.replace("&url={url}", "").replace("%20{url}", "")
-	return link.replace("{text}", _message.uri_encode()).replace("{url}", game_url.uri_encode())
+	return link.replace("{text}", _message.uri_encode()).replace("{url}", GAME_URL.uri_encode())
 
 func _exit_tree():
 	if _copy_thread:
