@@ -169,9 +169,9 @@ func apply_fruit_data():
 		mesh.material_override = null
 		var hull := hull_for(data)
 		collision_shape.shape = hull
-		# Start at a random turn around the vertical axis so models don't all
-		# drop in facing the same way. Model and collision turn together.
-		var turn := randf() * TAU
+		# The cursor sets the body's rotation to match the preview.
+		# Only merge results start landed and get a random facing.
+		var turn := randf() * TAU if landed else 0.0
 		mesh.rotation.y = turn
 		collision_shape.rotation.y = turn
 		var to_body := Basis(Vector3.UP, turn).scaled(s)
