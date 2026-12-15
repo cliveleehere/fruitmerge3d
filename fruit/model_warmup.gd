@@ -1,37 +1,52 @@
 extends Node3D
 ## The first time a material is drawn, the graphics driver has to prepare it,
-## which drops a frame or two. Drawing every model once at startup, hidden
-## under the floor, gets that done before play rather than the first time each
-## fruit appears. (Collision hulls are baked ahead of time instead; see
-## FruitData.hull.)
+## which can drop a frame or two. Draw the opening fruit under the floor
+## first, then prepare later merges in the background once per session.
 
 ## Still in the camera's view, so the models are really drawn, but the floor
 ## hides them.
 const DEPTH := 0.3
+static var _warmed := false
 
 func _ready():
+	if _warmed:
+		queue_free()
+		return
 	var field := PlayField.find(get_tree())
 	var spot := Vector3.ZERO
 	if field:
 		spot = Vector3(field.global_position.x, field.world_floor_y() - DEPTH, field.global_position.z)
-	for data in Fruit.CATALOG.fruits:
-		if data.mesh == null:
-			continue
+	var fruits := Fruit.CATALOG.fruits
+	var opening := mini(FruitPicker.new().base_count, fruits.size())
+	for i in opening:
+		_prepare(fruits[i], spot)
+	await RenderingServer.frame_post_draw
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.cartfulReady?.()", true)
+	await RenderingServer.frame_post_draw
+	for child in get_children():
+		child.queue_free()
+	for i in range(opening, fruits.size()):
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		_prepare(fruits[i], spot)
+		await RenderingServer.frame_post_draw
+		for child in get_children():
+			child.queue_free()
+	_warmed = true
+	queue_free()
+
+func _prepare(data: FruitData, spot: Vector3):
+	if data.mesh == null:
+		return
+	for ghost in [false, true]:
 		var model := MeshInstance3D.new()
 		model.mesh = data.mesh
+		if ghost:
+			var materials := Fruit.see_through_materials(data.mesh)
+			for i in materials.size():
+				model.set_surface_override_material(i, materials[i])
 		add_child(model)
 		model.global_position = spot
 		model.scale = Vector3.ONE * 0.1
-		# And see-through, as the next-fruit ghost shows it: that is a different
-		# material, prepared separately.
-		var faded := MeshInstance3D.new()
-		faded.mesh = data.mesh
-		var materials := Fruit.see_through_materials(data.mesh)
-		for i in materials.size():
-			faded.set_surface_override_material(i, materials[i])
-		add_child(faded)
-		faded.global_position = spot
-		faded.scale = Vector3.ONE * 0.1
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	queue_free()

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
 	The web build's page: Godot 4.7.2's own (godot.html in the web export
-	templates), set as the Web preset's custom HTML shell. Changed in three
-	places. The title is the store-style one, with a description for search
+	templates), set as the Web preset's custom HTML shell. The shell owns
+	music playback across rounds. The title has a description for search
 	results. The loading screen shows the boot splash picture
 	(game/splash/splash.png) with a rounded rainbow progress bar just under it,
 	not a thin bar near the bottom edge. And where a browser lacks something the
@@ -82,6 +82,26 @@ body {
 
 #status-progress, #status-notice {
 	display: none;
+}
+
+/* Keep moving on the compositor while WebAssembly or shaders occupy the main thread. */
+#status.preparing #status-splash {
+	animation: loading-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes loading-pulse {
+	to { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#status.preparing #status-splash { animation: none; }
+}
+
+#status-stage {
+	margin-top: 0.6rem;
+	font: bold 1rem system-ui, sans-serif;
+	color: #fffaf0;
+	text-shadow: 0 1px 3px #3d0d2b;
 }
 
 /* Rounded and outlined like the game's buttons, filling with the title's
@@ -170,7 +190,8 @@ body {
 
 		<div id="status">
 			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
-			<progress id="status-progress"></progress>
+			<progress id="status-progress" aria-label="Loading Cartful"></progress>
+			<div id="status-stage" role="status">Loading Cartful…</div>
 			<div id="status-notice"></div>
 		</div>
 
@@ -181,9 +202,40 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
 const pageTitle = document.title;
 
+// The web track has the same -12 dB level as the native player. Assigning
+// src on first input keeps even metadata requests out of the startup path.
+function enableMusic() {
+	const music = new Audio();
+	music.loop = true;
+	music.preload = 'none';
+	let started = false;
+	let pending = false;
+	function play() {
+		if (pending || !music.paused || document.hidden) return;
+		if (!music.src) music.src = 'music.mp3';
+		pending = true;
+		music.play().then(() => {
+			started = true;
+		}).catch((error) => {
+			// A browser may require a fresh gesture after returning to the tab.
+			if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+				console.warn('Music unavailable', error);
+			}
+		}).finally(() => { pending = false; });
+	}
+	for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+		window.addEventListener(event, play, { capture: true, passive: true });
+	}
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) music.pause();
+		else if (started) play();
+	});
+}
+
 (function () {
 	const statusOverlay = document.getElementById('status');
 	const statusProgress = document.getElementById('status-progress');
+	const statusStage = document.getElementById('status-stage');
 	const statusNotice = document.getElementById('status-notice');
 
 	let initializing = true;
@@ -199,7 +251,13 @@ const pageTitle = document.title;
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusOverlay.classList.toggle('preparing', mode === 'preparing');
+		statusProgress.style.display = mode === 'notice' ? 'none' : 'block';
+		statusStage.hidden = mode === 'notice';
+		if (mode === 'preparing') {
+			statusStage.textContent = 'Preparing your cart…';
+			statusProgress.removeAttribute('value');
+		}
 		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
 		statusMode = mode;
 	}
@@ -293,9 +351,14 @@ const pageTitle = document.title;
 		}
 	} else {
 		setStatusMode('progress');
+		// Engine startup and the first rendered scene can finish in either order.
+		const firstFrame = new Promise(resolve => { window.cartfulReady = resolve; });
 		engine.startGame({
 			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
+				if (statusMode !== 'progress') return;
+				if (total > 0 && current >= total) {
+					setStatusMode('preparing');
+				} else if (current > 0 && total > 0) {
 					statusProgress.value = current;
 					statusProgress.max = total;
 				} else {
@@ -304,11 +367,16 @@ const pageTitle = document.title;
 				}
 			},
 		}).then(() => {
-			setStatusMode('hidden');
+			setStatusMode('preparing');
 			// The engine renames the tab to the project name (Cartful) as it starts;
 			// keep the fuller title from <title>.
 			document.title = pageTitle;
-		}, displayFailureNotice);
+			return firstFrame;
+		}).then(() => {
+			delete window.cartfulReady;
+			setStatusMode('hidden');
+			enableMusic();
+		}).catch(displayFailureNotice);
 	}
 }());
 		</script>

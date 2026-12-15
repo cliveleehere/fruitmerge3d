@@ -1,16 +1,12 @@
 extends AudioStreamPlayer
-## The supermarket music loops via its import settings. Keep the playback
-## position across scene reloads so Play again doesn't restart the track.
-
-const MUSIC := preload("res://game/sounds/ghost_of_shepards_pie.ogg")
-
-static var _resume_at := 0.0
+## Keep a single player across Play again. The web shell streams its own
+## copy so Godot never loads or decodes the entire track in a browser.
 
 func _ready():
-	stream = MUSIC
+	if OS.has_feature("web"):
+		return
+	stream = load("res://game/sounds/ghost_of_shepards_pie.ogg")
+	volume_db = -12.0
 	# The shop's music plays on while the help screen pauses the game.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	play(_resume_at)
-
-func _exit_tree():
-	_resume_at = get_playback_position()
+	play()

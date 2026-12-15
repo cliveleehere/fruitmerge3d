@@ -21,6 +21,11 @@ config/icon="res://icon.svg"
 [autoload]
 
 DisplayScale="*uid://bekc6q3jrnweg"
+Music="*res://game/music.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/web_music/plugin.cfg")
 
 [input]
 

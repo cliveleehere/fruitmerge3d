@@ -18,6 +18,7 @@ const LIFETIME := 3.5
 var _material: StandardMaterial3D
 var _colors: Gradient
 var _shrink: Curve
+static var _warmed := false
 
 func _ready():
 	_material = StandardMaterial3D.new()
@@ -36,7 +37,10 @@ func _ready():
 	_shrink.add_point(Vector2(0.85, 1.0))
 	_shrink.add_point(Vector2(1.0, 0.0))
 	get_tree().node_added.connect(_on_node_added)
-	_warm_up()
+	if not _warmed:
+		# Let the opening fruit and cart render before preparing this rare effect.
+		await get_tree().create_timer(1.0, false).timeout
+		_warm_up()
 
 func _on_node_added(node: Node):
 	if node is Fruit:
@@ -56,6 +60,7 @@ func _warm_up():
 	hidden.emitting = true
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
+	_warmed = true
 	hidden.queue_free()
 
 func burst(at: Vector3):

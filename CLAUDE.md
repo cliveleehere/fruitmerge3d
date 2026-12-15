@@ -44,9 +44,11 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   `ffmpeg -t 3 -i source/freesound_community-clapping-slight-echo-102675.mp3 -af "afade=t=out:st=2:d=1" -c:a libvorbis -q:a 5 polite_clap.ogg`
   `ffmpeg -ss 1 -to 4.5 -i source/freesound_community-short-crowd-cheer-6713.mp3 -af "afade=t=out:st=2.5:d=1" -c:a libvorbis -q:a 5 crowd_cheer.ogg`
   `ffmpeg -i source/universfield-crowd-disappointment-reaction-352718.mp3 -c:a libvorbis -q:a 5 crowd_disappointment.ogg`
-  The music is re-encoded the same way, smaller (then set `loop=true` in
-  its `.import` again):
-  `ffmpeg -i source/music_for_videos-jazz-bossa-nova-163669.mp3 -c:a libvorbis -q:a 2 bossa_nova.ogg`
+  The native track is `ghost_of_shepards_pie.ogg` with looping enabled in
+  its import settings. To regenerate the separate web track from the same
+  source, run this from `game/sounds`. The web file includes the game's
+  −12 dB mix adjustment so phones can use their normal media volume.
+  `ffmpeg -i source/geoffreyburch-the-ghost-of-shepardx27s-pie-glbml-112816.mp3 -map 0:a:0 -map_metadata -1 -af volume=-12dB -c:a libmp3lame -b:a 128k -ar 48000 ../../web/audio/music.mp3`
 - A run that quits while the music plays (any `--quit-after` run) reports
   leaked instances and the music still in use: Godot doesn't free a playing
   sound at exit. It's harmless.
@@ -55,12 +57,16 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   it runs on plain hosts such as itch.io; no mobile texture compression, as
   no texture is VRAM-compressed) exports to `.export/web/` (gitignored):
   `<godot> --headless --path . --export-release "Web" .export/web/index.html`
+  The enabled `addons/web_music` export plugin copies `web/audio/music.mp3`
+  beside `index.html`. Include both files at the root when zipping the export
+  for itch.io. The custom shell requests the track on first input after the
+  opening frame renders. The Web preset excludes the native music from the PCK.
   Needs the 4.7.2 web export templates in
   `%APPDATA%\Godot\export_templates\4.7.2.stable\`. To try it, use the
   editor's Run in Browser button: the share sheet only works on a secure page
   (HTTPS or localhost). The page is `web/shell.html` (the preset's custom HTML
-  shell): Godot's own `godot.html` from the 4.7.2 templates, changed in three
-  places. The title is the store-style "Cartful: Fruit Merge Puzzle", put back
+  shell), based on Godot's own `godot.html` from the 4.7.2 templates.
+  The title is the store-style "Cartful: Fruit Merge Puzzle", put back
   once the engine starts (it renames the tab to the project name). The loading
   screen is the boot splash picture with a rounded rainbow progress bar under
   it. And a friendlier pink, rounded notice in the game's style shows when the
@@ -95,7 +101,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `fruit/fruit_data.gd`, `fruit/<name>.tres` | `FruitData`: name, color, size (relative volume), mass, mesh, baked hull. |
 | `fruit/fruit_catalog.gd`, `fruit_catalog.tres` | `FruitCatalog`: the single ordered list, smallest to largest (blueberry → watermelon, 11 fruits). Accessed as `Fruit.CATALOG`. |
 | `fruit/fruit_picker.gd` | `FruitPicker`: chooses the next fruit (split bell curve over the droppable range). |
-| `fruit/model_warmup.gd` | Draws every model once under the floor at startup so shader compilation doesn't hitch during play. |
+| `fruit/model_warmup.gd` | Prepares opening fruit first, signals the web splash after the first draw, then draws one later fruit and its ghost per frame under the floor. |
 | `fruit/models/make_*.gd` | Procedural mesh generators (SceneTree scripts) writing `fruit/models/<name>.tres`. Models are 1 unit across, centered, stem up, vertex-colored. |
 | `fruit/models/bake_hulls.gd` | Writes `fruit/models/<name>_hull.tres` for every catalog fruit with a mesh. |
 | `fruit/models/make_lowpoly.gd` | Writes `fruit/models/<name>_lowpoly.tres` (about 400 triangles, decimated with `ImporterMesh.generate_lods`) for every catalog fruit with a mesh, for the supermarket's fruit shelves. Per-part tweaks (`PART_TRIANGLES`, `PART_GROW`, `BANDED_PARTS`) keep the pineapple readable; two-sided parts get baked back faces, since the shelves draw with a one-sided material. |
@@ -108,7 +114,7 @@ Engine settings that matter (`project.godot`): Jolt Physics with
 | `game/recap_share.gd` | `RecapShare`: Save GIF (native file dialog) and X / Bluesky / Reddit buttons in one row under the recap photo (Bluesky and Reddit show their logos, `game/icons/*.svg`, from Simple Icons, CC0, with the UI outline added). Sharing saves to Pictures/<project name>/, copies the file to the clipboard (Windows: `Set-Clipboard -LiteralPath` via powershell.exe, on a thread; elsewhere it shows the file in the file manager) and opens the site's compose page with text, so the player pastes the GIF with Ctrl+V (share links can't carry files). Buttons take no keyboard focus (`FruityText.make_button()`). Built in `_ready` (disabled until `setup()` gives it a `GifMaker`); the status message keeps room for `STATUS_LINES` (2) lines, so keep every message within them. **Web build** (`RecapShare.is_web()`): Download replay downloads the GIF; a Share button (the usual three-dot share icon; only where the browser can share files) opens the share sheet with the GIF attached, the message and `GAME_URL` (a placeholder, marked TODO). Phones (`is_phone()`, from the `web_android` / `web_ios` feature tags) with a share sheet get just those two, as it lists the sites' apps; elsewhere X and Bluesky stay (Reddit is left out of the web build: no GIF to paste, and a bare link reads as self-promotion), and download the GIF (every click, so the browser's downloads pop-up shows it to drag from), say so, then open the site's compose page with the message and link after `SITE_OPEN_DELAY`, for the player to drag the download in (browsers can't copy GIFs to the clipboard). JavaScriptBridge.eval returns JavaScript booleans as 1 / 0, not `true` / `false`. |
 | `game/fruit_sounds.gd` | `FruitSounds`: bubble "bloop" on drop (`Cursor.fruit_dropped`) and "pop" on merge (`Fruit.merged`), preloaded from `game/sounds/*.wav` (rising sine chirps synthesised ahead of time by `game/sounds/make_sounds.gd`; making them at startup cost ~20 ms per restart). Merge pitch follows a pentatonic scale by the resulting fruit's catalog index; a small pool of `AudioStreamPlayer`s lets sounds overlap. A merge that makes a watermelon also plays polite applause (`polite_clap.ogg`), and two watermelons merging (`merged` with a null result) a crowd cheer (`crowd_cheer.ogg`); both cut with ffmpeg, see Running and checking. |
 | `game/confetti.gd` | A big burst of confetti when two watermelons merge and vanish (`Fruit.cleared`): a blast from where they met and a shower over the cart. `CPUParticles3D` (GPU particles are limited in the Compatibility renderer) of unshaded billboard cards that spin, float down and shrink away (no transparency needed); warms up its material under the floor at startup. |
-| `game/music.gd` | Background music: `game/sounds/bossa_nova.ogg` (a 79 s bossa nova track, re-encoded at about 96 kbps from the MP3 in `game/sounds/source/` to keep the web download small; see Running and checking), set to loop in its `.import` (`loop=true`). Keeps its place across Play again (a static resume position), so it feels like the shop's music. |
+| `game/music.gd` | A native autoload loops the OGG across Play again. On web, `web/shell.html` keeps one streaming HTML audio player across rounds. |
 | `game/fruity_text.gd` | `FruityText`: all UI text. RichTextLabels with each letter in a fruit colour, rounded bold system font, dark outline. Use `FruityText.make()` / `set_text()` for new UI text, and `FruityText.make_button()` for buttons (chunky, rounded, no keyboard focus), `make_icon_button()` for icon-only ones (white SVG icons with the dark outline drawn in, a tooltip naming them). |
 | `game/next_fruit_panel.gd` | Top-right UI panel: queue of `Cursor.upcoming`, a column, or on phones (`RecapShare.is_phone()`) a row of smaller slots (`phone_slot_size`) so it doesn't cover the cart, each fruit turning in its own SubViewport world, smaller fruits drawn a little smaller (`smallest_scale`). After a drop, a copy of the top view flies to the line and crossfades into the ghost; the rest slide up (or left). |
 | `game/drop_counter.gd` | Top-left UI panel: fruits dropped this game (the score, `Cursor.drop_count`, updated by its `fruit_dropped` signal). |
