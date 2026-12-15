@@ -64,6 +64,8 @@ func _ready():
 	var inside_radius := 0.0
 	var field := PlayField.find(get_tree())
 	if field:
+		_update_aspect()
+		get_viewport().size_changed.connect(_update_aspect)
 		inside_radius = _fit_to(field)
 	_target_distance = _distance
 	# Stay outside the box's bounding sphere, plus the near plane, so walls
@@ -83,17 +85,19 @@ func _exit_tree():
 	_kept_pitch = _pitch
 	_kept_distance = _target_distance
 
+## Keep the same field of view across the shorter dimension. Portrait gets
+## more vertical room without moving the camera behind the supermarket signs.
+func _update_aspect():
+	var size := get_viewport().get_visible_rect().size
+	keep_aspect = KEEP_WIDTH if size.x < size.y else KEEP_HEIGHT
+
 func _fit_to(field: PlayField) -> float:
 	var tall := field.height + fit_above
 	target = field.global_position + Vector3(0, field.floor_y + tall * 0.5, 0)
 	# A sphere, so the box fits the view from every angle.
 	var w := field.half_width
 	var radius := sqrt(2.0 * w * w + pow(tall * 0.5, 2.0))
-	# The narrower of the two view angles decides how far back we must be.
-	var vfov := deg_to_rad(fov)
-	var aspect := get_viewport().get_visible_rect().size.aspect()
-	var hfov := 2.0 * atan(tan(vfov * 0.5) * aspect)
-	_distance = radius / sin(minf(vfov, hfov) * 0.5) * fit_margin
+	_distance = radius / sin(deg_to_rad(fov) * 0.5) * fit_margin
 	return radius
 
 func _unhandled_input(event: InputEvent):

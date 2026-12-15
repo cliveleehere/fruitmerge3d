@@ -184,11 +184,10 @@ func _pick() -> FruitData:
 
 func ghost_screen_rect() -> Rect2:
 	var center := _ghost.global_position
-	var depth := -(camera.global_transform.affine_inverse() * center).z
-	var world_per_pixel := 2.0 * depth * tan(deg_to_rad(camera.fov) * 0.5) \
-			/ get_viewport().get_visible_rect().size.y
-	var width := Fruit.diameter_for(next_fruit) / world_per_pixel
 	var at := camera.unproject_position(center)
+	# Project a diameter along camera-right in either orientation.
+	var across := center + camera.global_basis.x * Fruit.diameter_for(next_fruit)
+	var width := at.distance_to(camera.unproject_position(across))
 	return Rect2(at - Vector2.ONE * width * 0.5, Vector2.ONE * width)
 
 func can_spawn() -> bool:
