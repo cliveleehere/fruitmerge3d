@@ -255,18 +255,17 @@ func _aim_at(screen_pos: Vector2, plane_y: float):
 	if point != null:
 		_move_line_to(point)
 
-## A finger doesn't aim: it slides the line by as much as it moves, so it can
-## stay clear of the fruit instead of covering it, and touching down never
-## jumps the line. The movement is measured on screen at the waiting fruit, so
-## the fruit moves as far as the finger; measured under the finger (lower on
-## the screen, so nearer), the fruit lagged it by a third.
-func _slide_by_touch(event: InputEventScreenDrag):
-	var plane_y := _touch_plane_y()
-	var fruit_at := camera.unproject_position(Vector3(global_position.x, plane_y, global_position.z))
-	var from: Variant = _point_on_plane(fruit_at, plane_y)
-	var to: Variant = _point_on_plane(fruit_at + event.relative, plane_y)
-	if from != null and to != null:
-		_move_line_to(global_position + (to - from))
+## A swipe across 40% of the short screen edge travels one cart width.
+## Only the camera heading affects direction. Zoom and tilt never change speed.
+const TOUCH_CART_SPAN := 0.4
+
+func _slide_by_touch(drag: Vector2):
+	var size := get_viewport().get_visible_rect().size
+	var units_per_pixel := 2.0 * _field.half_width / (maxf(1.0, minf(size.x, size.y)) * TOUCH_CART_SPAN)
+	var right := camera.global_basis.x
+	var toward := right.cross(Vector3.UP)
+	var step := (right * drag.x + toward * drag.y) * units_per_pixel
+	_move_line_to(global_position + step)
 
 ## The point at height `plane_y` under `screen_pos`, or null if the view
 ## doesn't reach that height there.
@@ -306,7 +305,8 @@ func _unhandled_input(event: InputEvent):
 		_on_touch(event)
 	elif event is InputEventScreenDrag:
 		if event.index == _aim_touch:
-			_slide_by_touch(event)
+			_slide_by_touch(event.position - _touches[event.index])
+			_touches[event.index] = event.position
 	elif event is InputEventMouseMotion:
 		_mouse_moved = true
 	elif event.is_action_pressed(&"drop_fruit"):
@@ -319,7 +319,8 @@ func _unhandled_input(event: InputEvent):
 func _on_touch(event: InputEventScreenTouch):
 	_last_touch_msec = Time.get_ticks_msec()
 	if event.pressed:
-		_touches[event.index] = true
+		_mouse_moved = false
+		_touches[event.index] = event.position
 		if _touches.size() == 1:
 			_aim_touch = event.index
 		else:
@@ -330,14 +331,6 @@ func _on_touch(event: InputEventScreenTouch):
 		_aim_touch = -1
 		if not event.canceled:
 			spawn_fruit()
-
-## Where the waiting fruit's middle is: Fruit.rest_height_for() above the top
-## of the line, as drop() places it.
-func _touch_plane_y() -> float:
-	var height := _top_y()
-	if next_fruit:
-		height += Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit))
-	return _field.world_floor_y() + height
 
 func _notification(what: int):
 	# Fingers lifted while the game was paused (the help screen) were never
