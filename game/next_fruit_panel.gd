@@ -30,13 +30,17 @@ extends CanvasLayer
 
 const VIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const VIEW_FOV := 30.0
-const MOBILE_INTERVAL := 1.0 / 30.0
+# Match the framing used by fruit/icons/make_icons.gd.
+const ICON_FOV := 25.0
+const UPRIGHT_ICON_SCALE := 0.72
 
 class Slot:
-	var view: SubViewportContainer
+	var view: Control
+	var icon: TextureRect
+	var fill: float
 	var viewport: SubViewport
 	var model: MeshInstance3D
-	var sphere_material := StandardMaterial3D.new()
+	var sphere_material: StandardMaterial3D
 
 var _slots: Array[Slot] = []
 ## Placed by hand rather than by a container, so they can slide.
@@ -46,8 +50,6 @@ var _tween: Tween
 
 ## Left to right (phones) rather than top to bottom.
 var _horizontal := RecapShare.is_phone() or OS.has_feature("mobile")
-var _refresh_elapsed := 0.0
-var _turn_elapsed := 0.0
 
 var _flyer: Slot
 var _fly_left := 0.0
@@ -66,19 +68,15 @@ func _ready():
 		detector.overflowed.connect(_stop)
 	cursor.upcoming_changed.connect(_show)
 	_show(cursor.upcoming, false)  # Already chosen if the cursor was ready first.
+	set_process(not _horizontal)
 
 func _process(delta: float):
-	_turn_elapsed += delta
-	_refresh_elapsed += delta
-	if not _horizontal or _refresh_elapsed >= MOBILE_INTERVAL:
+	if not _horizontal:
 		for slot in _slots:
-			slot.model.rotate_y(TAU * turn_speed * _turn_elapsed)
-			if _horizontal:
-				slot.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_turn_elapsed = 0.0
-		_refresh_elapsed = fmod(_refresh_elapsed, MOBILE_INTERVAL) if _horizontal else 0.0
+			slot.model.rotate_y(TAU * turn_speed * delta)
 	if _fly_left > 0.0:
-		_flyer.model.rotate_y(TAU * turn_speed * delta)
+		if _flyer.model:
+			_flyer.model.rotate_y(TAU * turn_speed * delta)
 		_fly_left = maxf(_fly_left - delta, 0.0)
 		_update_flight()
 
@@ -87,16 +85,19 @@ func _stop():
 	_flyer.view.visible = false
 	cursor.ghost_reveal = 1.0
 	for slot in _slots:
-		slot.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if slot.viewport:
+			slot.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
-func _start_flight(turn: float):
+func _start_flight():
 	if fly_time <= 0.0:
 		return
 	_set_fruit(_flyer, cursor.next_fruit)
-	_flyer.model.rotation.y = turn
+	if _flyer.model:
+		_flyer.model.rotation.y = _slots[0].model.rotation.y
 	_fly_from = Rect2(_queue_area.get_global_rect().position + _slot_position(0), Vector2.ONE * slot_size)
 	_fly_left = fly_time
 	_flyer.view.visible = true
+	set_process(true)
 	_update_flight()
 
 ## The ghost's place on screen is worked out afresh each frame, so the flight
@@ -105,9 +106,8 @@ func _update_flight():
 	var t := 1.0 - _fly_left / fly_time
 	var e := 1.0 - pow(1.0 - t, 3.0)
 	var target: Rect2 = cursor.ghost_screen_rect()
-	var fill := 1.0 / (2.0 * VIEW_CAMERA_POSITION.length() * tan(deg_to_rad(VIEW_FOV) * 0.5))
-	# Ending with the model as wide as the ghost, however much it is shrunk.
-	var width := lerpf(slot_size, target.size.x / (fill * _flyer.model.scale.x), e)
+	# Account for padding around the fruit in the icon or viewport.
+	var width := lerpf(slot_size, target.size.x / _flyer.fill, e)
 	var center := _fly_from.get_center().lerp(target.get_center(), e)
 	var view := _flyer.view
 	view.scale = Vector2.ONE * width / slot_size
@@ -118,6 +118,7 @@ func _update_flight():
 	if _fly_left <= 0.0:
 		view.visible = false
 		cursor.ghost_reveal = 1.0
+		set_process(not _horizontal)
 
 func _slot_position(i: int) -> Vector2:
 	var along := i * (slot_size + slot_gap)
@@ -125,12 +126,10 @@ func _slot_position(i: int) -> Vector2:
 
 func _show(fruits: Array, advanced: bool):
 	if advanced:
-		_start_flight(_slots[0].model.rotation.y)
+		_start_flight()
 		_slots.push_back(_slots.pop_front())
 	for i in _slots.size():
 		_set_fruit(_slots[i], fruits[i] if i < fruits.size() else null)
-		if _horizontal:
-			_slots[i].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 	if _tween:
 		_tween.kill()
@@ -144,13 +143,26 @@ func _show(fruits: Array, advanced: bool):
 	_tween = create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	for i in _slots.size():
 		_tween.tween_property(_slots[i].view, "position", _slot_position(i), slide_time)
-	var newcomer: SubViewportContainer = _slots.back().view
+	var newcomer: Control = _slots.back().view
 	newcomer.modulate.a = 0.0
 	_tween.tween_property(newcomer, "modulate:a", 1.0, slide_time)
 
 func _set_fruit(slot: Slot, fruit: FruitData):
-	slot.model.visible = fruit != null
+	if slot.icon:
+		slot.icon.visible = fruit != null
+	else:
+		slot.model.visible = fruit != null
 	if fruit == null:
+		return
+	var fruit_scale := _scale_for(fruit)
+	var fov := ICON_FOV if slot.icon else VIEW_FOV
+	slot.fill = fruit_scale / (2.0 * VIEW_CAMERA_POSITION.length() * tan(deg_to_rad(fov) * 0.5))
+	if slot.icon:
+		slot.icon.texture = load("res://fruit/icons/%s.png" % fruit.fruit_name)
+		slot.icon.size = Vector2.ONE * slot_size * fruit_scale
+		slot.icon.position = (slot.view.size - slot.icon.size) * 0.5
+		if fruit.drop_upright:
+			slot.fill *= UPRIGHT_ICON_SCALE
 		return
 	if fruit.mesh:
 		slot.model.mesh = fruit.mesh
@@ -161,7 +173,7 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 		slot.model.material_override = slot.sphere_material
 	# Turned as it will drop, so it matches the ghost it flies into.
 	slot.model.rotation.z = Fruit.drop_tilt_for(fruit)
-	slot.model.scale = Vector3.ONE * _scale_for(fruit)
+	slot.model.scale = Vector3.ONE * fruit_scale
 
 func _build(count: int):
 	var panel := PanelContainer.new()
@@ -201,12 +213,21 @@ func _build(count: int):
 
 func _build_slot() -> Slot:
 	var slot := Slot.new()
-	slot.view = SubViewportContainer.new()
-	slot.view.stretch = true
+	if _horizontal:
+		slot.view = Control.new()
+		slot.icon = TextureRect.new()
+		slot.icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot.icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.view.add_child(slot.icon)
+	else:
+		var container := SubViewportContainer.new()
+		container.stretch = true
+		slot.view = container
+		slot.sphere_material = StandardMaterial3D.new()
+		slot.viewport = _build_view(slot)
+		container.add_child(slot.viewport)
 	slot.view.size = Vector2.ONE * slot_size
 	slot.view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.viewport = _build_view(slot)
-	slot.view.add_child(slot.viewport)
 	return slot
 
 ## Lights placed like the game's key and fill lights, so fruits look as they do
@@ -215,7 +236,7 @@ func _build_view(slot: Slot) -> SubViewport:
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
-	view.msaa_3d = Viewport.MSAA_2X if _horizontal else Viewport.MSAA_4X
+	view.msaa_3d = Viewport.MSAA_4X
 
 	var camera := Camera3D.new()
 	camera.fov = VIEW_FOV
