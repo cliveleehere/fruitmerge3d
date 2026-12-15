@@ -16,6 +16,7 @@ const ROOM_SHADER := preload("res://level/store_room.gdshader")
 @export var inner_ring := 4.2
 ## Changes the layout of the products.
 @export var layout_seed := 7
+@export var show_department_signs := true
 
 ## Everything in the shop is big and chunky, with few parts: seen from the play
 ## field, small parts and thin edges are only a pixel or two across and shimmer
@@ -80,7 +81,8 @@ func _ready():
 		for u in UNITS_PER_SIDE:
 			offsets.append((u - (UNITS_PER_SIDE - 1) * 0.5) * UNIT.x)
 		_build_side(side, inner_ring, offsets, DEPARTMENTS[side].stock)
-		_hang_sign(side, DEPARTMENTS[side])
+		if show_department_signs:
+			_hang_sign(side, DEPARTMENTS[side])
 	for side in 4:
 		_build_fridges(side)
 	_draw_parts()

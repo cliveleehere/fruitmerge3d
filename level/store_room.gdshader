@@ -35,10 +35,13 @@ void fragment() {
 		float y = world_pos.y;
 		vec3 col = wall_color * mix(0.92, 1.0, smoothstep(0.0, band_bottom, y));
 		col = mix(col, trim_color, step(y, skirting));
-		float in_band = step(band_bottom, y) * step(y, band_top);
-		col = mix(col, trim_color, in_band);
+		// Soften each painted edge across roughly one screen pixel.
+		float aa = max(fwidth(y) * 0.65, 0.00001);
 		float mid = (band_bottom + band_top) * 0.5;
-		col = mix(col, stripe_color, step(abs(y - mid), 0.12));
+		float dist = abs(y - mid);
+		float half_band = (band_top - band_bottom) * 0.5;
+		col = mix(col, trim_color, 1.0 - smoothstep(half_band - aa, half_band + aa, dist));
+		col = mix(col, stripe_color, 1.0 - smoothstep(0.12 - aa, 0.12 + aa, dist));
 		ALBEDO = col;
 	} else {
 		vec2 p = world_pos.xz;
