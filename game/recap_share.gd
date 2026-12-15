@@ -69,6 +69,7 @@ window.fruitmergeShareGif = function (base64, name, text, url) {
 var _maker: GifMaker
 var _message := ""
 var _status: RichTextLabel
+var _save_progress: ProgressBar
 var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
 var _shared_path := ""
@@ -113,6 +114,7 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save.pressed.connect(_on_save)
 	row.add_child(save)
+	_build_save_progress(save)
 	var small: Array[Button] = []
 	if web and can_share_files:
 		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
@@ -135,15 +137,43 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	_status.custom_minimum_size.y = FruityText.font().get_height(STATUS_SIZE) * STATUS_LINES
 	add_child(_status)
 
+## Draw the fill behind the disabled button's label and rounded outline.
+func _build_save_progress(save: Button):
+	var outline := save.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
+	outline.draw_center = false
+	save.add_theme_stylebox_override("disabled", outline)
+	save.add_theme_color_override("font_disabled_color", Color.WHITE)
+	var inset := outline.border_width_left
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#655965")
+	track.set_corner_radius_all(outline.corner_radius_top_left - inset)
+	var fill := track.duplicate() as StyleBoxFlat
+	fill.bg_color = SAVE_COLOR
+	_save_progress = ProgressBar.new()
+	_save_progress.show_percentage = false
+	_save_progress.show_behind_parent = true
+	_save_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_save_progress.add_theme_stylebox_override("background", track)
+	_save_progress.add_theme_stylebox_override("fill", fill)
+	save.add_child(_save_progress)
+	_save_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, inset)
+
 func _process(_delta):
 	if _maker and _maker.gif.is_empty():
-		FruityText.set_text(_status, "Making GIF... %d%%" % roundi(_maker.progress * 100.0))
+		var percent := roundi(_maker.progress * 100.0)
+		if _save_progress.value != percent:
+			_save_progress.value = percent
+			FruityText.set_text(_status, "Making GIF... %d%%" % percent)
 
 func _set_ready(available: bool):
 	for button in _buttons:
 		button.disabled = not available
+	_save_progress.visible = not available
 	if available:
 		FruityText.set_text(_status, "Share your game!")
+	else:
+		_save_progress.value = 0
+		FruityText.set_text(_status, "Making GIF... 0%")
 
 func _on_save():
 	if is_web():
