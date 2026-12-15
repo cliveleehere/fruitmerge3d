@@ -49,13 +49,14 @@ func _initialize():
 	_stock_cart(cart)
 
 	var column := VBoxContainer.new()
+	column.position.y = -40
 	column.size = Vector2(406, SIZE.y)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	view.add_child(column)
 	column.add_child(FruityText.make(TITLE, 90))
 
 	var subtitle := FruityText.make(TAGLINE, 25)
-	subtitle.position = Vector2(0, 232)
+	subtitle.position = column.position + Vector2(0, 232)
 	subtitle.size.x = column.size.x
 	subtitle.add_theme_color_override("font_outline_color", Color.BLACK)
 	subtitle.add_theme_constant_override("outline_size", 9)
