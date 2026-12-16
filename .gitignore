@@ -17,3 +17,4 @@
 
 # Blender autosave files
 __autosave.blend
+tests/*.csv
