@@ -1,8 +1,7 @@
 class_name Fruit extends RigidBody3D
 
-## Puts the watermelon (each fruit 1.175x wider than the one before) at about
-## 1.35 across, as big as the 1.5-wide play field holds.
-const BASE_DIAMETER := 0.2686
+## Diameter of a blueberry (size 1.0) in world units.
+const BASE_DIAMETER := 0.2298928297
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 const GROUP := &"fruits"
 ## The floor clamp (see _integrate_forces) lets a fruit falling faster than
@@ -222,7 +221,7 @@ func get_diameter() -> float:
 static func diameter_for(fruit_data: FruitData) -> float:
 	if fruit_data == null:
 		return 1.0
-	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0) * fruit_data.model_scale
+	return BASE_DIAMETER * pow(fruit_data.size, 1.0 / 3.0)
 
 func get_radius() -> float:
 	return radius_for(data)

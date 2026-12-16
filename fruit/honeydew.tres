@@ -8,7 +8,7 @@
 script = ExtResource("1_6qvbi")
 fruit_name = "honeydew"
 color = Color(0.78, 0.86, 0.56, 1)
-size = 77.808
+size = 172.9066667
 mass = 4.27
 mesh = ExtResource("2_model")
 hull = ExtResource("3_hull")

@@ -142,12 +142,11 @@ container resets both when it lays the control out.
   `half_width` / `bottom_half_width` / `height` / `floor_y`; never move
   wall/floor nodes directly. The bottom must stay wider than the largest
   fruit (watermelon, ~1.35 across) or it can't reach the floor.
-- **Fruit size:** `diameter = Fruit.BASE_DIAMETER * cbrt(data.size) * data.model_scale`
-  (`model_scale` is 0.9 for the dragonfruit and pineapple, whose spikes and
-  crown make them look bigger; leave the catalog sizes alone for that). Each
-  catalog step is ×1.622 in size (×1.175 wider). `mass ≈ cbrt(size)`; keep the
+- **Fruit size:** `diameter = Fruit.BASE_DIAMETER * cbrt(data.size)`.
+  Size is volume relative to a blueberry (1.0) and includes adjustments for
+  dragonfruit spikes and the pineapple crown. Mass is tuned separately. Keep the
   heaviest within ~32× the lightest or Jolt lets heavy fruits swallow light ones.
-  Changing sizes means updating every `fruit/<name>.tres` consistently.
+  Adjust individual sizes in `fruit/<name>.tres` or scale all diameters with `BASE_DIAMETER`.
 - **Scaling:** never scale the RigidBody; `apply_fruit_data()` scales the
   MeshInstance3D and CollisionShape3D children.
 - **Collision:** fruits with a mesh collide using its convex hull
