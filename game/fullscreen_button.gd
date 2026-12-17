@@ -1,8 +1,8 @@
 class_name FullscreenButton
 extends CanvasLayer
 
-## A round button in the bottom-right corner that takes the page full screen
-## and back on standalone mobile pages. An embedding page such as itch.io
+## Toggles full screen from the bottom-right corner on desktop and
+## standalone web pages. An embedding page such as itch.io
 ## controls its own fullscreen state, which the game canvas cannot exit.
 
 @export_range(0, 200) var margin := 16
@@ -20,7 +20,7 @@ const ICON_SIZE := 26
 var _button: Button
 
 func _ready():
-	if not (RecapShare.is_phone() and _can_go_full_screen()):
+	if not _can_go_full_screen():
 		set_process(false)
 		queue_free()
 		return
@@ -28,9 +28,13 @@ func _ready():
 	# game: the player may want full screen at any point.
 	layer = 2
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Browsers handle Escape themselves.
+	set_process_input(OS.has_feature("pc") and not OS.has_feature("web"))
 	_build()
 
 static func _can_go_full_screen() -> bool:
+	if not OS.has_feature("web"):
+		return OS.has_feature("pc")
 	return JavaScriptBridge.eval(
 			"window.self === window.top && (document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 1 : 0", true) == 1
 
@@ -50,6 +54,12 @@ func _build():
 	_button.pressed.connect(_toggle)
 	add_child(_button)
 
+func _input(event: InputEvent):
+	if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
+		if _is_full_screen():
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			get_viewport().set_input_as_handled()
+
 func _toggle():
 	if _is_full_screen():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
@@ -59,8 +69,7 @@ func _toggle():
 static func _is_full_screen() -> bool:
 	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 
-## Polled: the player can also leave full screen with the phone's back
-## gesture, which the button never hears about.
+## The player can also leave full screen with Escape or a phone's back gesture.
 func _process(_delta):
 	var icon := EXIT_ICON if _is_full_screen() else ENTER_ICON
 	if _button.icon != icon:
