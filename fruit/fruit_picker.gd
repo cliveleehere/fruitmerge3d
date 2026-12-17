@@ -4,9 +4,9 @@ extends RefCounted
 ## Unlocks depend on the number of drops, regardless of merges.
 ## After 140 drops, reshuffle the final bag every 30 drops.
 const BAGS := [
-	[2, 2, 2],                       # 0-5
-	[2, 2, 2, 2],                    # 6-14
-	[3, 3, 3, 2, 1],                 # 20-31
+	[2, 2],                       # 0-5
+	[1, 2, 1],                    # 6-14
+	[2, 2, 3, 1, 1],                 # 20-31
 	[3, 3, 4, 3, 2, 1],              # 32-49
 	[3, 3, 4, 5, 4, 3, 1],           # 50-74
 	[4, 4, 5, 6, 5, 3, 2, 1],        # 75-109
