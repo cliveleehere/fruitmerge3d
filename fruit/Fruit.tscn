@@ -4,7 +4,7 @@
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_bounce"]
 friction = 0.3
-bounce = 0.3
+bounce = 0.2
 
 [sub_resource type="SphereMesh" id="SphereMesh_uleoo"]
 

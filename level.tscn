@@ -4,7 +4,7 @@
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_box"]
 friction = 0.3
-bounce = 0.2
+bounce = 0.3
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_rim"]
 friction = 0.0
