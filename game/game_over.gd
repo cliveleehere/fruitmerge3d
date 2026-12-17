@@ -197,9 +197,10 @@ func _start_share():
 	var maker := recorder.gif_maker
 	maker.make(_recap, recap_hold, GifMaker.caption(counter.merges))
 
-	var message := GifMaker.caption(counter.merges)
-	if counter.watermelons > 0:
-		message += " I made %d watermelon%s 🍉" % [counter.watermelons, "" if counter.watermelons == 1 else "s"]
+	var message :=  "I merged %d fruits in Cartful! " % [counter.merges]
+	for i in range(counter.watermelons):
+		message += "🍉"
+	
 	_share.setup(maker, message)
 	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
 
