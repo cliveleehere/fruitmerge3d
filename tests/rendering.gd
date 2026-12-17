@@ -87,7 +87,7 @@ func _initialize():
 		field._sides[0].fabric.set_shader_parameter("main_alpha", 0.5)
 		await RenderingServer.frame_post_draw
 		assert(field._sides[0].fabric.get_shader_parameter("main_alpha") == 0.5)
-		await _check_lemon_shadow(cursor)
+		await _check_custom_shadows(cursor)
 		game.get_node("OverflowDetector").force_overflow()
 		await RenderingServer.frame_post_draw
 		assert(not panel.is_processing())
@@ -101,25 +101,30 @@ func _initialize():
 	print("Preview and cart rendering checks passed")
 	quit()
 
-func _check_lemon_shadow(cursor):
+func _check_custom_shadows(cursor):
 	var material: ShaderMaterial = cursor._shadow.material_override
-	cursor.next_fruit = preload("res://fruit/lemon.tres")
-	cursor._update_ghost()
-	await RenderingServer.frame_post_draw
-	var radii: Vector2 = material.get_shader_parameter("radii")
-	assert(radii.x > radii.y and radii.y > 0.0)
-	var start: Vector2 = material.get_shader_parameter("long_axis")
-	for i in 12:
+	var fruits := [preload("res://fruit/lemon.tres"), preload("res://fruit/peach.tres"),
+		preload("res://fruit/dragonfruit.tres"), preload("res://fruit/blueberry.tres")]
+	for fruit: FruitData in fruits:
+		cursor.next_fruit = fruit
+		cursor._update_ghost()
 		await RenderingServer.frame_post_draw
-	var axis: Vector2 = material.get_shader_parameter("long_axis")
-	var along: Vector3 = cursor._ghost.global_basis.x
-	assert(not axis.is_equal_approx(start))
-	assert(axis.is_equal_approx(Vector2(along.x, along.z).normalized()))
-	cursor.next_fruit = preload("res://fruit/blueberry.tres")
-	cursor._update_ghost()
-	await RenderingServer.frame_post_draw
-	radii = material.get_shader_parameter("radii")
-	assert(is_equal_approx(radii.x, radii.y))
+		var radii: Vector2 = material.get_shader_parameter("radii")
+		assert(radii.y > 0.0)
+		assert((radii.x > radii.y) == (fruit.fruit_name == "lemon"))
+		var shape: int = material.get_shader_parameter("shape")
+		if fruit.fruit_name == "blueberry":
+			assert(shape == cursor.ShadowShape.ROUND)
+			continue
+		assert(shape == cursor.ShadowShape[fruit.fruit_name.to_upper()])
+		var start: Vector2 = material.get_shader_parameter("heading")
+		for i in 12:
+			await RenderingServer.frame_post_draw
+		var axis: Vector2 = material.get_shader_parameter("heading")
+		var basis: Basis = cursor._ghost.global_basis
+		var along := -basis.y if fruit.drop_upright else basis.x
+		assert(not axis.is_equal_approx(start))
+		assert(axis.is_equal_approx(Vector2(along.x, along.z).normalized()))
 
 func _check_ghost(cursor):
 	assert(cursor._ghost.visible)

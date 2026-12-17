@@ -28,6 +28,12 @@ var _picker := FruitPicker.new()
 ## How many fruits are queued after the one on the line.
 @export_range(1, 5) var upcoming_count := 3
 const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
+enum ShadowShape { ROUND, LEMON, PEACH, DRAGONFRUIT }
+const SHADOW_SHAPES := {
+	"lemon": ShadowShape.LEMON,
+	"peach": ShadowShape.PEACH,
+	"dragonfruit": ShadowShape.DRAGONFRUIT,
+}
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
 @onready var _line: MeshInstance3D = $MeshInstance3D
@@ -117,14 +123,17 @@ func _update_line_length():
 		var radius := Fruit.drop_half_width_for(next_fruit)
 		var radii := Vector2.ONE * radius
 		var axis := Vector2.RIGHT
-		if next_fruit.fruit_name == "lemon" and next_fruit.mesh:
-			# The lemon runs along local X. Project it onto the floor as it spins.
-			var along := _ghost.global_basis.x
+		var shape: int = SHADOW_SHAPES.get(next_fruit.fruit_name, ShadowShape.ROUND)
+		if shape != ShadowShape.ROUND:
+			# Undo the upright drop tilt before projecting the model's heading.
+			var along := (_ghost.global_basis * Fruit.drop_basis_for(next_fruit).transposed()).x
 			axis = Vector2(along.x, along.z).normalized()
+		if shape == ShadowShape.LEMON and next_fruit.mesh:
 			radii.y = next_fruit.mesh.get_aabb().size.z * 0.5 * Fruit.diameter_for(next_fruit)
-		_place_shadow(_shadow, global_position, radii, top.y, axis)
+		_place_shadow(_shadow, global_position, radii, top.y, axis, shape)
 
-func _place_shadow(shadow: MeshInstance3D, at: Vector3, radii: Vector2, top_y: float, axis := Vector2.RIGHT):
+func _place_shadow(shadow: MeshInstance3D, at: Vector3, radii: Vector2, top_y: float,
+		axis := Vector2.RIGHT, shape := ShadowShape.ROUND):
 	var bottom_y := _field.world_floor_y() - 0.05
 	# Pad the cylinder a little so it always encloses the whole footprint.
 	var pad := 0.02
@@ -135,7 +144,8 @@ func _place_shadow(shadow: MeshInstance3D, at: Vector3, radii: Vector2, top_y: f
 	var material: ShaderMaterial = shadow.material_override
 	material.set_shader_parameter("center_xz", Vector2(at.x, at.z))
 	material.set_shader_parameter("radii", radii)
-	material.set_shader_parameter("long_axis", axis)
+	material.set_shader_parameter("heading", axis)
+	material.set_shader_parameter("shape", shape)
 	material.set_shader_parameter("top_y", top_y)
 	material.set_shader_parameter("bottom_y", bottom_y)
 
