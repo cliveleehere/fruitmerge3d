@@ -2,6 +2,8 @@ class_name Fruit extends RigidBody3D
 
 ## Diameter of a blueberry (size 1.0) in world units.
 const BASE_DIAMETER := 0.2298928297
+const PREVIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
+const ICON_TURN := 0.6
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 const GROUP := &"fruits"
 ## The floor clamp (see _integrate_forces) lets a fruit falling faster than
@@ -278,6 +280,13 @@ static func drop_tilt_for(fruit_data: FruitData) -> float:
 
 static func drop_basis_for(fruit_data: FruitData) -> Basis:
 	return Basis(Vector3.BACK, drop_tilt_for(fruit_data))
+
+static func icon_basis_for(fruit_data: FruitData) -> Basis:
+	var pose := Basis(Vector3.UP, ICON_TURN) * drop_basis_for(fruit_data)
+	if fruit_data.fruit_name == "coconut" and not fruit_data.drop_upright:
+		# Tip the three eyes toward the camera.
+		pose = Basis(Vector3.RIGHT, 0.75) * pose
+	return pose
 
 ## How far the fruit reaches sideways from its centre as it drops, turned
 ## as it is dropped: the room it needs to clear the walls.

@@ -9,19 +9,14 @@ extends SceneTree
 ## then rescan (--import) so Godot imports the pictures.
 
 const SIZE := 128
-const CAMERA_POSITION := Vector3(0, 0.9, 2.4)
+const CAMERA_POSITION := Fruit.PREVIEW_CAMERA_POSITION
 ## Narrower than the panel's view, so the fruit fills the picture (with room
 ## for the pineapple's crown).
 const FOV := 25.0
-## Turned so each fruit shows its best side: the stem leaning a little away.
-const TURN := 0.6
 ## Fruits dropped standing up (FruitData.drop_upright) stand up in their icons
 ## too, as they look in the queue and on the drop line.
 ## Standing, they are taller than the picture: shrunk to fit, crown and all.
 const STAND_UP_SCALE := 0.72
-## The coconut's three eyes sit near its top, which the camera only grazes;
-## tipped toward the camera, they show.
-const COCONUT_TILT := 0.75
 
 func _initialize():
 	var view := SubViewport.new()
@@ -52,11 +47,9 @@ func _initialize():
 		if data.mesh == null:
 			continue
 		model.mesh = data.mesh
-		var pose := Basis(Vector3.UP, TURN)
+		var pose := Fruit.icon_basis_for(data)
 		if data.drop_upright:
-			pose = pose * Fruit.drop_basis_for(data).scaled(Vector3.ONE * STAND_UP_SCALE)
-		elif data.fruit_name == "coconut":
-			pose = Basis(Vector3.RIGHT, COCONUT_TILT) * pose
+			pose = pose.scaled(Vector3.ONE * STAND_UP_SCALE)
 		model.basis = pose
 		# A few frames, so the new mesh has certainly been drawn.
 		for i in 3:

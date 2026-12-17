@@ -15,20 +15,16 @@ extends CanvasLayer
 @export_range(0, 64) var slot_gap := 4
 ## Gap between the panel and the screen corner, in pixels.
 @export_range(0, 200) var margin := 16
-## How fast the fruits turn, in turns per second.
-@export_range(0.0, 2.0, 0.01) var turn_speed := 0.1
 ## Seconds the queue takes to slide up after a drop.
 @export_range(0.0, 1.0, 0.01) var slide_time := 0.3
 ## Seconds the top fruit takes to fly to the line after a drop.
 @export_range(0.0, 2.0, 0.01) var fly_time := 0.4
-## Share of the flight, at its end, spent fading into the cursor's ghost.
-@export_range(0.0, 1.0, 0.01) var fly_fade := 0.4
 ## Size of the smallest fruit's model next to the largest's, which fills its
 ## view. Fruits in between grow evenly (by the same factor each step), so the
 ## queue hints at how big each fruit is without the small ones getting lost.
 @export_range(0.2, 1.0, 0.01) var smallest_scale := 0.7
 
-const VIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
+const VIEW_CAMERA_POSITION := Fruit.PREVIEW_CAMERA_POSITION
 const VIEW_FOV := 30.0
 # Match the framing used by fruit/icons/make_icons.gd.
 const ICON_FOV := 25.0
@@ -54,9 +50,9 @@ var _horizontal := RecapShare.is_phone() or OS.has_feature("mobile")
 var _web := RecapShare.is_web()
 var _use_icons: bool
 
-var _flyer: Slot
 var _fly_left := 0.0
-var _fly_from := Rect2()
+var _fly_from := Vector2.ZERO
+var _fly_diameter := 0.0
 
 func _ready():
 	if cursor == null or not cursor.has_signal("upcoming_changed"):
@@ -77,52 +73,42 @@ func _ready():
 func _process(delta: float):
 	if not _use_icons:
 		for slot in _slots:
-			slot.model.rotate_y(TAU * turn_speed * delta)
+			slot.model.rotate_y(cursor.GHOST_SPIN_SPEED * delta)
 	if _fly_left > 0.0:
-		if _flyer.model:
-			_flyer.model.rotate_y(TAU * turn_speed * delta)
 		_fly_left = maxf(_fly_left - delta, 0.0)
 		_update_flight()
 
 func _stop():
 	set_process(false)
-	_flyer.view.visible = false
-	cursor.ghost_reveal = 1.0
+	if _fly_left > 0.0:
+		_fly_left = 0.0
+		cursor.place_flying_ghost(_fly_from, _fly_diameter, 1.0)
 	for slot in _slots:
 		if slot.viewport:
 			slot.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _start_flight():
+	var slot := _slots[0]
+	_match_ghost(slot)
 	if fly_time <= 0.0:
 		return
-	_set_fruit(_flyer, cursor.next_fruit)
-	if _flyer.model:
-		_flyer.model.rotation.y = _slots[0].model.rotation.y
-	_fly_from = Rect2(_queue_area.get_global_rect().position + _slot_position(0), Vector2.ONE * slot_size)
+	_fly_from = slot.view.get_global_rect().get_center()
+	_fly_diameter = slot_size * slot.fill
 	_fly_left = fly_time
-	_flyer.view.visible = true
 	set_process(true)
 	_update_flight()
 
-## The ghost's place on screen is worked out afresh each frame, so the flight
-## follows the line and the camera.
 func _update_flight():
-	var t := 1.0 - _fly_left / fly_time
-	var e := 1.0 - pow(1.0 - t, 3.0)
-	var target: Rect2 = cursor.ghost_screen_rect()
-	# Account for padding around the fruit in the icon or viewport.
-	var width := lerpf(slot_size, target.size.x / _flyer.fill, e)
-	var center := _fly_from.get_center().lerp(target.get_center(), e)
-	var view := _flyer.view
-	view.scale = Vector2.ONE * width / slot_size
-	view.position = center - Vector2.ONE * width * 0.5
-	var fade := smoothstep(1.0 - fly_fade, 1.0, t) if fly_fade > 0.0 else floorf(t)
-	view.modulate.a = 1.0 - fade
-	cursor.ghost_reveal = fade
+	var progress := 1.0 - pow(_fly_left / fly_time, 3.0)
+	cursor.place_flying_ghost(_fly_from, _fly_diameter, progress)
 	if _fly_left <= 0.0:
-		view.visible = false
-		cursor.ghost_reveal = 1.0
 		set_process(not _use_icons)
+
+func _match_ghost(slot: Slot):
+	if slot.icon:
+		cursor.match_preview(Fruit.icon_basis_for(cursor.next_fruit), Fruit.ICON_TURN)
+	else:
+		cursor.match_preview(slot.model.basis.orthonormalized(), slot.model.rotation.y)
 
 func _slot_position(i: int) -> Vector2:
 	var along := i * (slot_size + slot_gap)
@@ -132,6 +118,8 @@ func _show(fruits: Array, advanced: bool):
 	if advanced:
 		_start_flight()
 		_slots.push_back(_slots.pop_front())
+	elif _use_icons and cursor.next_fruit:
+		_match_ghost(_slots[0])
 	for i in _slots.size():
 		_set_fruit(_slots[i], fruits[i] if i < fruits.size() else null)
 
@@ -210,10 +198,6 @@ func _build(count: int):
 		_queue_area.add_child(slot.view)
 		_slots.append(slot)
 
-	# Added last, so it is drawn over the panel.
-	_flyer = _build_slot()
-	_flyer.view.visible = false
-	add_child(_flyer.view)
 
 func _build_slot() -> Slot:
 	var slot := Slot.new()

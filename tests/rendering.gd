@@ -44,27 +44,42 @@ func _initialize():
 		assert(hidden == 2)
 		camera.global_position *= Vector3(-1, 1, -1)
 		camera.look_at(camera.target)
+		var slot = panel._slots[0]
+		var start: Vector2 = slot.view.get_global_rect().get_center()
+		var pixels: float = slot.fill * panel.slot_size
+		var pose := Fruit.icon_basis_for(cursor.upcoming[0]) if icons else (slot.model as Node3D).basis.orthonormalized()
 		cursor.spawn_fruit(true)
+		var ghost: MeshInstance3D = cursor._ghost
+		_check_ghost(cursor)
+		assert(camera.unproject_position(ghost.global_position).distance_to(start) < 0.01)
+		var edge := ghost.global_position + camera.global_basis.x * ghost.scale.x
+		assert(absf(camera.unproject_position(edge).distance_to(start) - pixels) < 0.01)
+		var expected := Basis.looking_at(-Fruit.PREVIEW_CAMERA_POSITION).inverse() * pose
+		var actual := camera.global_basis.inverse() * ghost.global_basis.orthonormalized()
+		assert(actual.is_equal_approx(expected))
 		if icons:
-			assert(panel._flyer.icon.texture.resource_path.ends_with("/%s.png" % cursor.next_fruit.fruit_name))
 			assert(panel._slots[0].view.position == panel._slot_position(1))
-			assert(cursor.ghost_reveal == 0.0)
 		for i in 12:
-			var pos: Vector2 = panel._flyer.view.position
+			var before := ghost.global_transform
 			await RenderingServer.frame_post_draw
-			assert(panel._flyer.view.visible and pos != panel._flyer.view.position)
+			_check_ghost(cursor)
+			assert(ghost.global_position != before.origin)
+			assert(not ghost.global_basis.orthonormalized().is_equal_approx(before.basis.orthonormalized()))
 		assert(field._fading)
-		for i in 8:
+		for i in 14:
 			await RenderingServer.frame_post_draw
-		if icons:
-			assert(cursor.ghost_reveal > 0 and cursor.ghost_reveal < 1)
-			assert(is_equal_approx(panel._flyer.view.modulate.a + cursor.ghost_reveal, 1.0))
-		for i in 62:
+		assert(ghost.position.is_equal_approx(cursor._ghost_rest_position))
+		assert(is_equal_approx(ghost.scale.x, Fruit.diameter_for(cursor.next_fruit)))
+		assert(not cursor.can_spawn())
+		_check_ghost(cursor)
+		for i in 56:
 			await RenderingServer.frame_post_draw
-		assert(not field._fading and not panel._flyer.view.visible)
+		assert(cursor.can_spawn())
+		_check_ghost(cursor)
+		assert(not field._fading)
 		if icons:
 			_check_icons(panel, cursor)
-			assert(not panel.is_processing() and cursor.ghost_reveal == 1.0)
+			assert(not panel.is_processing())
 		for side in field._sides:
 			assert(side.fabric.get_shader_parameter("main_camera_position") == camera.global_position)
 			assert(side.fabric.get_shader_parameter("main_alpha") == (0.0 if side.hiding else 1.0))
@@ -75,8 +90,8 @@ func _initialize():
 		game.get_node("OverflowDetector").force_overflow()
 		await RenderingServer.frame_post_draw
 		assert(not panel.is_processing())
-		for slot in panel._slots:
-			assert(icons or slot.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+		for item in panel._slots:
+			assert(icons or item.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 		game.queue_free()
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -84,6 +99,11 @@ func _initialize():
 	await create_timer(0.5).timeout
 	print("Preview and cart rendering checks passed")
 	quit()
+
+func _check_ghost(cursor):
+	assert(cursor._ghost.visible)
+	for material in cursor._ghost_current:
+		assert(is_equal_approx(material.albedo_color.a, cursor.ghost_alpha))
 
 func _check_icons(panel, cursor):
 	for i in panel._slots.size():

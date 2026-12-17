@@ -5,6 +5,7 @@ signal upcoming_changed(fruits: Array, advanced: bool)
 signal fruit_dropped(count: int)
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
+const GHOST_SPIN_SPEED := TAU / 12.0  # One turn every 12 seconds.
 ## Extra room between the line's fruit and the walls: the rim's round top dips a
 ## little inside the wall's top edge, and the physics reports a contact slightly
 ## before the shapes meet, so a fruit only just inside still grazed the rim.
@@ -13,11 +14,8 @@ const RIM_CLEARANCE := 0.03
 var _ghost_sphere := SphereMesh.new()
 
 var _picker := FruitPicker.new()
-## Opacity of the ghost preview of the next fruit when it can be dropped.
+## Opacity from the moment the fruit leaves the queue until it drops.
 @export_range(0.0, 1.0) var ghost_alpha := 0.8
-## Opacity of the ghost during the cooldown after a drop: dimmed rather than
-## hidden, so the next fruit is always on show.
-@export_range(0.0, 1.0) var cooldown_ghost_alpha := 0.3
 ## Minimum seconds between two drops. Clicks during the cooldown are ignored,
 ## and the ghost is dimmed until the next drop is allowed.
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
@@ -44,9 +42,13 @@ var _field: PlayField
 
 ## Shows the fruit's own model and colours, so fruits are easy to tell apart.
 var _ghost: MeshInstance3D
+var _ghost_rest_position := Vector3.ZERO
+var _preview_pose := Basis.IDENTITY
+var _preview_yaw := 0.0
+var _preview_elapsed := 0.0
+const PREVIEW_SETTLE_TIME := 0.5
 var _ghost_current: Array = []
 var _ghost_sphere_material: StandardMaterial3D
-var ghost_reveal := 1.0
 
 var _shadow: MeshInstance3D
 var _shadow_volume: CylinderMesh
@@ -176,15 +178,25 @@ func _advance_queue(advanced: bool):
 	while upcoming.size() < upcoming_count:
 		upcoming.append(_picker.pick())
 	_update_ghost()
+	if advanced:
+		# Clamp before the panel positions the ghost at the queue slot.
+		_move_line_to(global_position)
 	upcoming_changed.emit(upcoming.duplicate(), advanced)
 
-func ghost_screen_rect() -> Rect2:
-	var center := _ghost.global_position
-	var at := camera.unproject_position(center)
-	# Project a diameter along camera-right in either orientation.
-	var across := center + camera.global_basis.x * Fruit.diameter_for(next_fruit)
-	var width := at.distance_to(camera.unproject_position(across))
-	return Rect2(at - Vector2.ONE * width * 0.5, Vector2.ONE * width)
+## Fly the same mesh from the queue to the moving line. Project both ends at
+## the drop depth so the size and path stay consistent as the camera moves.
+func place_flying_ghost(start: Vector2, pixels: float, progress: float):
+	var diameter := Fruit.diameter_for(next_fruit)
+	if progress >= 1.0:
+		_ghost.position = _ghost_rest_position
+		_ghost.scale = Vector3.ONE * diameter
+		return
+	var target := to_global(_ghost_rest_position)
+	var depth := -camera.to_local(target).z
+	var origin := camera.project_position(start, depth)
+	var edge := camera.project_position(start + Vector2.RIGHT * pixels, depth)
+	_ghost.global_position = origin.lerp(target, progress)
+	_ghost.scale = Vector3.ONE * lerpf(origin.distance_to(edge), diameter, progress)
 
 func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0
@@ -205,17 +217,33 @@ func _update_ghost():
 		_ghost_sphere_material.albedo_color = next_fruit.color
 		_ghost.material_override = _ghost_sphere_material
 		_ghost_current = [_ghost_sphere_material]
-	_update_ghost_opacity()
+	for material: BaseMaterial3D in _ghost_current:
+		material.albedo_color.a = ghost_alpha
 	_ghost.rotation = Vector3(0, 0, Fruit.drop_tilt_for(next_fruit))
+	_preview_elapsed = PREVIEW_SETTLE_TIME
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
-	_ghost.position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
+	_ghost_rest_position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
+	_ghost.position = _ghost_rest_position
 
-func _update_ghost_opacity():
-	var alpha := ghost_alpha if can_spawn() else cooldown_ghost_alpha
-	alpha *= ghost_reveal
-	for material: BaseMaterial3D in _ghost_current:
-		material.albedo_color.a = alpha
+func match_preview(pose: Basis, yaw: float):
+	# Keep the same orientation on screen even after the player orbits the cart.
+	var preview_camera := Basis.looking_at(-Fruit.PREVIEW_CAMERA_POSITION)
+	_preview_pose = camera.global_basis * preview_camera.inverse() * pose
+	_preview_yaw = camera.global_rotation.y + yaw
+	_preview_elapsed = 0.0
+	_ghost.basis = _preview_pose.scaled(Vector3.ONE * Fruit.diameter_for(next_fruit))
+
+func _spin_ghost(delta: float):
+	if _preview_elapsed >= PREVIEW_SETTLE_TIME:
+		_ghost.rotation.y += GHOST_SPIN_SPEED * delta
+		return
+	# Ease out the preview camera's tilt while continuing the vertical spin.
+	_preview_elapsed += delta
+	var target := Basis(Vector3.UP, _preview_yaw) * Fruit.drop_basis_for(next_fruit)
+	var pose := _preview_pose.slerp(target, smoothstep(0.0, PREVIEW_SETTLE_TIME, _preview_elapsed))
+	pose = pose.rotated(Vector3.UP, GHOST_SPIN_SPEED * _preview_elapsed)
+	_ghost.basis = pose.scaled(_ghost.scale)
 
 ## Kept far enough in that the next fruit clears the walls at their top (the
 ## widest part) and falls past the rim and frame without touching them, rather
@@ -231,7 +259,8 @@ func _move_line_to(pos: Vector3):
 
 func _process(delta):
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-	_update_ghost_opacity()
+	if _ghost.visible:
+		_spin_ghost(delta)
 
 	if _mouse_moved:
 		_mouse_moved = false
@@ -344,8 +373,6 @@ func spawn_fruit(ignore_cooldown := false):
 	drop(next_fruit)
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)
-	# The new next fruit may be bigger: pull the line in so it still fits.
-	_move_line_to(global_position)
 
 ## Drops `fruit_data` from the line, counted like any drop, but leaves the queue
 ## and the cooldown alone: debug tools use it to drop a chosen fruit.
