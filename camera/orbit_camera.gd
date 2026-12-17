@@ -22,7 +22,9 @@ extends Camera3D
 ## Closest zoom, as a fraction of the starting distance. The camera never goes
 ## inside a sphere around the box, whatever this is set to.
 @export_range(0.1, 1.0, 0.01) var min_zoom := 0.5
-## Furthest zoom, as a multiple of the starting distance.
+## Furthest zoom as a multiple of the fitted distance, from 9:16 to 16:9.
+@export_range(1.0, 5.0, 0.01) var portrait_max_zoom := 1.06
+@export_range(1.0, 5.0, 0.01) var square_max_zoom := 1.15
 @export_range(1.0, 5.0, 0.01) var max_zoom := 1.25
 ## How much one wheel notch changes the distance: 0.1 = 10% per notch.
 @export_range(0.01, 0.5, 0.01) var zoom_step := 0.1
@@ -39,6 +41,8 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _distance := 1.0
 var _target_distance := 1.0
+var _fit_distance := 1.0
+var _radius := 0.0
 var _min_distance := 0.0
 var _max_distance := INF
 ## The view the last game ended with. Play again reloads the scene, and the
@@ -47,7 +51,7 @@ var _max_distance := INF
 static var _kept_view := false
 static var _kept_yaw := 0.0
 static var _kept_pitch := 0.0
-static var _kept_distance := 0.0
+static var _kept_zoom := 0.0
 ## Set by lock_controls().
 var _locked := false
 ## Touch: two fingers dragging turn the camera and pinching zooms (one finger
@@ -61,44 +65,56 @@ func _ready():
 	_yaw = atan2(offset.x, offset.z)
 	_pitch = asin(offset.y / _distance)
 
-	var inside_radius := 0.0
 	var field := PlayField.find(get_tree())
 	if field:
-		_update_aspect()
+		var tall := field.height + fit_above
+		target = field.global_position + Vector3(0, field.floor_y + tall * 0.5, 0)
+		# A sphere encloses the cart and drop line from every orbit angle.
+		_radius = sqrt(2.0 * field.half_width ** 2 + (tall * 0.5) ** 2)
 		get_viewport().size_changed.connect(_update_aspect)
-		inside_radius = _fit_to(field)
-	_target_distance = _distance
-	# Stay outside the box's bounding sphere, plus the near plane, so walls
-	# never clip through the camera.
-	_min_distance = maxf(_distance * min_zoom, inside_radius + near)
-	_max_distance = maxf(_distance * max_zoom, _min_distance)
+	_fit_distance = _distance
 	if _kept_view:
 		_yaw = _kept_yaw
 		_pitch = _kept_pitch
-		_distance = clampf(_kept_distance, _min_distance, _max_distance)
-		_target_distance = _distance
-	_update_transform()
+	var zoom := _kept_zoom if _kept_view else 0.0
+	_apply_aspect(zoom, zoom)
 
 func _exit_tree():
 	_kept_view = true
 	_kept_yaw = _yaw
 	_kept_pitch = _pitch
-	_kept_distance = _target_distance
+	_kept_zoom = _relative_zoom(_target_distance)
 
-## Keep the same field of view across the shorter dimension. Portrait gets
-## more vertical room without moving the camera behind the supermarket signs.
+## Keep the fitted view at zero and the two zoom limits at -1 and +1.
+func _relative_zoom(distance: float) -> float:
+	var span := _max_distance - _fit_distance
+	if distance < _fit_distance:
+		span = _fit_distance - _min_distance
+	return (distance - _fit_distance) / span if span > 0.0 else 0.0
+
+func _distance_for_zoom(zoom: float) -> float:
+	var limit := _min_distance if zoom < 0.0 else _max_distance
+	return clampf(lerpf(_fit_distance, limit, absf(zoom)), _min_distance, _max_distance)
+
 func _update_aspect():
-	var size := get_viewport().get_visible_rect().size
-	keep_aspect = KEEP_WIDTH if size.x < size.y else KEEP_HEIGHT
+	_apply_aspect(_relative_zoom(_distance), _relative_zoom(_target_distance))
 
-func _fit_to(field: PlayField) -> float:
-	var tall := field.height + fit_above
-	target = field.global_position + Vector3(0, field.floor_y + tall * 0.5, 0)
-	# A sphere, so the box fits the view from every angle.
-	var w := field.half_width
-	var radius := sqrt(2.0 * w * w + pow(tall * 0.5, 2.0))
-	_distance = radius / sin(deg_to_rad(fov) * 0.5) * fit_margin
-	return radius
+func _apply_aspect(zoom: float, target_zoom: float):
+	var limit := max_zoom
+	if _radius > 0.0:
+		var size := get_viewport().get_visible_rect().size
+		var portrait := size.x < size.y
+		keep_aspect = KEEP_WIDTH if portrait else KEEP_HEIGHT
+		var aspect := maxf(size.x, size.y) / maxf(1.0, minf(size.x, size.y))
+		var blend := smoothstep(1.0, 16.0 / 9.0, aspect)
+		fov = lerpf(67.5, 60.0 if portrait else 75.0, blend)
+		limit = lerpf(square_max_zoom, portrait_max_zoom if portrait else max_zoom, blend)
+		_fit_distance = _radius / sin(deg_to_rad(fov) * 0.5) * fit_margin
+	_min_distance = maxf(_fit_distance * min_zoom, _radius + near)
+	_max_distance = maxf(_fit_distance * limit, _min_distance)
+	_distance = _distance_for_zoom(zoom)
+	_target_distance = _distance_for_zoom(target_zoom)
+	_update_transform()
 
 func _unhandled_input(event: InputEvent):
 	if _locked:

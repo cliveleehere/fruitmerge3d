@@ -10,22 +10,48 @@ func _initialize():
 	var camera = preload("res://camera/orbit_camera.gd").new()
 	camera.position = Vector3(2, 5.47, 2)
 	view.add_child(camera)
-	var closest: float = camera._min_distance
-	var furthest: float = camera._max_distance
-	# Signs are centred 4.5 units from the cart, with lettering on both faces.
-	assert(furthest < 4.4)
-	camera._zoom(100)
-	camera._process(2.0)
-	for size in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(600, 600), Vector2i(360, 900)]:
+	camera.set_process(false)
+	assert(camera.fov == 60.0)
+	var cases := {
+		Vector2i(844, 390): Vector2(75, 1.25),
+		Vector2i(1250, 900): Vector2(71.25, 1.20),
+		Vector2i(600, 600): Vector2(67.5, 1.15),
+		Vector2i(900, 1250): Vector2(63.75, 1.105),
+		Vector2i(360, 900): Vector2(60, 1.06),
+	}
+	for size: Vector2i in cases:
 		view.size = size
 		await process_frame
 		assert(camera.keep_aspect == (Camera3D.KEEP_WIDTH if size.x < size.y else Camera3D.KEEP_HEIGHT))
-		assert(is_equal_approx(camera.global_position.distance_to(camera.target), furthest))
-		assert(camera._min_distance == closest and camera._max_distance == furthest)
-		# One world unit at the focus should take the same fraction of the short edge.
+		assert(is_equal_approx(camera.fov, cases[size].x))
+		var fit := sqrt(2.0 * 0.8 ** 2 + 1.5 ** 2) * 1.1 / sin(deg_to_rad(camera.fov) * 0.5)
+		assert(is_equal_approx(camera.global_position.distance_to(camera.target), fit))
+		assert(is_equal_approx(camera._max_distance, fit * cases[size].y))
+		# Keep the camera in front of the supermarket signs.
+		assert(camera._max_distance < 4.4)
 		var projected := camera.unproject_position(camera.target + camera.global_basis.x)
 		var fraction := projected.distance_to(Vector2(size) * 0.5) / mini(size.x, size.y)
-		assert(is_equal_approx(fraction, 0.5 / (furthest * tan(deg_to_rad(camera.fov) * 0.5))))
+		assert(is_equal_approx(fraction, 0.5 / (fit * tan(deg_to_rad(camera.fov) * 0.5))))
+
+	for direction in [1, -1]:
+		camera._zoom(direction * 100)
+		camera._process(2.0)
+		for size in cases:
+			view.size = size
+			await process_frame
+			var limit: float = camera._max_distance if direction > 0 else camera._min_distance
+			assert(is_equal_approx(camera.global_position.distance_to(camera.target), limit))
+			assert(is_equal_approx(camera._target_distance, limit))
+
+	# Rotate midway through a smoothed zoom from the closest to the furthest view.
+	camera._zoom(100)
+	camera._process(0.02)
+	var progress := inverse_lerp(camera._min_distance, camera._fit_distance, camera._distance)
+	assert(progress > 0.0 and progress < 1.0)
+	view.size = Vector2i(844, 390)
+	await process_frame
+	assert(is_equal_approx(camera._distance, lerpf(camera._min_distance, camera._fit_distance, progress)))
+	assert(is_equal_approx(camera._target_distance, camera._max_distance))
 	view.free()
 	print("Portrait, landscape and resize zoom checks passed")
 	quit()
