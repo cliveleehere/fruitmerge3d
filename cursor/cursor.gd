@@ -114,18 +114,28 @@ func _update_line_length():
 	# the line as the player lines up the next drop.
 	_shadow.visible = visible_now and next_fruit != null
 	if _shadow.visible:
-		_place_shadow(_shadow, global_position, Fruit.drop_half_width_for(next_fruit), top.y)
+		var radius := Fruit.drop_half_width_for(next_fruit)
+		var radii := Vector2.ONE * radius
+		var axis := Vector2.RIGHT
+		if next_fruit.fruit_name == "lemon" and next_fruit.mesh:
+			# The lemon runs along local X. Project it onto the floor as it spins.
+			var along := _ghost.global_basis.x
+			axis = Vector2(along.x, along.z).normalized()
+			radii.y = next_fruit.mesh.get_aabb().size.z * 0.5 * Fruit.diameter_for(next_fruit)
+		_place_shadow(_shadow, global_position, radii, top.y, axis)
 
-func _place_shadow(shadow: MeshInstance3D, at: Vector3, radius: float, top_y: float):
+func _place_shadow(shadow: MeshInstance3D, at: Vector3, radii: Vector2, top_y: float, axis := Vector2.RIGHT):
 	var bottom_y := _field.world_floor_y() - 0.05
 	# Pad the cylinder a little so it always encloses the whole footprint.
 	var pad := 0.02
+	var radius := maxf(radii.x, radii.y)
 	shadow.global_transform = Transform3D(
 		Basis.from_scale(Vector3(radius * 2.0 + pad, top_y - bottom_y + pad, radius * 2.0 + pad)),
 		Vector3(at.x, (top_y + bottom_y) * 0.5, at.z))
 	var material: ShaderMaterial = shadow.material_override
 	material.set_shader_parameter("center_xz", Vector2(at.x, at.z))
-	material.set_shader_parameter("radius", radius)
+	material.set_shader_parameter("radii", radii)
+	material.set_shader_parameter("long_axis", axis)
 	material.set_shader_parameter("top_y", top_y)
 	material.set_shader_parameter("bottom_y", bottom_y)
 
@@ -156,7 +166,7 @@ func _update_falling_shadows():
 	for fruit: Fruit in _falling:
 		var bottom := fruit.global_position.y - Fruit.rest_height_for(fruit.data, fruit.global_basis.orthonormalized())
 		var shadow: MeshInstance3D = _falling[fruit]
-		_place_shadow(shadow, fruit.global_position, Fruit.drop_half_width_for(fruit.data), bottom)
+		_place_shadow(shadow, fruit.global_position, Vector2.ONE * Fruit.drop_half_width_for(fruit.data), bottom)
 		shadow.visible = true
 
 func _end_falling_shadow(fruit: Fruit):
