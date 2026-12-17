@@ -63,14 +63,6 @@ func _ready():
 	# Fruits that look like they touch but rest just apart: check on settling.
 	sleeping_state_changed.connect(_on_sleeping_state_changed)
 
-static func largest_index_in_play(tree: SceneTree) -> int:
-	var largest := -1
-	for node in tree.get_nodes_in_group(GROUP):
-		var fruit := node as Fruit
-		if fruit and not fruit.merging:
-			largest = maxi(largest, CATALOG.index_of(fruit.data))
-	return largest
-
 func _on_body_entered(body: Node):
 	_try_merge(body as Fruit)
 

@@ -18,7 +18,7 @@ func _initialize():
 	change_scene_to_file("res://game.tscn")
 	await scene_changed
 	var warmup := current_scene.get_node("ModelWarmup")
-	assert(warmup.get_child_count() == FruitPicker.new().base_count * 2)
+		assert(warmup.get_child_count() == FruitPicker.BAGS[0].size() * 2)
 	for frame in 16:
 		await process_frame
 	assert(not is_instance_valid(warmup))

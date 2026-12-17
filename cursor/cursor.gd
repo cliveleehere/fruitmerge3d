@@ -12,8 +12,7 @@ const RIM_CLEARANCE := 0.03
 ## Same size as Fruit.tscn's sphere.
 var _ghost_sphere := SphereMesh.new()
 
-## Decides which fruit comes next.
-@export var picker: FruitPicker = FruitPicker.new()
+var _picker := FruitPicker.new()
 ## Opacity of the ghost preview of the next fruit when it can be dropped.
 @export_range(0.0, 1.0) var ghost_alpha := 0.8
 ## Opacity of the ghost during the cooldown after a drop: dimmed rather than
@@ -173,14 +172,11 @@ func _create_ghost():
 	add_child(_ghost)
 
 func _advance_queue(advanced: bool):
-	next_fruit = upcoming.pop_front() if not upcoming.is_empty() else _pick()
+	next_fruit = upcoming.pop_front() if not upcoming.is_empty() else _picker.pick()
 	while upcoming.size() < upcoming_count:
-		upcoming.append(_pick())
+		upcoming.append(_picker.pick())
 	_update_ghost()
 	upcoming_changed.emit(upcoming.duplicate(), advanced)
-
-func _pick() -> FruitData:
-	return picker.pick(Fruit.largest_index_in_play(get_tree()))
 
 func ghost_screen_rect() -> Rect2:
 	var center := _ghost.global_position

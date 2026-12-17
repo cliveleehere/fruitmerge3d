@@ -74,7 +74,7 @@ func _drop_numbered(digit: int, shifted: bool):
 
 ## Drops fruits from the queue at the drop line for as long as F3 is held,
 ## ignoring the drop cooldown; moving the mouse meanwhile moves the stream. Goes
-## through the cursor so the drops count like real ones (score, sounds, recap).
+## through the cursor so the drops trigger the usual sounds and recap.
 func _drop_burst():
 	if _bursting or cursor == null:
 		return

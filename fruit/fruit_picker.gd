@@ -1,39 +1,30 @@
 class_name FruitPicker
-extends Resource
-## A split bell curve (its two sides have their own widths), so smaller fruits
-## can fall off more gently than larger ones.
+extends RefCounted
+## Each row lists copy counts in catalog order, beginning with blueberry.
+## Unlocks depend on the number of drops, regardless of merges.
+## After 140 drops, reshuffle the final bag every 30 drops.
+const BAGS := [
+	[4, 4, 2],                       # 0-9
+	[3, 3, 2, 2],                    # 10-19
+	[3, 3, 3, 2, 1],                 # 20-31
+	[3, 4, 4, 3, 2, 2],              # 32-49
+	[4, 4, 5, 5, 4, 2, 1],           # 50-74
+	[6, 6, 6, 6, 5, 3, 2, 1],        # 75-109
+	[5, 5, 5, 5, 4, 3, 1, 1, 1],     # 110-139
+	[5, 5, 5, 4, 4, 3, 1, 1, 1, 1],  # 140+
+]
 
-## How many of the smallest fruits can always be dropped.
-@export var base_count := 3
-## Width of the curve on the side of fruits smaller than the middle one, as a
-## fraction of the number of choices (the standard deviation of that half).
-## Larger = small fruits stay more common.
-@export_range(0.05, 2.0, 0.01) var spread_small := 1.25
-## Width of the curve on the side of fruits larger than the middle one, as a
-## fraction of the number of choices. Smaller = large fruits become rare faster.
-## Set both spreads equal for a symmetric bell curve.
-@export_range(0.05, 2.0, 0.01) var spread_large := 0.175
+var _bag: Array[FruitData] = []
+var _stage := 0
 
-var _rng := RandomNumberGenerator.new()
-
-func pick(largest_index_in_play: int) -> FruitData:
-	var choices: Array[FruitData] = Fruit.CATALOG.smallest(choice_count(largest_index_in_play))
-	if choices.is_empty():
-		return null
-	return choices[_rng.rand_weighted(weights(choices.size()))]
-
-## Beyond the opening fruits, new drops stay one tier below the largest fruit
-## in play. Its zero-based index counts the tiers below it.
-func choice_count(largest_index_in_play: int) -> int:
-	return mini(maxi(base_count, largest_index_in_play), Fruit.CATALOG.fruits.size() - 1)
-
-func weights(count: int) -> PackedFloat32Array:
-	var result := PackedFloat32Array()
-	var mean := (count - 1) * 0.5
-	var sigma_small := maxf(count * spread_small, 0.001)
-	var sigma_large := maxf(count * spread_large, 0.001)
-	for i in count:
-		var sigma := sigma_small if i < mean else sigma_large
-		var z := (i - mean) / sigma
-		result.append(exp(-0.5 * z * z))
-	return result
+## Draw once per queue slot, including previews. Consuming one slot per drop
+## keeps the stage boundaries independent of how many previews are visible.
+func pick() -> FruitData:
+	if _bag.is_empty():
+		var counts: Array = BAGS[_stage]
+		for i in counts.size():
+			for copy in counts[i]:
+				_bag.append(Fruit.CATALOG.fruits[i])
+		_bag.shuffle()
+		_stage = mini(_stage + 1, BAGS.size() - 1)
+	return _bag.pop_back()

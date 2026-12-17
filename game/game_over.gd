@@ -12,11 +12,14 @@ const PHOTO_MARGIN_BOTTOM := 14.0
 const SHARE_WIDTH := 320.0
 ## Least room left above and below the column; on shorter windows it shrinks.
 const MIN_SCREEN_MARGIN := 16.0
-## Small enough for "999 fruits dropped!" to fit across the photo.
+## Font size of the merge count under the photo.
 const PHOTO_CAPTION_SIZE := 20
 const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
+const MergeCounter = preload("res://game/merge_counter.gd")
+
 @export var detector: OverflowDetector
+@export var counter: MergeCounter
 @export var cursor: Node3D
 ## Turning and zooming it stop once the game ends. Optional.
 @export var camera: Camera3D
@@ -54,16 +57,10 @@ var _recap_texture: ImageTexture
 var _recap_index := 0
 var _recap_wait := 0.0
 var _share: RecapShare
-## Watermelons made by merging this game, for the share text.
-var _watermelons := 0
 
 func _ready():
 	visible = false
 	_build()
-	# Fruits made after now (dropped or merged) report their merges.
-	get_tree().node_added.connect(func(node: Node):
-		if node is Fruit:
-			node.merged.connect(_on_merged))
 	if detector:
 		detector.overflowed.connect(_on_overflowed)
 	else:
@@ -151,22 +148,15 @@ func _build_photo():
 	column.add_child(_photo_image)
 	_photo_caption = GifMaker.add_footer(column, "", PHOTO_CAPTION_SIZE)
 
-func _on_merged(result: Fruit):
-	# The fruit keeps moving after the game ends; merges then don't count.
-	if visible:
-		return
-	if result and result.data == Fruit.CATALOG.fruits[-1]:
-		_watermelons += 1
-
 func _on_overflowed():
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
 	if camera and camera.has_method("lock_controls"):
 		camera.lock_controls()
-	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
-	FruityText.set_text(_score_label, "Fruits dropped: %d" % dropped)
+	var caption := GifMaker.caption(counter.merges)
+	FruityText.set_text(_score_label, caption)
 	if _photo_caption:
-		FruityText.set_text(_photo_caption, GifMaker.caption(dropped))
+		FruityText.set_text(_photo_caption, caption)
 	var groan := AudioStreamPlayer.new()
 	groan.stream = GROAN_SOUND
 	groan.volume_db = groan_volume_db
@@ -204,13 +194,13 @@ func _start_recap():
 	tween.tween_property(_photo, "rotation", -0.1, pop_time).set_delay(pop_time * 0.3)
 
 func _start_share():
-	var dropped: int = cursor.drop_count if cursor and "drop_count" in cursor else 0
 	var maker := recorder.gif_maker
-	maker.make(_recap, recap_hold, GifMaker.caption(dropped))
+	maker.make(_recap, recap_hold, GifMaker.caption(counter.merges))
 
-	var melons := "no watermelons" if _watermelons == 0 \
-			else "%d watermelon%s 🍉" % [_watermelons, "" if _watermelons == 1 else "s"]
-	_share.setup(maker, "I dropped %d fruits and made %s before one fell out of the cart! 🍓🍊🍋" % [dropped, melons])
+	var message := GifMaker.caption(counter.merges)
+	if counter.watermelons > 0:
+		message += " I made %d watermelon%s 🍉" % [counter.watermelons, "" if counter.watermelons == 1 else "s"]
+	_share.setup(maker, message)
 	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
 
 func _process(delta):

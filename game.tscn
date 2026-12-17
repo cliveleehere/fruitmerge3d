@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://game/overflow_detector.gd" id="5_overflow"]
 [ext_resource type="Script" path="res://game/game_over.gd" id="6_game_over"]
 [ext_resource type="Script" path="res://game/next_fruit_panel.gd" id="8_next_panel"]
-[ext_resource type="Script" path="res://game/drop_counter.gd" id="9_drop_counter"]
+[ext_resource type="Script" path="res://game/merge_counter.gd" id="9_merge_counter"]
 [ext_resource type="Script" path="res://game/recap_recorder.gd" id="10_recap"]
 [ext_resource type="Script" path="res://level/supermarket.gd" id="11_supermarket"]
 [ext_resource type="Script" path="res://game/fruit_sounds.gd" id="12_sounds"]
@@ -47,9 +47,9 @@ script = ExtResource("8_next_panel")
 cursor = NodePath("../Cursor")
 detector = NodePath("../OverflowDetector")
 
-[node name="DropCounter" type="CanvasLayer" parent="." node_paths=PackedStringArray("cursor")]
-script = ExtResource("9_drop_counter")
-cursor = NodePath("../Cursor")
+[node name="MergeCounter" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector")]
+script = ExtResource("9_merge_counter")
+detector = NodePath("../OverflowDetector")
 
 [node name="RecapRecorder" type="Node" parent="." node_paths=PackedStringArray("cursor")]
 script = ExtResource("10_recap")
@@ -59,9 +59,10 @@ cursor = NodePath("../Cursor")
 script = ExtResource("16_help")
 detector = NodePath("../OverflowDetector")
 
-[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "cursor", "recorder", "camera")]
+[node name="GameOver" type="CanvasLayer" parent="." node_paths=PackedStringArray("detector", "counter", "cursor", "recorder", "camera")]
 script = ExtResource("6_game_over")
 detector = NodePath("../OverflowDetector")
+counter = NodePath("../MergeCounter")
 cursor = NodePath("../Cursor")
 recorder = NodePath("../RecapRecorder")
 camera = NodePath("../Camera3D")

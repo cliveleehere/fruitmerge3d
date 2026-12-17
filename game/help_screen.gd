@@ -15,6 +15,7 @@ extends CanvasLayer
 const HELP := [
 	"Drop fruits into the cart.",
 	"Two of the same fruit merge into the next one up.",
+	"Each merge scores one point.",
 	"Don't let any fruit fall out!",
 ]
 ## Each control: what the mouse does, the keys, and what it's for.

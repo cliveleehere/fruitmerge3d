@@ -17,7 +17,7 @@ func _ready():
 	if field:
 		spot = Vector3(field.global_position.x, field.world_floor_y() - DEPTH, field.global_position.z)
 	var fruits := Fruit.CATALOG.fruits
-	var opening := mini(FruitPicker.new().base_count, fruits.size())
+	var opening := mini(FruitPicker.BAGS[0].size(), fruits.size())
 	for i in opening:
 		_prepare(fruits[i], spot)
 	await RenderingServer.frame_post_draw

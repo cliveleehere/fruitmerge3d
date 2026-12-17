@@ -14,6 +14,3 @@ func next_of(fruit: FruitData) -> FruitData:
 
 func index_of(fruit: FruitData) -> int:
 	return fruits.find(fruit)
-
-func smallest(count: int) -> Array[FruitData]:
-	return fruits.slice(0, mini(count, fruits.size()))

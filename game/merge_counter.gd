@@ -1,23 +1,29 @@
 extends CanvasLayer
 
-## The cursor whose drops are counted.
-@export var cursor: Node3D
+@export var detector: OverflowDetector
 ## Gap between the panel and the screen corner, in pixels.
 @export_range(0, 200) var margin := 16
 
+var merges := 0
+var watermelons := 0
 var _count_label: RichTextLabel
 
 func _ready():
 	_build()
-	if cursor == null or not cursor.has_signal("fruit_dropped"):
-		push_warning("DropCounter: no cursor set; nothing to count.")
-		visible = false
-		return
-	cursor.fruit_dropped.connect(_show)
-	_show(cursor.drop_count)
+	get_tree().node_added.connect(_watch_fruit)
 
-func _show(count: int):
-	FruityText.set_text(_count_label, str(count))
+func _watch_fruit(node: Node):
+	if node is Fruit:
+		node.merged.connect(_on_merged)
+
+func _on_merged(result: Fruit):
+	if detector.has_overflowed():
+		return
+	# Each pair emits once, including two watermelons disappearing together.
+	merges += 1
+	if result and result.data == Fruit.CATALOG.fruits[-1]:
+		watermelons += 1
+	FruityText.set_text(_count_label, str(merges))
 
 func _build():
 	var panel := PanelContainer.new()
@@ -35,6 +41,6 @@ func _build():
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.custom_minimum_size.x = 100  # Keeps the panel steady as the number grows.
 	panel.add_child(column)
-	column.add_child(FruityText.make("Dropped", 20))
+	column.add_child(FruityText.make("Merges", 20))
 	_count_label = FruityText.make("0", 44)
 	column.add_child(_count_label)

@@ -13,8 +13,8 @@ const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
 const PAPER_COLOR := Color(1.0, 0.98, 0.94)
 ## What the photo and the GIF say under the picture.
-static func caption(dropped: int) -> String:
-	return "%d fruit%s dropped!" % [dropped, "" if dropped == 1 else "s"]
+static func caption(merges: int) -> String:
+	return "%d merge%s!" % [merges, "" if merges == 1 else "s"]
 
 ## Keep the score and the small splash-style signature together in both views.
 static func add_footer(parent: Control, text: String, font_size: int) -> RichTextLabel:
