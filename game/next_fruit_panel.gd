@@ -51,6 +51,9 @@ var _tween: Tween
 ## Left to right (phones) rather than top to bottom.
 var _horizontal := RecapShare.is_phone() or OS.has_feature("mobile")
 
+var _web := RecapShare.is_web()
+var _use_icons: bool
+
 var _flyer: Slot
 var _fly_left := 0.0
 var _fly_from := Rect2()
@@ -63,15 +66,16 @@ func _ready():
 		return
 	if _horizontal:
 		slot_size = phone_slot_size
+	_use_icons = _web or _horizontal
 	_build(cursor.upcoming_count)
 	if detector:
 		detector.overflowed.connect(_stop)
 	cursor.upcoming_changed.connect(_show)
 	_show(cursor.upcoming, false)  # Already chosen if the cursor was ready first.
-	set_process(not _horizontal)
+	set_process(not _use_icons)
 
 func _process(delta: float):
-	if not _horizontal:
+	if not _use_icons:
 		for slot in _slots:
 			slot.model.rotate_y(TAU * turn_speed * delta)
 	if _fly_left > 0.0:
@@ -118,7 +122,7 @@ func _update_flight():
 	if _fly_left <= 0.0:
 		view.visible = false
 		cursor.ghost_reveal = 1.0
-		set_process(not _horizontal)
+		set_process(not _use_icons)
 
 func _slot_position(i: int) -> Vector2:
 	var along := i * (slot_size + slot_gap)
@@ -213,7 +217,7 @@ func _build(count: int):
 
 func _build_slot() -> Slot:
 	var slot := Slot.new()
-	if _horizontal:
+	if _use_icons:
 		slot.view = Control.new()
 		slot.icon = TextureRect.new()
 		slot.icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

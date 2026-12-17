@@ -3,10 +3,13 @@ extends SceneTree
 
 func _initialize():
 	await RenderingServer.frame_post_draw
-	for mobile in [true, false]:
+	for platform in ["web_mobile", "web_desktop", "native_mobile", "native_desktop"]:
+		var mobile: bool = platform.ends_with("mobile")
+		var icons: bool = platform != "native_desktop"
 		var game := preload("res://game.tscn").instantiate()
 		var panel = game.get_node("NextFruitPanel")
 		panel._horizontal = mobile
+		panel._web = platform.begins_with("web")
 		root.add_child(game)
 		current_scene = game
 		var field := PlayField.find(self)
@@ -15,7 +18,7 @@ func _initialize():
 		for side in field._sides:
 			assert(side.alpha == 1.0)
 		var cursor = game.get_node("Cursor")
-		if mobile:
+		if icons:
 			assert(panel.find_children("*", "SubViewport", true, false).is_empty())
 			assert(not panel.is_processing())
 			_check_icons(panel, cursor)
@@ -42,9 +45,9 @@ func _initialize():
 		camera.global_position *= Vector3(-1, 1, -1)
 		camera.look_at(camera.target)
 		cursor.spawn_fruit(true)
-		if mobile:
+		if icons:
 			assert(panel._flyer.icon.texture.resource_path.ends_with("/%s.png" % cursor.next_fruit.fruit_name))
-			assert(panel._slots[0].view.position.x > 0)
+			assert(panel._slots[0].view.position == panel._slot_position(1))
 			assert(cursor.ghost_reveal == 0.0)
 		for i in 12:
 			var pos: Vector2 = panel._flyer.view.position
@@ -53,13 +56,13 @@ func _initialize():
 		assert(field._fading)
 		for i in 8:
 			await RenderingServer.frame_post_draw
-		if mobile:
+		if icons:
 			assert(cursor.ghost_reveal > 0 and cursor.ghost_reveal < 1)
 			assert(is_equal_approx(panel._flyer.view.modulate.a + cursor.ghost_reveal, 1.0))
 		for i in 62:
 			await RenderingServer.frame_post_draw
 		assert(not field._fading and not panel._flyer.view.visible)
-		if mobile:
+		if icons:
 			_check_icons(panel, cursor)
 			assert(not panel.is_processing() and cursor.ghost_reveal == 1.0)
 		for side in field._sides:
@@ -73,7 +76,7 @@ func _initialize():
 		await RenderingServer.frame_post_draw
 		assert(not panel.is_processing())
 		for slot in panel._slots:
-			assert(mobile or slot.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+			assert(icons or slot.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 		game.queue_free()
 		await process_frame
 		await RenderingServer.frame_post_draw
