@@ -212,7 +212,11 @@ function enableMusic() {
 	let pending = false;
 	function play() {
 		if (pending || !music.paused || document.hidden) return;
-		if (!music.src) music.src = 'music.mp3';
+		// Godot's preview server only serves a few file extensions. The
+		// export plugin gives the unchanged MP3 a binary suffix there.
+		if (!music.src) {
+			music.src = GODOT_CONFIG.executable === 'tmp_js_export' ? 'music.mp3.pck' : 'music.mp3';
+		}
 		pending = true;
 		music.play().then(() => {
 			started = true;

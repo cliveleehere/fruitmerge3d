@@ -60,7 +60,10 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   The enabled `addons/web_music` export plugin copies `web/audio/music.mp3`
   beside `index.html`. Include both files at the root when zipping the export
   for itch.io. The custom shell requests the track on first input after the
-  opening frame renders. The Web preset excludes the native music from the PCK.
+  opening frame renders. For the editor's `tmp_js_export.html` preview only,
+  the plugin and shell use `music.mp3.pck` because Godot's HTTP server rejects
+  `.mp3` URLs. The file is still a standalone MP3. The Web preset excludes
+  the native music from the PCK.
   Needs the 4.7.2 web export templates in
   `%APPDATA%\Godot\export_templates\4.7.2.stable\`. To try it, use the
   editor's Run in Browser button: the share sheet only works on a secure page
