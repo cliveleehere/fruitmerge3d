@@ -8,7 +8,7 @@
 script = ExtResource("1_fhorv")
 fruit_name = "dragonfruit"
 color = Color(0.86, 0.1, 0.42, 1)
-size = 46.9189232
+size = 47.7106303
 mass = 3.09
 drop_upright = true
 mesh = ExtResource("2_model")
