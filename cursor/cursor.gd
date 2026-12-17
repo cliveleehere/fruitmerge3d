@@ -120,20 +120,22 @@ func _update_line_length():
 	# the line as the player lines up the next drop.
 	_shadow.visible = visible_now and next_fruit != null
 	if _shadow.visible:
-		var radius := Fruit.drop_half_width_for(next_fruit)
-		var radii := Vector2.ONE * radius
-		var axis := Vector2.RIGHT
-		var shape: int = SHADOW_SHAPES.get(next_fruit.fruit_name, ShadowShape.ROUND)
-		if shape != ShadowShape.ROUND:
-			# Undo the upright drop tilt before projecting the model's heading.
-			var along := (_ghost.global_basis * Fruit.drop_basis_for(next_fruit).transposed()).x
-			axis = Vector2(along.x, along.z).normalized()
-		if shape == ShadowShape.LEMON and next_fruit.mesh:
-			radii.y = next_fruit.mesh.get_aabb().size.z * 0.5 * Fruit.diameter_for(next_fruit)
-		_place_shadow(_shadow, global_position, radii, top.y, axis, shape)
+		_place_shadow(_shadow, global_position, next_fruit, _ghost.global_basis, top.y)
 
-func _place_shadow(shadow: MeshInstance3D, at: Vector3, radii: Vector2, top_y: float,
-		axis := Vector2.RIGHT, shape := ShadowShape.ROUND):
+func _shadow_heading(data: FruitData, orientation: Basis) -> Vector2:
+	# Undo the upright drop tilt before projecting the model's heading.
+	var along := -orientation.y if data.drop_upright else orientation.x
+	var axis := Vector2(along.x, along.z)
+	return Vector2.RIGHT if axis.is_zero_approx() else axis.normalized()
+
+func _place_shadow(shadow: MeshInstance3D, at: Vector3, data: FruitData, orientation: Basis, top_y: float):
+	var radii := Vector2.ONE * Fruit.drop_half_width_for(data)
+	var shape: int = SHADOW_SHAPES.get(data.fruit_name, ShadowShape.ROUND)
+	var axis := Vector2.RIGHT
+	if shape != ShadowShape.ROUND:
+		axis = _shadow_heading(data, orientation)
+	if shape == ShadowShape.LEMON and data.mesh:
+		radii.y = data.mesh.get_aabb().size.z * 0.5 * Fruit.diameter_for(data)
 	var bottom_y := _field.world_floor_y() - 0.05
 	# Pad the cylinder a little so it always encloses the whole footprint.
 	var pad := 0.02
@@ -176,7 +178,7 @@ func _update_falling_shadows():
 	for fruit: Fruit in _falling:
 		var bottom := fruit.global_position.y - Fruit.rest_height_for(fruit.data, fruit.global_basis.orthonormalized())
 		var shadow: MeshInstance3D = _falling[fruit]
-		_place_shadow(shadow, fruit.global_position, Vector2.ONE * Fruit.drop_half_width_for(fruit.data), bottom)
+		_place_shadow(shadow, fruit.global_position, fruit.data, fruit.global_basis, bottom)
 		shadow.visible = true
 
 func _end_falling_shadow(fruit: Fruit):
@@ -390,17 +392,21 @@ func spawn_fruit(ignore_cooldown := false):
 		return
 	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
-	drop(next_fruit)
+	# Keep the shadow aligned at release without carrying over the preview tilt.
+	var yaw := 0.0
+	if SHADOW_SHAPES.has(next_fruit.fruit_name):
+		yaw = -_shadow_heading(next_fruit, _ghost.global_basis).angle()
+	drop(next_fruit, yaw)
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)
 
 ## Drops `fruit_data` from the line, counted like any drop, but leaves the queue
 ## and the cooldown alone: debug tools use it to drop a chosen fruit.
-func drop(fruit_data: FruitData):
+func drop(fruit_data: FruitData, yaw := 0.0):
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
 	fruit.data = fruit_data
 	get_tree().current_scene.add_child(fruit)
-	var turn := Fruit.drop_basis_for(fruit.data)
+	var turn := Basis(Vector3.UP, yaw) * Fruit.drop_basis_for(fruit.data)
 	fruit.global_transform = Transform3D(turn, global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data, turn)))
 	_falling[fruit] = _new_shadow()
 	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)

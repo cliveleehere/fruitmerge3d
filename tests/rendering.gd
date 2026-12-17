@@ -125,6 +125,18 @@ func _check_custom_shadows(cursor):
 		var along := -basis.y if fruit.drop_upright else basis.x
 		assert(not axis.is_equal_approx(start))
 		assert(axis.is_equal_approx(Vector2(along.x, along.z).normalized()))
+		cursor.spawn_fruit(true)
+		var dropped: Fruit = cursor._falling.keys().back()
+		var falling: ShaderMaterial = cursor._falling[dropped].material_override
+		assert(falling.get_shader_parameter("shape") == shape)
+		assert(radii.is_equal_approx(falling.get_shader_parameter("radii")))
+		assert(axis.is_equal_approx(falling.get_shader_parameter("heading")))
+		dropped.rotate_y(PI / 4)
+		cursor._update_falling_shadows()
+		assert(axis.rotated(-PI / 4).is_equal_approx(falling.get_shader_parameter("heading")))
+		dropped.queue_free()
+		for i in 26:
+			await RenderingServer.frame_post_draw
 
 func _check_ghost(cursor):
 	assert(cursor._ghost.visible)
