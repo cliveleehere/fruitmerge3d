@@ -42,6 +42,7 @@ func _prepare(data: FruitData, spot: Vector3):
 		return
 	for ghost in [false, true]:
 		var model := MeshInstance3D.new()
+		model.set_layer_mask_value(Fruit.BOUNCE_LAYER, true)
 		model.mesh = data.mesh
 		if ghost:
 			var materials := Fruit.see_through_materials(data.mesh)

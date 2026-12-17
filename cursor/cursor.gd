@@ -192,6 +192,7 @@ func _create_ghost():
 	Fruit.make_see_through(_ghost_sphere_material)
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "Ghost"
+	_ghost.set_layer_mask_value(Fruit.BOUNCE_LAYER, true)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
 
@@ -237,6 +238,7 @@ func _update_ghost():
 	else:
 		_ghost.mesh = _ghost_sphere
 		_ghost_sphere_material.albedo_color = next_fruit.color
+		_ghost_sphere_material.emission = next_fruit.color
 		_ghost.material_override = _ghost_sphere_material
 		_ghost_current = [_ghost_sphere_material]
 	for material: BaseMaterial3D in _ghost_current:
