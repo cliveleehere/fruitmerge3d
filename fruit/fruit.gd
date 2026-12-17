@@ -132,6 +132,8 @@ func _merge_with(other: Fruit):
 		mid.y = maxf(mid.y, _field.world_floor_y() + rest_height_for(next))
 	result.global_position = mid
 	result.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
+	# The larger hull can reach sleeping fruits that neither original touched.
+	result._wake_neighbors()
 
 	queue_free()
 	other.queue_free()
