@@ -122,7 +122,7 @@ func _build_photo():
 	_photo = PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = GifMaker.PAPER_COLOR
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(GifMaker.PHOTO_RADIUS)
 	style.set_content_margin_all(12)
 	style.content_margin_bottom = 6
 	style.shadow_color = Color(0, 0, 0, 0.4)

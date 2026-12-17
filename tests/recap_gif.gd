@@ -12,6 +12,15 @@ func _initialize():
 	await process_frame
 	_check_merge_filter()
 	_check_limits()
+	assert(not GifEncoder.PALETTE.get_data().slice(768).has(GifEncoder.TRANSPARENT))
+	var paper := Image.create_empty(90, 142, false, Image.FORMAT_RGB8)
+	paper.fill(GifMaker.PAPER_COLOR)
+	GifMaker._round_corners(paper)
+	for x in [0, 89]:
+		for y in [0, 141]:
+			assert(paper.get_pixel(x, y).a == 0)
+		assert(paper.get_pixel(x, 7).a == 1)
+	assert(paper.get_pixel(2, 2).a == 1)
 	var reference := PackedByteArray()
 	for threaded in [false, true]:
 		var result := _exercise(threaded)
@@ -148,6 +157,11 @@ func _check(data: PackedByteArray, count: int, events: int):
 	var elapsed := 0
 	for i in count:
 		assert(data[offset] == 0x21 and data[offset + 1] == 0xF9)
+		assert(data[offset + 3] == (5 if i == 0 else 4))
+		assert(data[offset + 6] == GifEncoder.TRANSPARENT)
+		if i == 0:
+			# The first two 9-bit codes are CLEAR and the top-left pixel.
+			assert((data.decode_u32(offset + 20) >> 9) & 511 == GifEncoder.TRANSPARENT)
 		var delay := data.decode_u16(offset + 4)
 		if i == count - 1:
 			assert(delay == 150)

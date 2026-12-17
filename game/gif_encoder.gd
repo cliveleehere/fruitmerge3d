@@ -31,6 +31,7 @@ static func delay_cs(pictures: Array[Picture], i: int, hold: float) -> int:
 	return pictures[i + 1].time_cs() - pictures[i].time_cs()
 
 const PALETTE := preload("res://game/gif_palette.res")
+const TRANSPARENT := 255
 const CLEAR := 256
 const END := 257
 
@@ -67,6 +68,8 @@ func advance(deadline: int = 0) -> bool:
 		while _offset < stop:
 			var key := ((_pixels[_offset] >> 3) << 10) | ((_pixels[_offset + 1] >> 3) << 5) | (_pixels[_offset + 2] >> 3)
 			var k := _colors[768 + key]
+			if _stride == 4 and _pixels[_offset + 3] < 128:
+				k = TRANSPARENT
 			_offset += _stride
 			if _prefix < 0:
 				_prefix = k
@@ -135,9 +138,9 @@ static func assemble(pictures: Array[Picture], full_size: Vector2i, border: int,
 	for i in pictures.size():
 		var size := full_size if i == 0 else pictures[i].size
 		var inset := 0 if i == 0 else border
-		out.append_array([0x21, 0xF9, 4, 0x04])
+		out.append_array([0x21, 0xF9, 4, 0x05 if i == 0 else 0x04])
 		_u16(out, delay_cs(pictures, i, hold))
-		out.append_array([0, 0, 0x2C])
+		out.append_array([TRANSPARENT, 0, 0x2C])
 		_u16(out, inset)
 		_u16(out, inset)
 		_u16(out, size.x)

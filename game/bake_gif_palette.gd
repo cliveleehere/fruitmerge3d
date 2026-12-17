@@ -15,7 +15,8 @@ func _initialize():
 		var b := (key & 31) * 8 + 4
 		var best := 0
 		var distance := 1 << 30
-		for i in 256:
+		# Reserve the last entry for the transparent corners.
+		for i in GifEncoder.TRANSPARENT:
 			var dr := data[i * 3] - r
 			var dg := data[i * 3 + 1] - g
 			var db := data[i * 3 + 2] - b

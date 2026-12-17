@@ -8,6 +8,7 @@ signal finished
 ## shows the 240 px pictures at 220: its 12 px margin, 60 px caption band and
 ## caption (GameOver.PHOTO_CAPTION_SIZE), scaled up to match.
 const BORDER := 13
+const PHOTO_RADIUS := 6
 const BAND := 65
 const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
@@ -83,9 +84,24 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 	if _cancelled:
 		return
 	frame.blit_rect(pictures[0].decode(), Rect2i(Vector2i.ZERO, pictures[0].size), Vector2i(BORDER, BORDER))
+	_round_corners(frame)
 	_full_size = frame.get_size()
 	_footer = frame
 	_next = 0
+
+## GIF transparency is binary. Test pixel centers against the paper's arc.
+static func _round_corners(frame: Image):
+	frame.convert(Image.FORMAT_RGBA8)
+	var radius := PHOTO_RADIUS * BORDER / 12.0
+	var last := frame.get_size() - Vector2i.ONE
+	for y in ceili(radius):
+		for x in ceili(radius):
+			if Vector2(radius - x - 0.5, radius - y - 0.5).length() <= radius:
+				break
+			frame.set_pixel(x, y, Color.TRANSPARENT)
+			frame.set_pixel(last.x - x, y, Color.TRANSPARENT)
+			frame.set_pixel(x, last.y - y, Color.TRANSPARENT)
+			frame.set_pixel(last.x - x, last.y - y, Color.TRANSPARENT)
 
 ## On slower devices still drain the queue in small slices between bursts.
 func _play_budget(now: int, delta: float) -> int:
