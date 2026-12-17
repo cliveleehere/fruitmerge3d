@@ -23,8 +23,7 @@ func _physics_process(_delta):
 		if fruit == null or fruit.merging:
 			continue
 		if _fell_out(fruit, rim):
-			_overflowed = true
-			overflowed.emit()
+			_end_game()
 			return
 
 ## Out over the side: below the top of the walls with its centre outside them
@@ -46,5 +45,11 @@ func has_overflowed() -> bool:
 func force_overflow():
 	if _overflowed:
 		return
+	_end_game()
+
+func _end_game():
 	_overflowed = true
+	for fruit: Fruit in get_tree().get_nodes_in_group(Fruit.GROUP):
+		fruit.can_merge = false
+		fruit.continuous_cd = true
 	overflowed.emit()

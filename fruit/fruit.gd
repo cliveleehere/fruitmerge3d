@@ -8,10 +8,6 @@ const GROUP := &"fruits"
 ## this (m/s) dip up to MAX_IMPACT_DIP below the floor, so it can bounce.
 const IMPACT_SPEED := 0.5
 const MAX_IMPACT_DIP := 0.15
-## The store floor has no collision, only the floor clamp, which has no
-## friction: spilled fruit slid on across the shop. Instead it loses this share
-## of its sliding and spinning speed per second of touching it.
-const STORE_FLOOR_STOP := 3.0
 ## Fruits this close (as a share of the diameter) count as touching for a
 ## merge. The collision hull sits a little inside the visible model (by about
 ## 1.7% of the diameter), so two fruits can look like they touch while their
@@ -25,6 +21,9 @@ const NEAR_TOUCH := 0.035
 
 ## Set once this fruit is used up by a merge, so it can't merge twice.
 var merging := false
+## After overflow, collisions only move fruit. A merge would put spilled
+## fruit back inside the cart.
+var can_merge := true
 
 signal touched_down
 
@@ -76,7 +75,7 @@ func _check_landed(state: PhysicsDirectBodyState3D):
 			return
 
 func _try_merge(other: Fruit) -> bool:
-	if other == null or other == self or merging or other.merging:
+	if not can_merge or other == null or other == self or merging or other.merging:
 		return false
 	if data == null or other.data != data:
 		return false
@@ -91,7 +90,7 @@ func _try_merge(other: Fruit) -> bool:
 ## apart from: close enough that the models look like they touch, but the
 ## collision shapes never did, so no contact was ever reported.
 func _on_sleeping_state_changed():
-	if not sleeping or merging:
+	if not can_merge or not sleeping or merging:
 		return
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = collision_shape.shape
@@ -103,6 +102,10 @@ func _on_sleeping_state_changed():
 			return
 
 func _merge_with(other: Fruit):
+	if not can_merge:
+		merging = false
+		other.merging = false
+		return
 	_wake_neighbors()
 	other._wake_neighbors()
 	var next: FruitData = CATALOG.next_of(data)
@@ -187,7 +190,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 	# hovering beside the cart at its floor's height. No fruit inside the cart
 	# can have its centre past the walls' widest point.
 	var offset := t.origin - _field.global_position
-	var outside := maxf(absf(offset.x), absf(offset.z)) > _field.half_width
+	var outside := maxf(absf(offset.x), absf(offset.z)) > _field.half_width \
+			or t.origin.y < _field.world_floor_y() - MAX_IMPACT_DIP
 	var floor_y := _field.world_ground_y() if outside else _field.world_floor_y()
 	var min_y: float = floor_y + _bottom_depth(t.basis)
 	# A fruit hitting the floor fast dips into it for one step; the solver then
@@ -200,11 +204,6 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 		var v := state.linear_velocity
 		if v.y < 0.0:
 			v.y = 0.0
-		if outside:
-			var keep := exp(-STORE_FLOOR_STOP * state.step)
-			v.x *= keep
-			v.z *= keep
-			state.angular_velocity *= keep
 		state.linear_velocity = v
 
 func get_diameter() -> float:

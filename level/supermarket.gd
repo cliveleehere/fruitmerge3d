@@ -76,16 +76,32 @@ func _ready():
 	_rng.seed = layout_seed
 	_make_shapes()
 	_build_room()
+	var fixtures := StaticBody3D.new()
+	add_child(fixtures)
+	var width := room_half_size * 2.0
+	_add_box(fixtures, Vector3(width, 0.2, width), Vector3.UP * (PlayField.FLOOR_COLLISION_RAISE - 0.1))
 	for side in 4:
 		var offsets: Array = []
 		for u in UNITS_PER_SIDE:
 			offsets.append((u - (UNITS_PER_SIDE - 1) * 0.5) * UNIT.x)
 		_build_side(side, inner_ring, offsets, DEPARTMENTS[side].stock)
+		# One continuous face per row, including the projecting price strips.
+		var normal := _side_normal(side)
+		var center := normal * (inner_ring + UNIT.z * 0.5) + Vector3.UP * UNIT.y * 0.5
+		_add_box(fixtures, Vector3(UNIT.x * UNITS_PER_SIDE, UNIT.y, UNIT.z + 0.06), center, Basis.looking_at(normal))
 		if show_department_signs:
 			_hang_sign(side, DEPARTMENTS[side])
 	for side in 4:
 		_build_fridges(side)
 	_draw_parts()
+
+func _add_box(body: StaticBody3D, size: Vector3, center: Vector3, turn := Basis.IDENTITY):
+	var box := BoxShape3D.new()
+	box.size = size
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	collision.transform = Transform3D(turn, center)
+	body.add_child(collision)
 
 func _make_shapes():
 	var cube := BoxMesh.new()
