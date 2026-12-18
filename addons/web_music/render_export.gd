@@ -6,8 +6,7 @@ const DESKTOP_SHADERS := [
 	"res://cursor/drop_shadow.gdshader",
 	"res://level/cart_side.gdshader", "res://level/cart_frame.gdshader",
 	"res://level/cart_floor.gdshader", "res://level/cart_fade.gdshaderinc",
-	"res://level/cart_wire_shadows.gdshaderinc", "res://level/ceiling_lights.gdshaderinc",
-	"res://level/store_floor.gdshader", "res://level/store_room.gdshader",
+	"res://level/cart_wire_shadows.gdshaderinc",
 ]
 
 func _get_name() -> String:

@@ -207,15 +207,12 @@ func _build_room():
 	var size := room_half_size * 2.0
 	var center := global_position if is_inside_tree() else position
 	var room_center := Vector2(center.x, center.z)
-	var room_shader: Shader = load("res://web/render/store.gdshader" if _web else "res://level/store_room.gdshader")
+	var room_shader: Shader = load("res://level/store_room.gdshader")
 	var floor_material := ShaderMaterial.new()
-	floor_material.shader = room_shader if _web else load("res://level/store_floor.gdshader")
-	if _web:
-		floor_material.set_shader_parameter("part", 2)
-	else:
-		floor_material.set_shader_parameter("room_center", room_center)
-		floor_material.set_shader_parameter("room_half_size", room_half_size)
-		floor_material.set_shader_parameter("ceiling_y", center.y + room_height)
+	floor_material.shader = load("res://level/store_floor.gdshader")
+	floor_material.set_shader_parameter("room_center", room_center)
+	floor_material.set_shader_parameter("room_half_size", room_half_size)
+	floor_material.set_shader_parameter("ceiling_y", center.y + room_height)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size, size)
 	# Just under the cart's wheels, so the two never flicker against each other.
@@ -234,9 +231,8 @@ func _build_room():
 	var ceiling_material := ShaderMaterial.new()
 	ceiling_material.shader = room_shader
 	ceiling_material.set_shader_parameter("part", 1)
-	if not _web:
-		ceiling_material.set_shader_parameter("room_center", room_center)
-		ceiling_material.set_shader_parameter("room_half_size", room_half_size)
+	ceiling_material.set_shader_parameter("room_center", room_center)
+	ceiling_material.set_shader_parameter("room_half_size", room_half_size)
 	var ceiling_mesh := PlaneMesh.new()
 	ceiling_mesh.size = Vector2(size, size)
 	ceiling_mesh.flip_faces = true  # Seen from below.

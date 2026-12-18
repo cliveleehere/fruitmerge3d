@@ -6,8 +6,9 @@ func _initialize():
 	for path in ["res://level", "res://cursor"]:
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension() in ["gdshader", "gdshaderinc"]:
-				assert(file == "cursor.gdshader", "Unexpected desktop shader: " + file)
-	for shader in ["solid", "ghost", "cart", "store", "drop_shadow"]:
+				assert(file in ["cursor.gdshader", "store_room.gdshader", "store_floor.gdshader",
+					"ceiling_lights.gdshaderinc"], "Unexpected desktop shader: " + file)
+	for shader in ["solid", "ghost", "cart", "drop_shadow"]:
 		assert(load("res://web/render/%s.gdshader" % shader) is Shader)
 	assert(not FileAccess.file_exists("res://web/render/wire_mask.png"))
 	var game := load("res://game.tscn") as PackedScene
@@ -25,6 +26,9 @@ func _initialize():
 	assert(field.baked_fades.sides.size() == 4)
 	for side in field.baked_fades.sides:
 		assert(side.fabric in materials and side.rim in materials and side.wires in materials)
+		for metal in [side.rim, side.wires]:
+			assert(metal.get_shader_parameter("roughness") < side.fabric.get_shader_parameter("roughness"))
+			assert(metal.get_shader_parameter("specular") > side.fabric.get_shader_parameter("specular"))
 		var mask: Texture2D = side.fabric.get_shader_parameter("wire_mask")
 		assert(mask.get_image().has_mipmaps())
 	assert(field.get_node("Rim").get_child_count() > 4)
@@ -32,13 +36,24 @@ func _initialize():
 		var value = field.get_node(entry[0]).get_indexed(entry[1])
 		assert(is_equal_approx(value, entry[2]) if value is float else value.is_equal_approx(entry[2]))
 	var products := 0
+	var room_parts := {}
 	for child in scene.get_node("Supermarket").get_children():
+		if child is MeshInstance3D and child.material_override is ShaderMaterial:
+			var mat := child.material_override as ShaderMaterial
+			if mat.shader.resource_path == "res://level/store_floor.gdshader":
+				room_parts.floor = mat
+			elif mat.shader.resource_path == "res://level/store_room.gdshader":
+				room_parts[mat.get_shader_parameter("part")] = mat
 		if child is MultiMeshInstance3D:
 			var data: PackedFloat32Array = child.get_meta(&"stock")
 			assert(data.size() == 16 * child.multimesh.instance_count)
 			assert(child.multimesh.mesh is ArrayMesh)
 			products += child.multimesh.instance_count
 	assert(products > 100)
+	assert(room_parts.has(0) and room_parts.has(1) and room_parts.has("floor"))
+	for parameter in ["room_center", "room_half_size"]:
+		assert(room_parts.floor.get_shader_parameter(parameter) == room_parts[1].get_shader_parameter(parameter))
+	assert(room_parts.floor.get_shader_parameter("ceiling_y") > 0.0)
 	assert(scene.get_node("Cursor").get_meta(&"shadow_volume") is ArrayMesh)
 	assert(scene.get_node("Cursor").get_meta(&"shadow_material") is ShaderMaterial)
 	assert(scene.get_node("Confetti").get_meta(&"particles").card is ArrayMesh)

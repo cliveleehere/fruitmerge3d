@@ -568,8 +568,7 @@ func _fade_material(shader: Shader, color: Color, roughness: float, specular: fl
 	material.shader = shader
 	material.set_shader_parameter("albedo", color)
 	material.set_shader_parameter("roughness", roughness)
-	if not _wire_mask:
-		material.set_shader_parameter("specular", specular)
+	material.set_shader_parameter("specular", specular)
 	material.set_shader_parameter("side_point", plane.point)
 	material.set_shader_parameter("side_normal", plane.normal)
 	if not plane_b.is_empty():
