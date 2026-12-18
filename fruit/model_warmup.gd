@@ -9,6 +9,12 @@ const DEPTH := 0.3
 static var _warmed := false
 
 func _ready():
+	if OS.has_feature("web"):
+		# The cart and cursor already draw the shared solid and ghost shaders.
+		await RenderingServer.frame_post_draw
+		JavaScriptBridge.eval("window.cartfulReady?.()", true)
+		queue_free()
+		return
 	if _warmed:
 		queue_free()
 		return
@@ -21,8 +27,6 @@ func _ready():
 	for i in opening:
 		_prepare(fruits[i], spot)
 	await RenderingServer.frame_post_draw
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.cartfulReady?.()", true)
 	await RenderingServer.frame_post_draw
 	for child in get_children():
 		child.queue_free()

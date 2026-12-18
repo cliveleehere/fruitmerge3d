@@ -1,8 +1,15 @@
 param([switch]$NoBrowser, [int]$Port = 0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$path = Join-Path $PSScriptRoot '..\.export\Cartful-itch-web.zip'
-$archive = [IO.Compression.ZipFile]::OpenRead($path)
+$folder = Join-Path $PSScriptRoot '..\.export'
+$file = Get-ChildItem -LiteralPath $folder -File -Filter 'Cartful-itch-web*.zip' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (!$file) { throw "No Cartful-itch-web*.zip found in $folder" }
+# Keep this session consistent and let the next export replace the ZIP.
+$path = $file.FullName
+Add-Type -AssemblyName System.IO.Compression
+$snapshot = [IO.MemoryStream]::new([IO.File]::ReadAllBytes($path), $false)
+$archive = [IO.Compression.ZipArchive]::new($snapshot, [IO.Compression.ZipArchiveMode]::Read)
 $types = @{
     '.html' = 'text/html; charset=utf-8'
     '.js' = 'application/javascript'
@@ -13,12 +20,12 @@ $types = @{
 }
 $server = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
 try {
-    foreach ($file in 'index.html','index.js','index.wasm','index.pck','music.mp3') {
-        if (!$archive.GetEntry($file)) { throw "Missing $file in $path" }
+    foreach ($required in 'index.html','index.js','index.wasm','index.pck','music.mp3') {
+        if (!$archive.GetEntry($required)) { throw "Missing $required in $path" }
     }
     $server.Start()
     $url = "http://127.0.0.1:$($server.LocalEndpoint.Port)/"
-    Write-Host "Cartful-itch-web.zip at $url"
+    Write-Host "$($file.Name) at $url"
     Write-Host 'Keep this window open while playing. Press Ctrl+C to stop.'
     if (!$NoBrowser) { Start-Process $url }
     while ($true) {

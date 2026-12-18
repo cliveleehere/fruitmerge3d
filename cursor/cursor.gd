@@ -27,7 +27,7 @@ var _picker := FruitPicker.new()
 @export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
 ## How many fruits are queued after the one on the line.
 @export_range(1, 5) var upcoming_count := 3
-const SHADOW_SHADER := preload("res://cursor/drop_shadow.gdshader")
+var _shadow_shader: Shader = load("res://web/render/drop_shadow.gdshader" if OS.has_feature("web") else "res://cursor/drop_shadow.gdshader")
 enum ShadowShape { ROUND, LEMON, PEACH, DRAGONFRUIT }
 const SHADOW_SHAPES := {
 	"lemon": ShadowShape.LEMON,
@@ -147,7 +147,8 @@ func _place_shadow(shadow: MeshInstance3D, at: Vector3, data: FruitData, orienta
 	material.set_shader_parameter("center_xz", Vector2(at.x, at.z))
 	material.set_shader_parameter("radii", radii)
 	material.set_shader_parameter("heading", axis)
-	material.set_shader_parameter("shape", shape)
+	if not OS.has_feature("web"):
+		material.set_shader_parameter("shape", shape)
 	material.set_shader_parameter("top_y", top_y)
 	material.set_shader_parameter("bottom_y", bottom_y)
 
@@ -163,7 +164,7 @@ func _create_shadow():
 
 func _new_shadow() -> MeshInstance3D:
 	var material := ShaderMaterial.new()
-	material.shader = SHADOW_SHADER
+	material.shader = _shadow_shader
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = _shadow_volume
 	shadow.material_override = material
@@ -188,8 +189,6 @@ func _end_falling_shadow(fruit: Fruit):
 	_falling.erase(fruit)
 
 func _create_ghost():
-	_ghost_sphere_material = StandardMaterial3D.new()
-	Fruit.make_see_through(_ghost_sphere_material)
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "Ghost"
 	_ghost.set_layer_mask_value(Fruit.BOUNCE_LAYER, true)
@@ -237,12 +236,18 @@ func _update_ghost():
 			_ghost.set_surface_override_material(i, _ghost_current[i])
 	else:
 		_ghost.mesh = _ghost_sphere
+		if not _ghost_sphere_material:
+			_ghost_sphere_material = StandardMaterial3D.new()
+			Fruit.make_see_through(_ghost_sphere_material)
 		_ghost_sphere_material.albedo_color = next_fruit.color
 		_ghost_sphere_material.emission = next_fruit.color
 		_ghost.material_override = _ghost_sphere_material
 		_ghost_current = [_ghost_sphere_material]
-	for material: BaseMaterial3D in _ghost_current:
-		material.albedo_color.a = ghost_alpha
+	for material in _ghost_current:
+		if material is ShaderMaterial:
+			material.set_shader_parameter("opacity", ghost_alpha)
+		else:
+			material.albedo_color.a = ghost_alpha
 	_ghost.rotation = Vector3(0, 0, Fruit.drop_tilt_for(next_fruit))
 	_preview_elapsed = PREVIEW_SETTLE_TIME
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)

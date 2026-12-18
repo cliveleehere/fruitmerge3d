@@ -253,6 +253,13 @@ static func see_through_materials(model: Mesh) -> Array:
 	if not _see_through_cache.has(model):
 		var copies := []
 		for i in model.get_surface_count():
+			if OS.has_feature("web") and model.surface_get_material(i) is ShaderMaterial:
+				# The Web exporter already replaced the lit surface and baked its gloss.
+				var ghost := model.surface_get_material(i).duplicate() as ShaderMaterial
+				ghost.shader = load("res://web/render/ghost.gdshader")
+				ghost.render_priority = PlayField.WEB_OUTLINE_PRIORITY + 1 + i
+				copies.append(ghost)
+				continue
 			var original := model.surface_get_material(i) as BaseMaterial3D
 			var copy: BaseMaterial3D = original.duplicate() if original else StandardMaterial3D.new()
 			make_see_through(copy)

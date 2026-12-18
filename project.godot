@@ -97,3 +97,5 @@ jolt_physics_3d/simulation/penetration_slop=0.002
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+limits/opengl/max_renderable_lights.web=1
+limits/opengl/max_lights_per_object.web=1

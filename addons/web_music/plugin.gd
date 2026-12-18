@@ -17,9 +17,12 @@ class WebMusicExport extends EditorExportPlugin:
 			push_error("Could not export %s: %s" % [output, error_string(error)])
 
 var exporter := WebMusicExport.new()
+var rendering := preload("res://addons/web_music/render_export.gd").new()
 
 func _enter_tree():
 	add_export_plugin(exporter)
+	add_export_plugin(rendering)
 
 func _exit_tree():
 	remove_export_plugin(exporter)
+	remove_export_plugin(rendering)

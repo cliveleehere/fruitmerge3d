@@ -26,17 +26,19 @@ const WALL_THICKNESS := 0.2
 ## looked like it floated) and hold the pile up with. On a round top there is no
 ## resting place: a fruit always slides off one side or the other.
 const RIM_RADIUS := WALL_THICKNESS * 0.5
-const SIDE_SHADER := preload("res://level/cart_side.gdshader")
-const FRAME_SHADER := preload("res://level/cart_frame.gdshader")
+var _side_shader: Shader = load("res://web/render/cart.gdshader" if OS.has_feature("web") else "res://level/cart_side.gdshader")
+var _frame_shader: Shader = _side_shader if OS.has_feature("web") else load("res://level/cart_frame.gdshader")
 ## How see-through the top rim, corner posts and handle get while in the way: not
 ## fully, so the cart keeps its outline.
 const FRAME_HIDDEN_ALPHA := 0.2
+const WEB_OUTLINE_PRIORITY := 10
 const FABRIC_COLOR := Color(0.74, 0.75, 0.77)
 const FRAME_COLOR := Color(0.09, 0.09, 0.1)
 ## How far past a side's plane the camera must go before the side starts to
 ## fade, or back before it returns, so it doesn't flicker when seen edge-on.
 const FADE_HYSTERESIS := 0.05
-const FLOOR_SHADER := preload("res://level/cart_floor.gdshader")
+var _floor_shader: Shader = load("res://web/render/solid.gdshader" if OS.has_feature("web") else "res://level/cart_floor.gdshader")
+var _wire_mask: ImageTexture
 const TUBE := 0.022
 const WIRE := 0.012
 ## Out from the fabric, so the frame doesn't cut into it.
@@ -309,7 +311,7 @@ func _build_cart():
 	# can stay opaque, and the drop shadow lands on it. There are no wires under
 	# it, only their shadows, as if a grid like the sides' held it up.
 	var floor_material := ShaderMaterial.new()
-	floor_material.shader = FLOOR_SHADER
+	floor_material.shader = _floor_shader
 	floor_material.set_shader_parameter("albedo", FABRIC_COLOR)
 	_set_wire_shadows(floor_material, Vector2(2.0 * b, 2.0 * b), GRID_COLUMNS)
 	_add_wall(corners_bottom, floor_material)
@@ -349,10 +351,8 @@ func _build_cart():
 	for k in 4:
 		var next := (k + 1) % 4
 		var before := (k + 3) % 4
-		var post_material := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[k], planes[before])
-		post_material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
-		var rim_material := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[k])
-		rim_material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
+		var post_material := _outline_material(FRAME_COLOR, 0.35, 0.6, planes[k], planes[before])
+		var rim_material := _outline_material(FRAME_COLOR, 0.35, 0.6, planes[k])
 		rims.append(rim_material)
 		_posts.append({material = post_material, sides = [before, k]})
 		_tube(post_top[k], post_bottom[k], TUBE, post_material)
@@ -382,8 +382,8 @@ func _build_cart():
 		var j := (i + 1) % 4
 		var middle := (corners_bottom[i] + corners_bottom[j]) * 0.5
 		var outward := Vector3(middle.x, 0, middle.z).normalized()
-		var fabric := _fade_material(SIDE_SHADER, FABRIC_COLOR, 0.9, 0.5, planes[i])
-		var wires := _fade_material(SIDE_SHADER, FRAME_COLOR, 0.35, 0.6, planes[i])
+		var fabric := _fade_material(_side_shader, FABRIC_COLOR, 0.9, 0.5, planes[i])
+		var wires := _fade_material(_side_shader, FRAME_COLOR, 0.35, 0.6, planes[i])
 		var panel_size := Vector2(w + b, Vector2(height, w - b).length())
 		_set_wire_shadows(fabric, panel_size, GRID_ROWS)
 		_sides.append({
@@ -444,11 +444,9 @@ func _build_cart():
 	for i in 4:
 		if planes[i].normal.dot(out) > 0.5:
 			_handle_side_index = i
-	var handle_frame := _fade_material(FRAME_SHADER, FRAME_COLOR, 0.35, 0.6, planes[_handle_side_index])
-	var handle_grip := _fade_material(FRAME_SHADER, Color(0.24, 0.24, 0.26), 0.85, 0.5, planes[_handle_side_index])
+	var handle_frame := _outline_material(FRAME_COLOR, 0.35, 0.6, planes[_handle_side_index])
+	var handle_grip := _outline_material(Color(0.24, 0.24, 0.26), 0.85, 0.5, planes[_handle_side_index])
 	_handle_materials = [handle_frame, handle_grip]
-	for material in _handle_materials:
-		material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
 	const HANDLE := TUBE * 1.3
 	const BEND_RADIUS := 0.14
 	const HANDLE_RISE := 0.55
@@ -495,7 +493,13 @@ func _wheel(center: Vector3, radius: float, width: float, axis: Vector3, tyre: M
 			var spoke := (up * cos(angle) + forward * sin(angle)) * radius * 0.7
 			_tube(center + offset, center + offset + spoke, radius * 0.06, tyre, 6)
 
-func _plain_material(color: Color, roughness: float) -> StandardMaterial3D:
+func _plain_material(color: Color, roughness: float) -> Material:
+	if OS.has_feature("web"):
+		var solid := ShaderMaterial.new()
+		solid.shader = _floor_shader
+		solid.set_shader_parameter("albedo", color)
+		solid.set_shader_parameter("gloss", 0.25 * (1.0 - roughness))
+		return solid
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = roughness
@@ -504,12 +508,28 @@ func _plain_material(color: Color, roughness: float) -> StandardMaterial3D:
 ## Lines the fabric's fake wire shadows up with the wires: a panel `size`
 ## metres across, with GRID_COLUMNS lines across it and `rows` up it.
 func _set_wire_shadows(material: ShaderMaterial, size: Vector2, rows: int):
+	if OS.has_feature("web"):
+		if not _wire_mask:
+			var image := Image.load_from_file("res://web/render/wire_mask.png")
+			image.generate_mipmaps()
+			_wire_mask = ImageTexture.create_from_image(image)
+		material.set_shader_parameter("wire_mask", _wire_mask)
+		return
 	material.set_shader_parameter("wire_shadow_strength", WIRE_SHADOW_STRENGTH)
 	material.set_shader_parameter("panel_size", size)
 	material.set_shader_parameter("grid_columns", GRID_COLUMNS)
 	material.set_shader_parameter("grid_rows", rows)
 	material.set_shader_parameter("wire_shadow_width", WIRE * 2.5)
 	material.set_shader_parameter("frame_shadow_width", TUBE * 2.5)
+
+func _outline_material(color: Color, roughness: float, specular: float, plane: Dictionary, plane_b := {}) -> ShaderMaterial:
+	var material := _fade_material(_frame_shader, color, roughness, specular, plane, plane_b)
+	material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
+	if OS.has_feature("web"):
+		# The shared shader writes depth for the wires. Draw the translucent
+		# outline after the sides but before the floating fruit.
+		material.render_priority = WEB_OUTLINE_PRIORITY
+	return material
 
 ## A material for a part that fades when it stands between the camera and the
 ## fruit: outside `plane`'s side (and `plane_b`'s too, if given).
@@ -518,7 +538,8 @@ func _fade_material(shader: Shader, color: Color, roughness: float, specular: fl
 	material.shader = shader
 	material.set_shader_parameter("albedo", color)
 	material.set_shader_parameter("roughness", roughness)
-	material.set_shader_parameter("specular", specular)
+	if not OS.has_feature("web"):
+		material.set_shader_parameter("specular", specular)
 	material.set_shader_parameter("side_point", plane.point)
 	material.set_shader_parameter("side_normal", plane.normal)
 	if not plane_b.is_empty():

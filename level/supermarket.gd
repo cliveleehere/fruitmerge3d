@@ -6,8 +6,7 @@ extends Node3D
 ## material, so the hundreds of items cost a handful of draws. The layout is
 ## random but seeded, so the shop is the same every game.
 
-const FLOOR_SHADER := preload("res://level/store_floor.gdshader")
-const ROOM_SHADER := preload("res://level/store_room.gdshader")
+var _room_shader: Shader = load("res://web/render/store.gdshader" if OS.has_feature("web") else "res://level/store_room.gdshader")
 
 ## Half the width of the room, and its height.
 @export var room_half_size := 11.0
@@ -132,6 +131,14 @@ func _make_shapes():
 	cup.radial_segments = 10
 	cup.rings = 0
 	_meshes = {cube = cube, can = can, ball = ball, gable = gable, log = log, cup = cup}
+	if OS.has_feature("web"):
+		var shelf := ShaderMaterial.new()
+		shelf.shader = load("res://web/render/solid.gdshader")
+		shelf.set_shader_parameter("shading", 0.75)
+		var door := shelf.duplicate() as ShaderMaterial
+		door.set_shader_parameter("shading", 0.0)
+		_materials = {solid = shelf, glow = door}
+		return
 	var solid := StandardMaterial3D.new()
 	solid.vertex_color_use_as_albedo = true
 	solid.roughness = 0.55
@@ -169,17 +176,20 @@ func _build_room():
 	var size := room_half_size * 2.0
 	var room_center := Vector2(global_position.x, global_position.z)
 	var floor_material := ShaderMaterial.new()
-	floor_material.shader = FLOOR_SHADER
-	floor_material.set_shader_parameter("room_center", room_center)
-	floor_material.set_shader_parameter("room_half_size", room_half_size)
-	floor_material.set_shader_parameter("ceiling_y", global_position.y + room_height)
+	floor_material.shader = _room_shader if OS.has_feature("web") else load("res://level/store_floor.gdshader")
+	if OS.has_feature("web"):
+		floor_material.set_shader_parameter("part", 2)
+	else:
+		floor_material.set_shader_parameter("room_center", room_center)
+		floor_material.set_shader_parameter("room_half_size", room_half_size)
+		floor_material.set_shader_parameter("ceiling_y", global_position.y + room_height)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size, size)
 	# Just under the cart's wheels, so the two never flicker against each other.
 	_add_mesh(floor_mesh, floor_material, Transform3D(Basis.IDENTITY, Vector3(0, -0.005, 0)))
 
 	var wall_material := ShaderMaterial.new()
-	wall_material.shader = ROOM_SHADER
+	wall_material.shader = _room_shader
 	wall_material.set_shader_parameter("part", 0)
 	var wall_mesh := QuadMesh.new()
 	wall_mesh.size = Vector2(size, room_height)
@@ -189,10 +199,11 @@ func _build_room():
 		_add_mesh(wall_mesh, wall_material, Transform3D(turn, outward * room_half_size + Vector3.UP * room_height * 0.5))
 
 	var ceiling_material := ShaderMaterial.new()
-	ceiling_material.shader = ROOM_SHADER
+	ceiling_material.shader = _room_shader
 	ceiling_material.set_shader_parameter("part", 1)
-	ceiling_material.set_shader_parameter("room_center", room_center)
-	ceiling_material.set_shader_parameter("room_half_size", room_half_size)
+	if not OS.has_feature("web"):
+		ceiling_material.set_shader_parameter("room_center", room_center)
+		ceiling_material.set_shader_parameter("room_half_size", room_half_size)
 	var ceiling_mesh := PlaneMesh.new()
 	ceiling_mesh.size = Vector2(size, size)
 	ceiling_mesh.flip_faces = true  # Seen from below.
