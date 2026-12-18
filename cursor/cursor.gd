@@ -11,7 +11,7 @@ const GHOST_SPIN_SPEED := TAU / 12.0  # One turn every 12 seconds.
 ## before the shapes meet, so a fruit only just inside still grazed the rim.
 const RIM_CLEARANCE := 0.03
 ## Same size as Fruit.tscn's sphere.
-var _ghost_sphere := SphereMesh.new()
+var _ghost_sphere: SphereMesh
 
 var _picker := FruitPicker.new()
 ## Opacity from the moment the fruit leaves the queue until it drops.
@@ -27,7 +27,6 @@ var _picker := FruitPicker.new()
 @export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
 ## How many fruits are queued after the one on the line.
 @export_range(1, 5) var upcoming_count := 3
-var _shadow_shader: Shader = load("res://web/render/drop_shadow.gdshader" if OS.has_feature("web") else "res://cursor/drop_shadow.gdshader")
 enum ShadowShape { ROUND, LEMON, PEACH, DRAGONFRUIT }
 const SHADOW_SHAPES := {
 	"lemon": ShadowShape.LEMON,
@@ -57,7 +56,8 @@ var _ghost_current: Array = []
 var _ghost_sphere_material: StandardMaterial3D
 
 var _shadow: MeshInstance3D
-var _shadow_volume: CylinderMesh
+var _shadow_volume: Mesh
+var _shadow_material: ShaderMaterial
 
 var _falling := {}
 
@@ -152,22 +152,31 @@ func _place_shadow(shadow: MeshInstance3D, at: Vector3, data: FruitData, orienta
 	material.set_shader_parameter("top_y", top_y)
 	material.set_shader_parameter("bottom_y", bottom_y)
 
+static func shadow_volume() -> CylinderMesh:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.5
+	cylinder.bottom_radius = 0.5
+	cylinder.height = 1.0
+	cylinder.radial_segments = 32
+	cylinder.rings = 1
+	return cylinder
+
 func _create_shadow():
-	_shadow_volume = CylinderMesh.new()
-	_shadow_volume.top_radius = 0.5
-	_shadow_volume.bottom_radius = 0.5
-	_shadow_volume.height = 1.0
-	_shadow_volume.radial_segments = 32
-	_shadow_volume.rings = 1
+	if OS.has_feature("web"):
+		_shadow_volume = get_meta(&"shadow_volume")
+		_shadow_material = get_meta(&"shadow_material")
+	else:
+		_shadow_volume = shadow_volume()
+		_shadow_material = ShaderMaterial.new()
+		_shadow_material.shader = load("res://cursor/drop_shadow.gdshader")
 	_shadow = _new_shadow()
 	_shadow.name = "DropShadow"
 
 func _new_shadow() -> MeshInstance3D:
-	var material := ShaderMaterial.new()
-	material.shader = _shadow_shader
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = _shadow_volume
-	shadow.material_override = material
+	# Each fruit in flight moves independently of the cursor.
+	shadow.material_override = _shadow_material.duplicate() if _shadow else _shadow_material
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shadow.top_level = true  # Doesn't move with the cursor.
 	shadow.visible = false
@@ -235,6 +244,8 @@ func _update_ghost():
 		for i in _ghost_current.size():
 			_ghost.set_surface_override_material(i, _ghost_current[i])
 	else:
+		if not _ghost_sphere:
+			_ghost_sphere = SphereMesh.new()
 		_ghost.mesh = _ghost_sphere
 		if not _ghost_sphere_material:
 			_ghost_sphere_material = StandardMaterial3D.new()

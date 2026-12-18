@@ -20,20 +20,88 @@ func _begin_customize_resources(_platform: EditorExportPlatform, features: Packe
 	return features.has("web")
 
 func _get_customization_configuration_hash() -> int:
-	return FileAccess.get_md5(get_script().resource_path).hash()
+	# Godot caches customized scenes even when a builder's source changes.
+	var inputs := ""
+	for path in [get_script().resource_path, "res://level/play_field.gd", "res://level.tscn",
+			"res://level/supermarket.gd", "res://game/fruity_text.gd",
+			"res://game/confetti.gd", "res://cursor/cursor.gd"]:
+		inputs += FileAccess.get_md5(path)
+	return inputs.hash()
 
 func _customize_scene(scene: Node, path: String) -> Node:
+	if path == "res://cursor/cursor.tscn":
+		var shadow := ShaderMaterial.new()
+		shadow.shader = load(WEB + "drop_shadow.gdshader")
+		scene.set_meta(&"shadow_material", shadow)
+		scene.set_meta(&"shadow_volume", _bake_shape(scene.get_script().shadow_volume(), {}))
+		var line := scene.get_node("MeshInstance3D") as MeshInstance3D
+		line.mesh = _bake_shape(line.mesh, {})
+		return scene
+	if path == "res://level.tscn":
+		var field := scene as PlayField
+		var mask := _bake_mask(field)
+		mask.generate_mipmaps()
+		field.bake_web(ImageTexture.create_from_image(mask))
+		_batch_cart(field.get_node("Cart"), field)
+		return field
 	if path != "res://game.tscn":
 		return null
 	for node in scene.get_children():
 		if node is DirectionalLight3D:
 			node.free()
+	var level := scene.get_node("level-scene") as PlayField
+	var store := scene.get_node("Supermarket") as Node3D
+	store.position = level.position + Vector3.UP * (level.floor_y - level.ground_clearance)
+	store.build_store(true)
+	_pack_store(store, scene, {})
+	var confetti := scene.get_node("Confetti")
+	var particles: Dictionary = confetti.get_script().particle_resources()
+	particles.card = _bake_shape(particles.card, {})
+	confetti.set_meta(&"particles", particles)
 	return scene
+
+## Combine the tubes, joints and spokes in cart space. A separate draw per
+## material preserves the individual wall, wire, rim, post and handle fades.
+func _batch_cart(cart: Node3D, root: Node):
+	var batches := {}
+	for part: MeshInstance3D in cart.get_children():
+		var material := part.get_active_material(0)
+		if not batches.has(material):
+			batches[material] = SurfaceTool.new()
+		batches[material].append_from(part.mesh, 0, part.transform)
+		part.free()
+	for material in batches:
+		var batch := MeshInstance3D.new()
+		batch.mesh = batches[material].commit()
+		batch.material_override = material
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cart.add_child(batch, true)
+		batch.owner = root
+
+func _pack_store(parent: Node, root: Node, shapes: Dictionary):
+	for child in parent.get_children():
+		if child is MeshInstance3D:
+			child.mesh = _bake_shape(child.mesh, shapes)
+		elif child is MultiMeshInstance3D:
+			child.multimesh.mesh = _bake_shape(child.multimesh.mesh, shapes)
+		child.owner = root
+		_pack_store(child, root, shapes)
+
+func _bake_shape(mesh: Mesh, cache: Dictionary) -> Mesh:
+	if not mesh is PrimitiveMesh:
+		return mesh
+	if not cache.has(mesh):
+		var baked := ArrayMesh.new()
+		baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
+		baked.surface_set_material(0, mesh.surface_get_material(0))
+		cache[mesh] = baked
+	return cache[mesh]
 
 func _customize_resource(resource: Resource, path: String) -> Resource:
 	if not resource is ArrayMesh or not path.begins_with("res://fruit/models/"):
 		return null
 	var model := resource.duplicate() as ArrayMesh
+	var ghosts: Array[ShaderMaterial] = []
 	for i in model.get_surface_count():
 		var source := model.surface_get_material(i) as BaseMaterial3D
 		var material := ShaderMaterial.new()
@@ -42,6 +110,13 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 			material.set_shader_parameter("gloss", 1.0 - source.roughness)
 			material.set_shader_parameter("albedo", source.albedo_color)
 		model.surface_set_material(i, material)
+		if not path.ends_with("_lowpoly.tres"):
+			var ghost := material.duplicate() as ShaderMaterial
+			ghost.shader = load(WEB + "ghost.gdshader")
+			ghost.render_priority = PlayField.WEB_OUTLINE_PRIORITY + 1 + i
+			ghosts.append(ghost)
+	if not ghosts.is_empty():
+		model.set_meta(&"ghost_materials", ghosts)
 	return model
 
 func _export_file(path: String, _type: String, features: PackedStringArray):
@@ -51,20 +126,14 @@ func _export_file(path: String, _type: String, features: PackedStringArray):
 	elif path.begins_with(WEB):
 		skip()
 
-func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _flags: int):
-	if features.has("web"):
-		add_file(WEB + "wire_mask.png", _bake_mask().save_png_to_buffer(), false)
-
 ## R = plain side, G = side with a diagonal (mirrored for the other side),
 ## B = square floor. UV space keeps the grid aligned when the cart tapers.
-func _bake_mask() -> Image:
+func _bake_mask(field: PlayField) -> Image:
 	const SIZE := 256
-	var field := (load("res://level.tscn") as PackedScene).instantiate() as PlayField
 	var width := field.half_width + field.bottom_half_width
 	var height := Vector2(field.height, field.half_width - field.bottom_half_width).length()
 	var base := field.bottom_half_width * 2.0
 	var across := width * height / Vector2(width, height).length()
-	field.free()
 	var mask := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
 	for y in SIZE:
 		var v := (y + 0.5) / SIZE

@@ -2,7 +2,7 @@ extends CanvasLayer
 
 ## A disappointed crowd at game over, converted from game/sounds/source/ like
 ## the cheers.
-const GROAN_SOUND := preload("res://game/sounds/crowd_disappointment.ogg")
+const GROAN_SOUND := "res://game/sounds/crowd_disappointment.ogg"
 const PHOTO_SIZE := Vector2(244, 304)
 ## Extra room above and below the photo, on top of the column's spacing, so
 ## it stands apart from the title and the button.
@@ -60,7 +60,9 @@ var _share: RecapShare
 
 func _ready():
 	visible = false
-	_build()
+	set_process(false)
+	if not OS.has_feature("web"):
+		_build()
 	if detector:
 		detector.overflowed.connect(_on_overflowed)
 	else:
@@ -149,6 +151,8 @@ func _build_photo():
 	_photo_caption = GifMaker.add_footer(column, "", PHOTO_CAPTION_SIZE)
 
 func _on_overflowed():
+	if not _card:
+		_build()
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
 	if camera and camera.has_method("lock_controls"):
@@ -158,7 +162,7 @@ func _on_overflowed():
 	if _photo_caption:
 		FruityText.set_text(_photo_caption, caption)
 	var groan := AudioStreamPlayer.new()
-	groan.stream = GROAN_SOUND
+	groan.stream = load(GROAN_SOUND)
 	groan.volume_db = groan_volume_db
 	add_child(groan)
 	groan.play()
@@ -182,6 +186,7 @@ func _start_recap():
 		_fit_card()
 		return
 	_recap_index = 0
+	set_process(true)
 	_recap_texture = ImageTexture.create_from_image(_recap[0].decode())
 	_photo_image.texture = _recap_texture
 	_recap_wait = GifEncoder.delay_cs(_recap, 0, recap_hold) * 0.01

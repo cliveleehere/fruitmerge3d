@@ -1,6 +1,6 @@
 extends SceneTree
 ## Run against an exported index.pck with --main-pack and an absolute -s path.
-## Inspect packed resources without instantiating the Web scene on desktop.
+## Instantiate offline so the desktop renderer doesn't run the Web scene.
 
 func _initialize():
 	for path in ["res://level", "res://cursor"]:
@@ -9,18 +9,52 @@ func _initialize():
 				assert(file == "cursor.gdshader", "Unexpected desktop shader: " + file)
 	for shader in ["solid", "ghost", "cart", "store", "drop_shadow"]:
 		assert(load("res://web/render/%s.gdshader" % shader) is Shader)
-	var mask := Image.load_from_file("res://web/render/wire_mask.png")
-	assert(not mask.is_empty())
+	assert(not FileAccess.file_exists("res://web/render/wire_mask.png"))
 	var game := load("res://game.tscn") as PackedScene
 	var state := game.get_state()
 	for i in state.get_node_count():
 		assert(state.get_node_type(i) != &"DirectionalLight3D")
+	var scene := game.instantiate()
+	var field := scene.get_node("level-scene") as PlayField
+	var parts := field.get_node("Cart").get_children()
+	assert(parts.size() > 0 and parts.size() < 30)
+	var materials := []
+	for part in parts:
+		assert(part.mesh is ArrayMesh and part.mesh.get_surface_count() == 1)
+		materials.append(part.material_override)
+	assert(field.baked_fades.sides.size() == 4)
+	for side in field.baked_fades.sides:
+		assert(side.fabric in materials and side.rim in materials and side.wires in materials)
+		var mask: Texture2D = side.fabric.get_shader_parameter("wire_mask")
+		assert(mask.get_image().has_mipmaps())
+	assert(field.get_node("Rim").get_child_count() > 4)
+	for entry in field._expected_layout():
+		var value = field.get_node(entry[0]).get_indexed(entry[1])
+		assert(is_equal_approx(value, entry[2]) if value is float else value.is_equal_approx(entry[2]))
+	var products := 0
+	for child in scene.get_node("Supermarket").get_children():
+		if child is MultiMeshInstance3D:
+			var data: PackedFloat32Array = child.get_meta(&"stock")
+			assert(data.size() == 16 * child.multimesh.instance_count)
+			assert(child.multimesh.mesh is ArrayMesh)
+			products += child.multimesh.instance_count
+	assert(products > 100)
+	assert(scene.get_node("Cursor").get_meta(&"shadow_volume") is ArrayMesh)
+	assert(scene.get_node("Cursor").get_meta(&"shadow_material") is ShaderMaterial)
+	assert(scene.get_node("Confetti").get_meta(&"particles").card is ArrayMesh)
+	print("Baked cart batches: ", parts.size(), ", store instances: ", products)
+	scene.get_node("RecapRecorder").gif_maker.free()
+	scene.free()
 	var catalog = load("res://fruit/fruit_catalog.tres")
 	assert(not catalog.fruits.is_empty())
 	for fruit in catalog.fruits:
+		var ghosts: Array = fruit.mesh.get_meta(&"ghost_materials")
+		assert(ghosts.size() == fruit.mesh.get_surface_count())
 		for surface in fruit.mesh.get_surface_count():
 			var material = fruit.mesh.surface_get_material(surface)
 			assert(material is ShaderMaterial)
 			assert(material.shader.resource_path == "res://web/render/solid.gdshader")
+			assert(ghosts[surface].shader.resource_path == "res://web/render/ghost.gdshader")
+			assert(ghosts[surface].get_shader_parameter("gloss") == material.get_shader_parameter("gloss"))
 	print("Web pack checks passed for %d fruit models" % catalog.fruits.size())
 	quit()

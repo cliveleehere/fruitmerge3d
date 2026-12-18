@@ -26,8 +26,8 @@ const WALL_THICKNESS := 0.2
 ## looked like it floated) and hold the pile up with. On a round top there is no
 ## resting place: a fruit always slides off one side or the other.
 const RIM_RADIUS := WALL_THICKNESS * 0.5
-var _side_shader: Shader = load("res://web/render/cart.gdshader" if OS.has_feature("web") else "res://level/cart_side.gdshader")
-var _frame_shader: Shader = _side_shader if OS.has_feature("web") else load("res://level/cart_frame.gdshader")
+var _side_shader: Shader
+var _frame_shader: Shader
 ## How see-through the top rim, corner posts and handle get while in the way: not
 ## fully, so the cart keeps its outline.
 const FRAME_HIDDEN_ALPHA := 0.2
@@ -37,8 +37,8 @@ const FRAME_COLOR := Color(0.09, 0.09, 0.1)
 ## How far past a side's plane the camera must go before the side starts to
 ## fade, or back before it returns, so it doesn't flicker when seen edge-on.
 const FADE_HYSTERESIS := 0.05
-var _floor_shader: Shader = load("res://web/render/solid.gdshader" if OS.has_feature("web") else "res://level/cart_floor.gdshader")
-var _wire_mask: ImageTexture
+var _floor_shader: Shader
+var _wire_mask: Texture2D
 const TUBE := 0.022
 const WIRE := 0.012
 ## Out from the fabric, so the frame doesn't cut into it.
@@ -105,6 +105,9 @@ func _enter_tree():
 const _WARNING_CHECK_INTERVAL := 0.5
 var _since_warning_check := 0.0
 var _cart: Node3D
+## Only populated in the exported Web scene. Keep the same material references
+## as the packed meshes so the camera can still fade each side independently.
+@export_storage var baked_fades: Dictionary = {}
 ## Per side: its plane, its fabric and wire materials, how far it has faded in,
 ## and whether it is fading out.
 var _sides: Array[Dictionary] = []
@@ -119,7 +122,15 @@ var _last_eye := Vector3.INF
 var _fading := false
 
 func _ready():
-	_layout()
+	if baked_fades.is_empty():
+		_layout()
+	else:
+		_cart = $Cart
+		_sides.assign(baked_fades.sides.duplicate(true))
+		_posts.assign(baked_fades.posts)
+		_handle_materials.assign(baked_fades.handle_materials)
+		_handle_side_index = baked_fades.handle_side
+		_start_hold_left = start_hold_time
 	# After the cameras have moved this frame: the side shader recognises the
 	# game's camera by the position passed to it.
 	process_priority = 100
@@ -142,6 +153,8 @@ func _process(delta):
 	var hold_ended := holding and _start_hold_left == 0.0
 	if not moved and not _fading and not hold_ended:
 		return
+	# Scene reloads can reuse the previous game's baked materials.
+	var first_frame := _last_eye == Vector3.INF
 	_last_eye = eye
 	_fading = false
 	var alpha_changed := false
@@ -164,7 +177,7 @@ func _process(delta):
 			fabric.set_shader_parameter("main_camera_position", eye)
 			wires.set_shader_parameter("main_camera_position", eye)
 			rim.set_shader_parameter("main_camera_position", eye)
-		if previous == side.alpha:
+		if previous == side.alpha and not first_frame:
 			continue
 		alpha_changed = true
 		fabric.set_shader_parameter("main_alpha", clampf(side.alpha * 2.0 - 1.0, 0.0, 1.0))
@@ -271,14 +284,33 @@ func _expected_layout() -> Array:
 	return layout
 
 func _layout():
-	if not is_node_ready():
+	if not is_node_ready() or not baked_fades.is_empty():
 		return
+	_side_shader = load("res://level/cart_side.gdshader")
+	_frame_shader = load("res://level/cart_frame.gdshader")
+	_floor_shader = load("res://level/cart_floor.gdshader")
+	_apply_layout()
+	update_configuration_warnings()
+
+## Called on the detached level by the Web exporter, before packing the scene.
+func bake_web(mask: Texture2D):
+	_wire_mask = mask
+	_side_shader = load("res://web/render/cart.gdshader")
+	_frame_shader = _side_shader
+	_floor_shader = load("res://web/render/solid.gdshader")
+	_apply_layout()
+	baked_fades = {sides = _sides, posts = _posts, handle_materials = _handle_materials,
+		handle_side = _handle_side_index}
+	for shape in _handle_shapes:
+		shape.owner = self
+	_cart.owner = self
+
+func _apply_layout():
 	for entry in _expected_layout():
 		var node := get_node_or_null(entry[0])
 		if node:
 			node.set_indexed(entry[1], entry[2])
 	_build_cart()
-	update_configuration_warnings()
 
 ## Rebuilt from scratch on every change. Not given an owner, so it is never
 ## saved into the scene.
@@ -296,7 +328,8 @@ func _build_cart():
 	_fading = false
 	_start_hold_left = start_hold_time
 	var frame := _plain_material(FRAME_COLOR, 0.35)
-	frame.metallic_specular = 0.6
+	if frame is StandardMaterial3D:
+		frame.metallic_specular = 0.6
 
 	var top := floor_y + height
 	var b := bottom_half_width
@@ -332,12 +365,13 @@ func _build_cart():
 	# Side i runs from corner i to corner i + 1; its plane, in world space, for
 	# telling when it stands between the camera and the fruit.
 	var planes: Array[Dictionary] = []
+	var placement := global_transform if is_inside_tree() else transform
 	for i in 4:
 		var j := (i + 1) % 4
 		var middle := (corners_bottom[i] + corners_bottom[j]) * 0.5
 		var outward := Vector3(middle.x, 0, middle.z).normalized()
 		planes.append({
-			point = global_transform * ((corners_bottom[i] + corners_bottom[j] + corners_top[i] + corners_top[j]) * 0.25),
+			point = placement * ((corners_bottom[i] + corners_bottom[j] + corners_top[i] + corners_top[j]) * 0.25),
 			normal = (outward * height - Vector3.UP * (w - b)).normalized(),
 		})
 
@@ -494,7 +528,7 @@ func _wheel(center: Vector3, radius: float, width: float, axis: Vector3, tyre: M
 			_tube(center + offset, center + offset + spoke, radius * 0.06, tyre, 6)
 
 func _plain_material(color: Color, roughness: float) -> Material:
-	if OS.has_feature("web"):
+	if _wire_mask:
 		var solid := ShaderMaterial.new()
 		solid.shader = _floor_shader
 		solid.set_shader_parameter("albedo", color)
@@ -508,11 +542,7 @@ func _plain_material(color: Color, roughness: float) -> Material:
 ## Lines the fabric's fake wire shadows up with the wires: a panel `size`
 ## metres across, with GRID_COLUMNS lines across it and `rows` up it.
 func _set_wire_shadows(material: ShaderMaterial, size: Vector2, rows: int):
-	if OS.has_feature("web"):
-		if not _wire_mask:
-			var image := Image.load_from_file("res://web/render/wire_mask.png")
-			image.generate_mipmaps()
-			_wire_mask = ImageTexture.create_from_image(image)
+	if _wire_mask:
 		material.set_shader_parameter("wire_mask", _wire_mask)
 		return
 	material.set_shader_parameter("wire_shadow_strength", WIRE_SHADOW_STRENGTH)
@@ -525,7 +555,7 @@ func _set_wire_shadows(material: ShaderMaterial, size: Vector2, rows: int):
 func _outline_material(color: Color, roughness: float, specular: float, plane: Dictionary, plane_b := {}) -> ShaderMaterial:
 	var material := _fade_material(_frame_shader, color, roughness, specular, plane, plane_b)
 	material.set_shader_parameter("hidden_alpha", FRAME_HIDDEN_ALPHA)
-	if OS.has_feature("web"):
+	if _wire_mask:
 		# The shared shader writes depth for the wires. Draw the translucent
 		# outline after the sides but before the floating fruit.
 		material.render_priority = WEB_OUTLINE_PRIORITY
@@ -538,7 +568,7 @@ func _fade_material(shader: Shader, color: Color, roughness: float, specular: fl
 	material.shader = shader
 	material.set_shader_parameter("albedo", color)
 	material.set_shader_parameter("roughness", roughness)
-	if not OS.has_feature("web"):
+	if not _wire_mask:
 		material.set_shader_parameter("specular", specular)
 	material.set_shader_parameter("side_point", plane.point)
 	material.set_shader_parameter("side_normal", plane.normal)

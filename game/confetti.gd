@@ -15,32 +15,46 @@ const COLORS := [
 ## Seconds a piece lasts. The node frees itself once the last is gone.
 const LIFETIME := 3.5
 
-var _material: StandardMaterial3D
+var _card: Mesh
 var _colors: Gradient
 var _shrink: Curve
 static var _warmed := false
 
-func _ready():
-	_material = StandardMaterial3D.new()
-	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_material.vertex_color_use_as_albedo = true
-	_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_colors = Gradient.new()
-	_colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	_colors.offsets = PackedFloat32Array()
-	_colors.colors = PackedColorArray()
+static func particle_resources() -> Dictionary:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var card := QuadMesh.new()
+	card.size = Vector2(0.07, 0.045)
+	card.material = material
+	var colors := Gradient.new()
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = PackedFloat32Array()
+	colors.colors = PackedColorArray()
 	for i in COLORS.size():
-		_colors.add_point(float(i) / COLORS.size(), COLORS[i])
-	_shrink = Curve.new()
-	_shrink.add_point(Vector2(0.0, 1.0))
-	_shrink.add_point(Vector2(0.85, 1.0))
-	_shrink.add_point(Vector2(1.0, 0.0))
+		colors.add_point(float(i) / COLORS.size(), COLORS[i])
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(0.85, 1.0))
+	shrink.add_point(Vector2(1.0, 0.0))
+	return {card = card, colors = colors, shrink = shrink}
+
+func _ready():
 	get_tree().node_added.connect(_on_node_added)
+	if OS.has_feature("web"):
+		return
+	_use_resources(particle_resources())
 	if not _warmed:
 		# Let the opening fruit and cart render before preparing this rare effect.
 		await get_tree().create_timer(1.0, false).timeout
 		_warm_up()
+
+func _use_resources(resources: Dictionary):
+	_card = resources.card
+	_colors = resources.colors
+	_shrink = resources.shrink
 
 func _on_node_added(node: Node):
 	if node is Fruit:
@@ -64,6 +78,8 @@ func _warm_up():
 	hidden.queue_free()
 
 func burst(at: Vector3):
+	if not _card:
+		_use_resources(get_meta(&"particles"))
 	var blast := _make_particles(120)
 	blast.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	blast.emission_sphere_radius = 0.3
@@ -100,10 +116,7 @@ func _fire(particles: CPUParticles3D, at: Vector3):
 ## steadily (more than gravity, they hung in the air). Each spins on the way.
 func _make_particles(amount: int) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
-	var card := QuadMesh.new()
-	card.size = Vector2(0.07, 0.045)
-	card.material = _material
-	particles.mesh = card
+	particles.mesh = _card
 	particles.amount = amount
 	particles.lifetime = LIFETIME
 	particles.one_shot = true

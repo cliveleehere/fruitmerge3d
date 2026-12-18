@@ -41,7 +41,7 @@ class Slot:
 var _slots: Array[Slot] = []
 ## Placed by hand rather than by a container, so they can slide.
 var _queue_area: Control
-var _sphere := SphereMesh.new()
+var _sphere: SphereMesh
 var _tween: Tween
 
 ## Left to right (phones) rather than top to bottom.
@@ -160,6 +160,8 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 		slot.model.mesh = fruit.mesh
 		slot.model.material_override = null
 	else:
+		if not _sphere:
+			_sphere = SphereMesh.new()
 		slot.model.mesh = _sphere
 		slot.sphere_material.albedo_color = fruit.color
 		slot.model.material_override = slot.sphere_material

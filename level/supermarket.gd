@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Kept simple: it's a backdrop seen from afar, so each product is one low-poly
 ## shape, one row deep, and the fridges are plain cabinets with glowing doors.
@@ -6,7 +7,7 @@ extends Node3D
 ## material, so the hundreds of items cost a handful of draws. The layout is
 ## random but seeded, so the shop is the same every game.
 
-var _room_shader: Shader = load("res://web/render/store.gdshader" if OS.has_feature("web") else "res://level/store_room.gdshader")
+var _web := false
 
 ## Half the width of the room, and its height.
 @export var room_half_size := 11.0
@@ -69,9 +70,23 @@ var _meshes := {}
 var _materials := {}
 
 func _ready():
+	if Engine.is_editor_hint():
+		return
+	if OS.has_feature("web"):
+		# Headless exports cannot read back a renderer's MultiMesh buffer.
+		# Upload the packed transforms and colors in one call per batch.
+		for batch in get_children():
+			if batch is MultiMeshInstance3D:
+				batch.multimesh.buffer = batch.get_meta(&"stock")
+		return
 	var field := PlayField.find(get_tree())
 	if field:
 		global_position = Vector3(field.global_position.x, field.world_ground_y(), field.global_position.z)
+	build_store(false)
+
+## Web exports keep just the result of this seeded layout, including collisions.
+func build_store(web: bool):
+	_web = web
 	_rng.seed = layout_seed
 	_make_shapes()
 	_build_room()
@@ -131,7 +146,7 @@ func _make_shapes():
 	cup.radial_segments = 10
 	cup.rings = 0
 	_meshes = {cube = cube, can = can, ball = ball, gable = gable, log = log, cup = cup}
-	if OS.has_feature("web"):
+	if _web:
 		var shelf := ShaderMaterial.new()
 		shelf.shader = load("res://web/render/solid.gdshader")
 		shelf.set_shader_parameter("shading", 0.75)
@@ -162,34 +177,52 @@ func _draw_parts():
 		multimesh.use_colors = true
 		multimesh.mesh = _meshes[key.get_slice("/", 0)]
 		multimesh.instance_count = entry.transforms.size()
-		for i in multimesh.instance_count:
-			multimesh.set_instance_transform(i, entry.transforms[i])
-			multimesh.set_instance_color(i, entry.colors[i])
 		var instance := MultiMeshInstance3D.new()
+		if _web:
+			instance.set_meta(&"stock", _pack_stock(entry))
+		else:
+			for i in multimesh.instance_count:
+				multimesh.set_instance_transform(i, entry.transforms[i])
+				multimesh.set_instance_color(i, entry.colors[i])
 		instance.multimesh = multimesh
 		instance.material_override = _materials[key.get_slice("/", 1)]
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 	_parts.clear()
 
+## MultiMesh's 3D buffer uses three rows of four floats, then RGBA.
+func _pack_stock(entry: Dictionary) -> PackedFloat32Array:
+	var stock := PackedFloat32Array()
+	for i in entry.transforms.size():
+		var t: Transform3D = entry.transforms[i]
+		var c: Color = entry.colors[i]
+		stock.append_array(PackedFloat32Array([
+			t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x,
+			t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y,
+			t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z,
+			c.r, c.g, c.b, c.a]))
+	return stock
+
 func _build_room():
 	var size := room_half_size * 2.0
-	var room_center := Vector2(global_position.x, global_position.z)
+	var center := global_position if is_inside_tree() else position
+	var room_center := Vector2(center.x, center.z)
+	var room_shader: Shader = load("res://web/render/store.gdshader" if _web else "res://level/store_room.gdshader")
 	var floor_material := ShaderMaterial.new()
-	floor_material.shader = _room_shader if OS.has_feature("web") else load("res://level/store_floor.gdshader")
-	if OS.has_feature("web"):
+	floor_material.shader = room_shader if _web else load("res://level/store_floor.gdshader")
+	if _web:
 		floor_material.set_shader_parameter("part", 2)
 	else:
 		floor_material.set_shader_parameter("room_center", room_center)
 		floor_material.set_shader_parameter("room_half_size", room_half_size)
-		floor_material.set_shader_parameter("ceiling_y", global_position.y + room_height)
+		floor_material.set_shader_parameter("ceiling_y", center.y + room_height)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(size, size)
 	# Just under the cart's wheels, so the two never flicker against each other.
 	_add_mesh(floor_mesh, floor_material, Transform3D(Basis.IDENTITY, Vector3(0, -0.005, 0)))
 
 	var wall_material := ShaderMaterial.new()
-	wall_material.shader = _room_shader
+	wall_material.shader = room_shader
 	wall_material.set_shader_parameter("part", 0)
 	var wall_mesh := QuadMesh.new()
 	wall_mesh.size = Vector2(size, room_height)
@@ -199,9 +232,9 @@ func _build_room():
 		_add_mesh(wall_mesh, wall_material, Transform3D(turn, outward * room_half_size + Vector3.UP * room_height * 0.5))
 
 	var ceiling_material := ShaderMaterial.new()
-	ceiling_material.shader = _room_shader
+	ceiling_material.shader = room_shader
 	ceiling_material.set_shader_parameter("part", 1)
-	if not OS.has_feature("web"):
+	if not _web:
 		ceiling_material.set_shader_parameter("room_center", room_center)
 		ceiling_material.set_shader_parameter("room_half_size", room_half_size)
 	var ceiling_mesh := PlaneMesh.new()

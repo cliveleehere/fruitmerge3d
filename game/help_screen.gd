@@ -44,13 +44,15 @@ var _panel: Control
 func _ready():
 	# Keeps running while the help pauses the rest of the game, so it can close.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_build()
+	_build_button()
+	if not OS.has_feature("web"):
+		_build_panel()
 	if detector:
 		detector.overflowed.connect(func():
 			_close()
 			_button.visible = false)
 
-func _build():
+func _build_button():
 	_button = FruityText.make_button("?", BUTTON_COLOR, 30)
 	_button.custom_minimum_size = Vector2.ONE * button_size
 	var round_style: StyleBoxFlat
@@ -65,6 +67,7 @@ func _build():
 	_button.pressed.connect(_toggle)
 	add_child(_button)
 
+func _build_panel():
 	_screen = ColorRect.new()
 	_screen.color = Color(0, 0, 0, 0.55)
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -179,23 +182,25 @@ func _body(text: String, font_size: int) -> Label:
 	return label
 
 func _toggle():
-	if _screen.visible:
+	if _screen and _screen.visible:
 		_close()
 	else:
 		_open()
 
 func _open():
+	if not _screen:
+		_build_panel()
 	_screen.visible = true
 	get_tree().paused = true
 	_close_button.grab_focus()
 
 func _close():
-	if _screen.visible:
+	if _screen and _screen.visible:
 		_screen.visible = false
 		get_tree().paused = false
 
 func _unhandled_input(event: InputEvent):
-	if _screen.visible and event.is_action_pressed(&"ui_cancel"):
+	if _screen and _screen.visible and event.is_action_pressed(&"ui_cancel"):
 		_close()
 		get_viewport().set_input_as_handled()
 

@@ -20,8 +20,9 @@ var mobile_limits := RecapShare.is_phone() or OS.has_feature("mobile")
 @export var view_direction := Vector3(1, 1.84, 1)
 
 var frames: Array[GifEncoder.Picture] = []
-var gif_maker := GifMaker.new()
+var gif_maker: GifMaker = null if OS.has_feature("web") else GifMaker.new()
 
+var _field: PlayField
 var _view: SubViewport
 var _camera: Camera3D
 ## Taking a picture takes a frame.
@@ -33,12 +34,13 @@ var _stride := 1
 var _stored_bytes := 0
 
 func _ready():
-	add_child(gif_maker)
-	var field := PlayField.find(get_tree())
-	if field == null:
+	_field = PlayField.find(get_tree())
+	if _field == null:
 		push_warning("RecapRecorder: no PlayField in the scene; nothing to record.")
 		return
-	_build_view(field)
+	if gif_maker:
+		add_child(gif_maker)
+		_build_view(_field)
 	if cursor and cursor.has_signal("fruit_dropped"):
 		cursor.fruit_dropped.connect(_on_event.unbind(1))
 	else:
@@ -58,7 +60,8 @@ func _on_merged(result: Fruit):
 func _on_event():
 	if _stopped:
 		return
-	gif_maker.rest()
+	if gif_maker:
+		gif_maker.rest()
 	var index := _events
 	_events += 1
 	# Multiple events before a draw share its picture and combined delay.
@@ -66,7 +69,7 @@ func _on_event():
 		_take(index)
 
 func finish():
-	if _stopped or _view == null:
+	if _stopped or _field == null:
 		return
 	_stopped = true
 	while _busy and not _discarded:
@@ -79,7 +82,8 @@ func finish():
 func discard():
 	_stopped = true
 	_discarded = true
-	gif_maker.cancel()
+	if gif_maker:
+		gif_maker.cancel()
 	frames.clear()
 	_stored_bytes = 0
 
@@ -89,6 +93,13 @@ func _take(index: int):
 	if _discarded or not is_inside_tree():
 		_busy = false
 		return
+	# Create the Web capture target only for the first requested picture,
+	# after the physics callback and before the frame we need to capture.
+	if not _view:
+		gif_maker = GifMaker.new()
+		add_child(gif_maker)
+		gif_maker.rest()
+		_build_view(_field)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	if not _discarded and is_inside_tree():
