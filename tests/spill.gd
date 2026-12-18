@@ -39,7 +39,10 @@ func _initialize():
 			var distance := spilled[i].position.dot(directions[i])
 			closest[i] = maxf(closest[i], distance)
 			assert(distance < shelf - 0.08)
-	assert(current_scene.get_node("GameOver").visible)
+	var game_over := current_scene.get_node("GameOver")
+	assert(game_over.visible)
+	var reasons := game_over.find_children("*", "Label", true, false)
+	assert(reasons.any(func(label): return label.text == "The blueberry fell out!"))
 	assert(top.position.x > field.half_width and top.position.y < field.world_floor_y())
 	assert(bounced)
 	for distance in closest:

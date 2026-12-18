@@ -87,6 +87,16 @@ func _build():
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
 	column.add_child(FruityText.make("Game over!", 68, "wave amp=40 freq=3"))
+	if detector and detector.spilled_fruit:
+		# The pile can hide a small fruit falling over the far wall.
+		var reason := Label.new()
+		reason.text = "A %s fell out!" % detector.spilled_fruit.fruit_name
+		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reason.add_theme_font_override("font", FruityText.font())
+		reason.add_theme_font_size_override("font_size", 22)
+		reason.add_theme_constant_override("outline_size", 4)
+		reason.add_theme_color_override("font_outline_color", FruityText.OUTLINE_COLOR)
+		column.add_child(reason)
 	# Only shown when there is no recap photo, whose caption gives the score.
 	_score_label = FruityText.make("", 38)
 	_score_label.visible = recorder == null
