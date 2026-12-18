@@ -65,6 +65,13 @@ func _initialize():
 			_check_ghost(cursor)
 			assert(ghost.global_position != before.origin)
 			assert(not ghost.global_basis.orthonormalized().is_equal_approx(before.basis.orthonormalized()))
+		var replay: Camera3D = game.get_node("RecapRecorder")._camera
+		var dropped: Fruit = cursor._falling.keys().front()
+		assert((camera.cull_mask & ghost.layers) != 0)
+		assert((game.get_node("FruitBounceLight").light_cull_mask & ghost.layers) != 0)
+		assert((replay.cull_mask & ghost.layers) == 0)
+		for mesh in [dropped.mesh, cursor._line, cursor._shadow, cursor._falling[dropped]]:
+			assert((replay.cull_mask & mesh.layers) != 0)
 		assert(field._fading)
 		for i in 14:
 			await RenderingServer.frame_post_draw

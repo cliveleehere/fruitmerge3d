@@ -130,6 +130,8 @@ func _build_view(field: PlayField):
 
 	_camera = Camera3D.new()
 	_camera.fov = 35.0
+	# Keep the drop line and shadows, even while the next fruit flies in.
+	_camera.set_cull_mask_value(Fruit.GHOST_LAYER, false)
 	_view.add_child(_camera)
 	_camera.current = true
 

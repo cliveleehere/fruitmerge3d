@@ -8,8 +8,9 @@ const PREVIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const ICON_TURN := 0.6
 const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
 const GROUP := &"fruits"
-## Render layer 2 receives the upward FruitBounceLight.
+## FruitBounceLight illuminates both layers. The replay camera skips the ghost.
 const BOUNCE_LAYER := 2
+const GHOST_LAYER := 3
 ## The floor clamp (see _integrate_forces) lets a fruit falling faster than
 ## this (m/s) dip up to MAX_IMPACT_DIP below the floor, so it can bounce.
 const IMPACT_SPEED := 0.5

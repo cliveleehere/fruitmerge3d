@@ -200,7 +200,7 @@ func _end_falling_shadow(fruit: Fruit):
 func _create_ghost():
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "Ghost"
-	_ghost.set_layer_mask_value(Fruit.BOUNCE_LAYER, true)
+	_ghost.layers = 1 << (Fruit.GHOST_LAYER - 1)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ghost)
 
