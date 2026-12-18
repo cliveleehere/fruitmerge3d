@@ -90,7 +90,9 @@ func _build():
 	if detector and detector.spilled_fruit:
 		# The pile can hide a small fruit falling over the far wall.
 		var reason := Label.new()
-		reason.text = "A %s fell out!" % detector.spilled_fruit.fruit_name
+		var fruit_name := detector.spilled_fruit.fruit_name
+		var a_or_an := "An" if fruit_name[0].to_lower() in ["a", "e", "i", "o", "u"] else "A"
+		reason.text = "%s %s fell out!" % [a_or_an, detector.spilled_fruit.fruit_name]
 		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		reason.add_theme_font_override("font", FruityText.font())
 		reason.add_theme_font_size_override("font_size", 22)
