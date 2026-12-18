@@ -19,9 +19,10 @@ var _picker := FruitPicker.new()
 ## Minimum seconds between two drops. Clicks during the cooldown are ignored,
 ## and the ghost is dimmed until the next drop is allowed.
 @export_range(0.0, 5.0, 0.05) var spawn_cooldown := 0.5
-## How far above the top of the walls the line starts and fruits are dropped
-## from, in world units.
-@export_range(0.0, 1.0, 0.01) var drop_height := 0.5
+## Gap above the rim or the top of a settled pile, whichever is higher.
+@export_range(0.0, 1.0, 0.01) var drop_height := 0.25
+## Two easing stages reach about 95% of a height change in 0.45 seconds.
+@export_range(1.0, 30.0, 0.5) var height_smoothing := 10.0
 ## How fast the WASD keys move the line across the floor, in world units per
 ## second.
 @export_range(0.1, 5.0, 0.05) var key_move_speed := 2.0
@@ -44,6 +45,15 @@ var next_fruit: FruitData
 var upcoming: Array[FruitData] = []
 
 var _field: PlayField
+
+var _support: Fruit
+var _support_pose: Transform3D
+var _framed_fruit: FruitData
+var _framed_position := Vector3.ZERO
+var _ghost_radius := 0.0
+var _lift := 0.0
+var _eased_lift := 0.0
+var _target_lift := 0.0
 
 ## Shows the fruit's own model and colours, so fruits are easy to tell apart.
 var _ghost: MeshInstance3D
@@ -96,19 +106,71 @@ func _ready():
 	_advance_queue(false)
 
 func _top_y() -> float:
-	return _field.height + drop_height
+	return _field.height + drop_height + _lift
+
+func _settled(fruit: Fruit) -> bool:
+	return not fruit.merging and not fruit.is_queued_for_deletion() and (
+		fruit.sleeping or fruit.freeze or (fruit.landed
+		and fruit.linear_velocity.length() <= 0.025 and fruit.angular_velocity.length() <= 0.1))
+
+## Keep the same height across the curved surface of one stationary fruit.
+func _track_support(fruit: Fruit, rim: float):
+	var pose := fruit.global_transform if fruit else Transform3D.IDENTITY
+	if _framed_fruit == next_fruit and _support == fruit and _support_pose == pose:
+		if fruit and fruit.global_position.y > rim and global_position != _framed_position:
+			_frame_drop(true)
+		return
+	_support = fruit
+	_support_pose = pose
+	_framed_fruit = next_fruit
+	_target_lift = maxf(0.0, fruit.world_top_y() - rim) if fruit else 0.0
+	_frame_drop(fruit != null and fruit.global_position.y > rim)
+
+func _frame_drop(center_above_rim: bool):
+	if camera and camera.has_method("frame_drop") and next_fruit:
+		_framed_position = global_position
+		# Use the destination even while the preview is flying in from the queue.
+		var center := to_global(_ghost_rest_position) + Vector3.UP * (_target_lift - _lift)
+		camera.frame_drop(_target_lift if center_above_rim else 0.0, center, _ghost_radius)
+
+func _update_lift(delta: float, releasing: bool):
+	if _lift == _target_lift and _eased_lift == _target_lift:
+		return
+	var previous := _lift
+	var weight := 1.0 - exp(-height_smoothing * delta)
+	_eased_lift = lerpf(_eased_lift, _target_lift, weight)
+	_lift = lerpf(_lift, _eased_lift, weight)
+	var settled := absf(_lift - _target_lift) < 0.001 and absf(_eased_lift - _target_lift) < 0.001
+	if settled or (releasing and _lift < _target_lift):
+		_lift = _target_lift
+		_eased_lift = _target_lift
+	_ghost_rest_position.y += _lift - previous
+	_ghost.position.y += _lift - previous
 
 func _fit_line_to_field():
 	global_position.y = _field.world_floor_y()
 	_update_line_length()
 
-func _update_line_length():
-	var top := global_position + Vector3.UP * _top_y()
+func _update_line_length(delta := 0.0, releasing := false):
 	var bottom := global_position
-	var query := PhysicsRayQueryParameters3D.create(top, bottom)
-	query.hit_from_inside = true  # A fruit poking up through the top ends the line there.
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var rim := bottom.y + _field.height
+	# Start above the pile even when the cursor is still at its lowest point.
+	var query := PhysicsRayQueryParameters3D.create(bottom + Vector3.UP * (_field.height + 8.0), bottom)
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
 	var end: Vector3 = hit.position if hit else bottom
+	var support := hit.get("collider") as Fruit if end.y > rim else null
+	# A falling fruit still stops the dashed line. Look past it for the pile.
+	var excluded: Array[RID] = []
+	while support and not _settled(support):
+		excluded.append(support.get_rid())
+		query.exclude = excluded
+		hit = space.intersect_ray(query)
+		support = hit.collider as Fruit if hit and hit.position.y > rim else null
+	_track_support(support, rim)
+	# A quick tap can release before the cursor has finished rising.
+	_update_lift(delta, releasing)
+	var top := bottom + Vector3.UP * _top_y()
 	var length := top.y - end.y
 	var visible_now := length > 0.001
 	_line.visible = visible_now
@@ -217,17 +279,25 @@ func _advance_queue(advanced: bool):
 ## Fly the same mesh from the queue to the moving line. Project both ends at
 ## the drop depth so the size and path stay consistent as the camera moves.
 func place_flying_ghost(start: Vector2, pixels: float, progress: float):
-	var diameter := Fruit.diameter_for(next_fruit)
 	if progress >= 1.0:
-		_ghost.position = _ghost_rest_position
-		_ghost.scale = Vector3.ONE * diameter
+		snap_ghost_to_cursor()
 		return
+	var diameter := Fruit.diameter_for(next_fruit)
 	var target := to_global(_ghost_rest_position)
 	var depth := -camera.to_local(target).z
 	var origin := camera.project_position(start, depth)
 	var edge := camera.project_position(start + Vector2.RIGHT * pixels, depth)
 	_ghost.global_position = origin.lerp(target, progress)
 	_ghost.scale = Vector3.ONE * lerpf(origin.distance_to(edge), diameter, progress)
+
+func snap_ghost_to_cursor():
+	_ghost.position = _ghost_rest_position
+	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
+	# Aim can change during the flight. Refresh the target at arrival
+	# without advancing the height animation twice in this frame.
+	if is_processing():
+		_framed_fruit = null
+		_update_line_length()
 
 func can_spawn() -> bool:
 	return next_fruit != null and _cooldown_left <= 0.0
@@ -263,6 +333,7 @@ func _update_ghost():
 	_preview_elapsed = PREVIEW_SETTLE_TIME
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
 	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
+	_ghost_radius = Fruit.radius_for(next_fruit)
 	_ghost_rest_position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
 	_ghost.position = _ghost_rest_position
 
@@ -308,7 +379,7 @@ func _process(delta):
 	_move_with_keys(delta)
 	# Every frame: fruits move under the line even when the line doesn't.
 	_update_falling_shadows()
-	_update_line_length()
+	_update_line_length(delta)
 
 func _follow_mouse():
 	_aim_at(get_viewport().get_mouse_position(), _field.world_floor_y())
@@ -410,6 +481,7 @@ func spawn_fruit(ignore_cooldown := false):
 		return
 	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
+	_update_line_length(0.0, true)
 	# Keep the shadow aligned at release without carrying over the preview tilt.
 	var yaw := 0.0
 	if SHADOW_SHAPES.has(next_fruit.fruit_name):

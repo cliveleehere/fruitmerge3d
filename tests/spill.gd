@@ -42,7 +42,7 @@ func _initialize():
 	var game_over := current_scene.get_node("GameOver")
 	assert(game_over.visible)
 	var reasons := game_over.find_children("*", "Label", true, false)
-	assert(reasons.any(func(label): return label.text == "The blueberry fell out!"))
+	assert(reasons.any(func(label): return label.text == "A blueberry fell out!"))
 	assert(top.position.x > field.half_width and top.position.y < field.world_floor_y())
 	assert(bounced)
 	for distance in closest:

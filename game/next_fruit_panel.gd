@@ -91,6 +91,7 @@ func _start_flight():
 	var slot := _slots[0]
 	_match_ghost(slot)
 	if fly_time <= 0.0:
+		cursor.snap_ghost_to_cursor()
 		return
 	_fly_from = slot.view.get_global_rect().get_center()
 	_fly_diameter = slot_size * slot.fill

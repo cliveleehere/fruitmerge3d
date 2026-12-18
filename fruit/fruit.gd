@@ -203,7 +203,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D):
 	var outside := maxf(absf(offset.x), absf(offset.z)) > _field.half_width \
 			or t.origin.y < _field.world_floor_y() - MAX_IMPACT_DIP
 	var floor_y := _field.world_ground_y() if outside else _field.world_floor_y()
-	var min_y: float = floor_y + _bottom_depth(t.basis)
+	var min_y: float = floor_y + _extent_along(-t.basis.transposed().y)
 	# A fruit hitting the floor fast dips into it for one step; the solver then
 	# pushes it out and bounces it. Clamping that would cancel the bounce, so
 	# leave shallow fast impacts to the solver.
@@ -227,12 +227,17 @@ static func diameter_for(fruit_data: FruitData) -> float:
 func get_radius() -> float:
 	return radius_for(data)
 
-func _bottom_depth(basis: Basis) -> float:
+## Use the rotated hull so a pineapple lying sideways raises the line less
+## than an upright one. The hull points already include scale and facing.
+func world_top_y() -> float:
+	return global_position.y + _extent_along(global_basis.transposed().y)
+
+func _extent_along(local_direction: Vector3) -> float:
 	if _hull_points.is_empty():
 		return get_diameter() * 0.5  # Sphere: the same whichever way it is turned.
 	var depth := -INF
 	for p in _hull_points:
-		depth = maxf(depth, -(basis * p).y)
+		depth = maxf(depth, local_direction.dot(p))
 	return depth
 
 static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:

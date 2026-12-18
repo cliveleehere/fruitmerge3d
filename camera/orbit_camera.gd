@@ -30,6 +30,8 @@ extends Camera3D
 @export_range(0.01, 0.5, 0.01) var zoom_step := 0.1
 ## How quickly the camera catches up with the zoom; higher is snappier.
 @export_range(1.0, 30.0, 0.5) var zoom_smoothing := 12.0
+## Automatic framing takes about a second to cover 95% of the adjustment.
+@export_range(1.0, 12.0, 0.5) var pile_zoom_smoothing := 4.5
 
 @export_group("Keys")
 ## How fast the arrow keys orbit and tilt the camera, in degrees per second.
@@ -45,6 +47,14 @@ var _fit_distance := 1.0
 var _radius := 0.0
 var _min_distance := 0.0
 var _max_distance := INF
+## Automatic framing is separate from the player's zoom, including on restart.
+var _ghost_center := Vector3.ZERO
+var _ghost_margin := 0.0
+var _pile_height := 0.0
+var _manual_pile_height := 0.0
+var _target_extra := 0.0
+var _eased_extra := 0.0
+var _extra_distance := 0.0
 ## The view the last game ended with. Play again reloads the scene, and the
 ## player has usually turned and zoomed to a view they like by then; a new
 ## game carries on from it rather than snapping back to the start.
@@ -161,10 +171,11 @@ func _on_touch_drag(event: InputEventScreenDrag):
 	_pitch = clampf(_pitch + moved.y * touch_sensitivity,
 		deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 	var gap := a.distance_to(b)
-	if gap_before > 1.0 and gap > 1.0:
+	if gap_before > 1.0 and gap > 1.0 and not is_equal_approx(gap, gap_before):
+		_take_manual_zoom()
 		# Fingers apart zooms in, as on a photo; straight to the new distance,
 		# so it stays under the fingers.
-		_target_distance = clampf(_target_distance * gap_before / gap, _min_distance, _max_distance)
+		_target_distance = clampf(_distance * gap_before / gap, _min_distance, _max_distance)
 		_distance = _target_distance
 	_update_transform()
 
@@ -182,21 +193,72 @@ func lock_controls():
 	_target_distance = _distance
 
 func _zoom(notches: float):
+	_take_manual_zoom()
+	# A direction change cancels any remaining wheel or key travel.
+	if (_target_distance - _distance) * notches < 0.0:
+		_target_distance = _distance
 	_target_distance = clampf(_target_distance * pow(1.0 + zoom_step, notches),
 		_min_distance, _max_distance)
 
-func _process(delta: float):
-	_handle_keys(delta)
-	if is_equal_approx(_distance, _target_distance):
-		return
-	_distance = lerpf(_distance, _target_distance, 1.0 - exp(-zoom_smoothing * delta))
-	if absf(_distance - _target_distance) < 0.0005:
-		_distance = _target_distance
-	_update_transform()
+## Start a deliberate zoom from the view the player actually sees.
+func _take_manual_zoom():
+	# Repeated samples of the same pile must not restart the interrupted zoom.
+	_manual_pile_height = _pile_height
+	if _extra_distance > 0.0 or _target_extra > 0.0:
+		_distance = minf(_max_distance, _distance + _extra_distance)
+		_target_distance = _distance
+		_extra_distance = 0.0
+		_eased_extra = 0.0
+		_target_extra = 0.0
 
-func _handle_keys(delta: float):
+func frame_drop(lift: float, center: Vector3, radius: float):
+	_pile_height = lift
+	_ghost_center = center
+	# Allow the outer edge to clip while keeping most of the ghost on screen.
+	_ghost_margin = radius * 0.55
+	_fit_pile()
+
+func _fit_pile():
+	if _manual_pile_height > 0.0 and _pile_height > 0.0 and _pile_height <= _manual_pile_height + 0.005:
+		return
+	_manual_pile_height = 0.0
+	if _pile_height == 0.0 or _radius == 0.0:
+		return
+	# Measure the distance required by the ghost at this aim and orbit angle.
+	# The projection diagonal converts camera-space offsets to screen extents.
+	var projection := get_camera_projection()
+	var offset := global_basis.transposed() * (_ghost_center - target)
+	# On phones the queue and score occupy the top of the portrait view.
+	var vertical := projection.y.y
+	var upper := vertical / 0.68 if keep_aspect == KEEP_WIDTH else vertical
+	var side := absf(offset.x) * projection.x.x + offset.z
+	var top := offset.y * upper + offset.z
+	side += _ghost_margin * sqrt(1.0 + projection.x.x ** 2)
+	top += _ghost_margin * sqrt(1.0 + upper ** 2)
+	# At steep angles a ghost near the front rim can reach the lower edge.
+	var bottom := offset.z - offset.y * vertical + _ghost_margin * sqrt(1.0 + vertical ** 2)
+	# Keep the orbit center fixed even when the ghost exceeds the zoom limit.
+	var fitted := minf(_max_distance, maxf(side, maxf(top, bottom)))
+	# Hold the widest requested framing until the player zooms manually.
+	_target_extra = maxf(_target_extra, fitted - _target_distance)
+
+func _process(delta: float):
 	if _locked:
 		return
+	_handle_keys(delta)
+	if _distance == _target_distance and _extra_distance == _target_extra:
+		return
+	_distance = _smooth(_distance, _target_distance, 1.0 - exp(-zoom_smoothing * delta))
+	var weight := 1.0 - exp(-pile_zoom_smoothing * delta)
+	_eased_extra = _smooth(_eased_extra, _target_extra, weight)
+	_extra_distance = _smooth(_extra_distance, _eased_extra, weight)
+	_update_transform()
+
+func _smooth(value: float, goal: float, weight: float) -> float:
+	var next := lerpf(value, goal, weight)
+	return goal if absf(next - goal) < 0.0005 else next
+
+func _handle_keys(delta: float):
 	var turn := Input.get_axis(&"camera_rotate_left", &"camera_rotate_right")
 	if turn != 0.0:
 		# The same way round as dragging the mouse left or right.
@@ -214,9 +276,12 @@ func _handle_keys(delta: float):
 		_zoom(zoom * key_zoom_speed * delta)
 
 func _update_transform():
+	var distance := minf(_max_distance, _distance + _extra_distance)
 	var offset := Vector3(
 		cos(_pitch) * sin(_yaw),
 		sin(_pitch),
-		cos(_pitch) * cos(_yaw)) * _distance
+		cos(_pitch) * cos(_yaw)) * distance
 	global_position = target + offset
 	look_at(target)
+	if _pile_height > 0.0:
+		_fit_pile()

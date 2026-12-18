@@ -52,6 +52,43 @@ func _initialize():
 	await process_frame
 	assert(is_equal_approx(camera._distance, lerpf(camera._min_distance, camera._fit_distance, progress)))
 	assert(is_equal_approx(camera._target_distance, camera._max_distance))
+	# Interrupt a pullback with each manual control, then sample the same pile.
+	for control in ["wheel", "key", "pinch"]:
+		camera.frame_drop(0.0, Vector3.ZERO, 0.0)
+		camera._process(5.0)
+		camera._zoom(-100)
+		camera._process(5.0)
+		var ghost := Vector3(0, 5.2, 0)
+		camera.frame_drop(1.8, ghost, 0.3)
+		camera._process(0.25)
+		var before: float = camera.position.distance_to(camera.target)
+		var pivot: Vector3 = camera.target
+		assert(before > camera._min_distance and before < camera._max_distance)
+		match control:
+			"wheel":
+				var wheel := InputEventMouseButton.new()
+				wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+				wheel.pressed = true
+				camera._unhandled_input(wheel)
+			"key":
+				Input.action_press("camera_zoom_in")
+				camera._process(0.05)
+				Input.action_release("camera_zoom_in")
+			"pinch":
+				camera._touches = {0: Vector2.ZERO, 1: Vector2(100, 0)}
+				var drag := InputEventScreenDrag.new()
+				drag.index = 1
+				drag.position = Vector2(110, 0)
+				camera._on_touch_drag(drag)
+				camera._touches.clear()
+		camera.frame_drop(1.8, ghost, 0.3)
+		camera._process(5.0)
+		assert(camera.target.is_equal_approx(pivot))
+		assert(camera.position.distance_to(camera.target) < before)
+		assert(camera._target_extra == 0.0)
+		camera.frame_drop(0.0, Vector3.ZERO, 0.0)
+		camera.frame_drop(1.8, ghost, 0.3)
+		assert(camera._target_extra > 0.0)
 	view.free()
 	print("Portrait, landscape and resize zoom checks passed")
 	quit()
