@@ -58,7 +58,7 @@ func _initialize():
 	assert(scene.get_node("Cursor").get_meta(&"shadow_material") is ShaderMaterial)
 	assert(scene.get_node("Confetti").get_meta(&"particles").card is ArrayMesh)
 	print("Baked cart batches: ", parts.size(), ", store instances: ", products)
-	scene.get_node("RecapRecorder").gif_maker.free()
+	assert(scene.get_node("RecapRecorder").gif_maker == null)
 	scene.free()
 	var catalog = load("res://fruit/fruit_catalog.tres")
 	assert(not catalog.fruits.is_empty())

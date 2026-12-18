@@ -45,8 +45,6 @@ func _ready():
 	# Keeps running while the help pauses the rest of the game, so it can close.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_button()
-	if not OS.has_feature("web"):
-		_build_panel()
 	if detector:
 		detector.overflowed.connect(func():
 			_close()

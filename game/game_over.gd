@@ -61,8 +61,6 @@ var _share: RecapShare
 func _ready():
 	visible = false
 	set_process(false)
-	if not OS.has_feature("web"):
-		_build()
 	if detector:
 		detector.overflowed.connect(_on_overflowed)
 	else:

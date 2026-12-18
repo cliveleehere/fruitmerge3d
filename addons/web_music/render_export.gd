@@ -1,6 +1,7 @@
 @tool
 extends EditorExportPlugin
-## Strip the lights and convert the meshes in the exported copy only.
+## Bake static geometry in exported copies. Only Web replaces lights and materials.
+const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
 const DESKTOP_SHADERS := [
 	"res://cursor/drop_shadow.gdshader",
@@ -9,26 +10,31 @@ const DESKTOP_SHADERS := [
 	"res://level/cart_wire_shadows.gdshaderinc",
 ]
 
+var _web := false
+
 func _get_name() -> String:
-	return "CartfulWebRendering"
+	return "CartfulRendering"
+
+func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _flags: int):
+	_web = features.has("web")
 
 func _begin_customize_scenes(_platform: EditorExportPlatform, features: PackedStringArray) -> bool:
-	return features.has("web")
+	return _web or features.has("pc")
 
 func _begin_customize_resources(_platform: EditorExportPlatform, features: PackedStringArray) -> bool:
-	return features.has("web")
+	return _web or features.has("pc")
 
 func _get_customization_configuration_hash() -> int:
 	# Godot caches customized scenes even when a builder's source changes.
-	var inputs := ""
+	var inputs := "web" if _web else "desktop"
 	for path in [get_script().resource_path, "res://level/play_field.gd", "res://level.tscn",
 			"res://level/supermarket.gd", "res://game/fruity_text.gd",
-			"res://game/confetti.gd", "res://cursor/cursor.gd"]:
+			"res://game/confetti.gd", "res://cursor/cursor.gd", "res://fruit/ghost_materials.gd"]:
 		inputs += FileAccess.get_md5(path)
 	return inputs.hash()
 
 func _customize_scene(scene: Node, path: String) -> Node:
-	if path == "res://cursor/cursor.tscn":
+	if _web and path == "res://cursor/cursor.tscn":
 		var shadow := ShaderMaterial.new()
 		shadow.shader = load(WEB + "drop_shadow.gdshader")
 		scene.set_meta(&"shadow_material", shadow)
@@ -38,21 +44,27 @@ func _customize_scene(scene: Node, path: String) -> Node:
 		return scene
 	if path == "res://level.tscn":
 		var field := scene as PlayField
-		var mask := _bake_mask(field)
-		mask.generate_mipmaps()
-		field.bake_web(ImageTexture.create_from_image(mask))
+		var texture: Texture2D
+		if _web:
+			var mask := _bake_mask(field)
+			mask.generate_mipmaps()
+			texture = ImageTexture.create_from_image(mask)
+		field.bake_cart(texture)
 		_batch_cart(field.get_node("Cart"), field)
 		return field
 	if path != "res://game.tscn":
 		return null
-	for node in scene.get_children():
-		if node is DirectionalLight3D:
-			node.free()
+	if _web:
+		for node in scene.get_children():
+			if node is DirectionalLight3D:
+				node.free()
 	var level := scene.get_node("level-scene") as PlayField
 	var store := scene.get_node("Supermarket") as Node3D
 	store.position = level.position + Vector3.UP * (level.floor_y - level.ground_clearance)
-	store.build_store(true)
+	store.build_store(_web, true)
 	_pack_store(store, scene, {})
+	if not _web:
+		return scene
 	var confetti := scene.get_node("Confetti")
 	var particles: Dictionary = confetti.get_script().particle_resources()
 	particles.card = _bake_shape(particles.card, {})
@@ -73,7 +85,8 @@ func _batch_cart(cart: Node3D, root: Node):
 		var batch := MeshInstance3D.new()
 		batch.mesh = batches[material].commit()
 		batch.material_override = material
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _web:
+			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cart.add_child(batch, true)
 		batch.owner = root
 
@@ -99,7 +112,12 @@ func _bake_shape(mesh: Mesh, cache: Dictionary) -> Mesh:
 func _customize_resource(resource: Resource, path: String) -> Resource:
 	if not resource is ArrayMesh or not path.begins_with("res://fruit/models/"):
 		return null
+	if not _web and path.ends_with("_lowpoly.tres"):
+		return null
 	var model := resource.duplicate() as ArrayMesh
+	if not _web:
+		model.set_meta(&"ghost_materials", GhostMaterials.build(model))
+		return model
 	var ghosts: Array[ShaderMaterial] = []
 	for i in model.get_surface_count():
 		var source := model.surface_get_material(i) as BaseMaterial3D

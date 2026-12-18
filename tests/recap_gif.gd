@@ -50,11 +50,12 @@ func _check_merge_filter():
 	assert(recorder._events == 2)
 	source.free()
 	result.free()
-	recorder.gif_maker.free()
+	assert(recorder.gif_maker == null)
 	recorder.free()
 
 func _check_limits():
 	var recorder := RecapRecorder.new()
+	recorder.gif_maker = TestMaker.new()
 	recorder.mobile_limits = true
 	# Incompressible snapshots hit the byte limit before the frame limit.
 	var data := PackedByteArray()
@@ -72,6 +73,7 @@ func _check_limits():
 	recorder.free()
 
 	recorder = RecapRecorder.new()
+	recorder.gif_maker = TestMaker.new()
 	recorder.mobile_limits = false
 	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
 	for i in 400:
@@ -82,7 +84,6 @@ func _check_limits():
 
 func _exercise(threaded: bool) -> PackedByteArray:
 	var recorder := RecapRecorder.new()
-	recorder.gif_maker.free()
 	var maker := TestMaker.new()
 	recorder.gif_maker = maker
 	maker.use_thread = threaded

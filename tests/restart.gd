@@ -18,19 +18,22 @@ func _initialize():
 	change_scene_to_file("res://game.tscn")
 	await scene_changed
 	var warmup := current_scene.get_node("ModelWarmup")
-		assert(warmup.get_child_count() == FruitPicker.BAGS[0].size() * 2)
+	assert(warmup.get_child_count() == FruitPicker.BAGS[0].size() * 2)
 	for frame in 16:
 		await process_frame
 	assert(not is_instance_valid(warmup))
 	for i in 5:
 		var game := current_scene
 		var recorder := game.get_node("RecapRecorder") as RecapRecorder
-		var maker := recorder.gif_maker
-		maker.use_thread = i % 2 == 0
+		assert(recorder.gif_maker == null and recorder._view == null)
 		var over = game.get_node("GameOver")
+		assert(over._card == null)
 		game.get_node("Cursor").spawn_fruit(true)
 		for frame in 3:
 			await process_frame
+		var maker := recorder.gif_maker
+		assert(maker != null and recorder._view != null)
+		maker.use_thread = i % 2 == 0
 		if i < 4:
 			# Force a backlog that outlasts the normal restart delay on either
 			# scheduling path, including on fast desktops.

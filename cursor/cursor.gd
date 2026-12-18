@@ -249,7 +249,7 @@ func _update_ghost():
 		_ghost.mesh = _ghost_sphere
 		if not _ghost_sphere_material:
 			_ghost_sphere_material = StandardMaterial3D.new()
-			Fruit.make_see_through(_ghost_sphere_material)
+			Fruit.GhostMaterials.make_see_through(_ghost_sphere_material)
 		_ghost_sphere_material.albedo_color = next_fruit.color
 		_ghost_sphere_material.emission = next_fruit.color
 		_ghost.material_override = _ghost_sphere_material

@@ -6,9 +6,8 @@ extends StaticBody3D
 ##
 ## The box is a folding shopping cart: an opaque fabric bag leaning in a little
 ## towards the bottom, in a wire-grid frame on four twin casters, with a
-## U-shaped handle on one side. The cart's look is built in code, not saved in the
-## scene, so it always matches the settings; the scene holds only the
-## collision shapes.
+## U-shaped handle on one side. Desktop and Web exports save the generated
+## cart and collision shapes. The editable scene rebuilds them from settings.
 ##
 ## Opaque walls would hide the fruit, so a side fades out while it stands
 ## between the camera and the fruit (see cart_fade.gdshaderinc); its top rim and
@@ -105,7 +104,7 @@ func _enter_tree():
 const _WARNING_CHECK_INTERVAL := 0.5
 var _since_warning_check := 0.0
 var _cart: Node3D
-## Only populated in the exported Web scene. Keep the same material references
+## Only populated in baked exports. Keep the same material references
 ## as the packed meshes so the camera can still fade each side independently.
 @export_storage var baked_fades: Dictionary = {}
 ## Per side: its plane, its fabric and wire materials, how far it has faded in,
@@ -286,18 +285,24 @@ func _expected_layout() -> Array:
 func _layout():
 	if not is_node_ready() or not baked_fades.is_empty():
 		return
-	_side_shader = load("res://level/cart_side.gdshader")
-	_frame_shader = load("res://level/cart_frame.gdshader")
-	_floor_shader = load("res://level/cart_floor.gdshader")
+	_load_desktop_shaders()
 	_apply_layout()
 	update_configuration_warnings()
 
-## Called on the detached level by the Web exporter, before packing the scene.
-func bake_web(mask: Texture2D):
+func _load_desktop_shaders():
+	_side_shader = load("res://level/cart_side.gdshader")
+	_frame_shader = load("res://level/cart_frame.gdshader")
+	_floor_shader = load("res://level/cart_floor.gdshader")
+
+## Called on the detached level before packing. Only Web uses a wire mask.
+func bake_cart(mask: Texture2D):
 	_wire_mask = mask
-	_side_shader = load("res://web/render/cart.gdshader")
-	_frame_shader = _side_shader
-	_floor_shader = load("res://web/render/solid.gdshader")
+	if mask:
+		_side_shader = load("res://web/render/cart.gdshader")
+		_frame_shader = _side_shader
+		_floor_shader = load("res://web/render/solid.gdshader")
+	else:
+		_load_desktop_shaders()
 	_apply_layout()
 	baked_fades = {sides = _sides, posts = _posts, handle_materials = _handle_materials,
 		handle_side = _handle_side_index}

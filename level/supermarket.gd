@@ -8,6 +8,7 @@ extends Node3D
 ## random but seeded, so the shop is the same every game.
 
 var _web := false
+@export_storage var baked := false
 
 ## Half the width of the room, and its height.
 @export var room_half_size := 11.0
@@ -72,7 +73,7 @@ var _materials := {}
 func _ready():
 	if Engine.is_editor_hint():
 		return
-	if OS.has_feature("web"):
+	if baked:
 		# Headless exports cannot read back a renderer's MultiMesh buffer.
 		# Upload the packed transforms and colors in one call per batch.
 		for batch in get_children():
@@ -82,11 +83,12 @@ func _ready():
 	var field := PlayField.find(get_tree())
 	if field:
 		global_position = Vector3(field.global_position.x, field.world_ground_y(), field.global_position.z)
-	build_store(false)
+	build_store(false, false)
 
-## Web exports keep just the result of this seeded layout, including collisions.
-func build_store(web: bool):
+## Exported layouts include the fixtures, inventory and collisions.
+func build_store(web: bool, bake: bool):
 	_web = web
+	baked = bake
 	_rng.seed = layout_seed
 	_make_shapes()
 	_build_room()
@@ -178,7 +180,7 @@ func _draw_parts():
 		multimesh.mesh = _meshes[key.get_slice("/", 0)]
 		multimesh.instance_count = entry.transforms.size()
 		var instance := MultiMeshInstance3D.new()
-		if _web:
+		if baked:
 			instance.set_meta(&"stock", _pack_stock(entry))
 		else:
 			for i in multimesh.instance_count:
