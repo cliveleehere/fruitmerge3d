@@ -31,6 +31,10 @@ func _get_customization_configuration_hash() -> int:
 			"res://level/supermarket.gd", "res://game/fruity_text.gd",
 			"res://game/confetti.gd", "res://cursor/cursor.gd", "res://fruit/ghost_materials.gd"]:
 		inputs += FileAccess.get_md5(path)
+	# Shelf transforms depend on the baked fruit bounds, including their resting pose.
+	for file in DirAccess.get_files_at("res://fruit/models"):
+		if file.ends_with("_lowpoly.tres"):
+			inputs += FileAccess.get_md5("res://fruit/models/" + file)
 	return inputs.hash()
 
 func _customize_scene(scene: Node, path: String) -> Node:
