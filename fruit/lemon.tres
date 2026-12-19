@@ -8,7 +8,7 @@
 script = ExtResource("1_2gisi")
 fruit_name = "lemon"
 color = Color(0.98, 0.84, 0.1, 1)
-size = 5.2409075
+size = 5.7268811
 mass = 1.62
 mesh = ExtResource("2_model")
 hull = ExtResource("3_hull")
