@@ -102,9 +102,7 @@ func setup(maker: GifMaker, message: String):
 	_set_ready(not maker.gif.is_empty())
 	maker.finished.connect(_set_ready.bind(true))
 
-## One row: Save GIF / Download replay, then small icon buttons. Web: Share
-## where the browser can share files, then the site buttons, except on phones
-## with a share sheet (it lists the sites' apps).
+## On phones the share sheet already lists the social apps.
 func _build(web: bool, can_share_files: bool, phone: bool):
 	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,7 +143,6 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	_status.custom_minimum_size.y = FruityText.font().get_height(STATUS_SIZE) * STATUS_LINES
 	add_child(_status)
 
-## Draw the fill behind the disabled button's label and rounded outline.
 func _build_save_progress(save: Button):
 	var outline := save.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
 	outline.draw_center = false

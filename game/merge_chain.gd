@@ -1,10 +1,6 @@
 class_name MergeChain
 extends HBoxContainer
-## The merge chain: every fruit from smallest to largest with an arrow to the
-## one two of it make. The icons grow along the chain, so it also shows that
-## each fruit is bigger than the last. Shown on the help screen.
-##
-## The icons are pictures made ahead of time (fruit/icons/make_icons.gd).
+## Larger icons help players see that each merge takes up more room.
 
 ## Height of the smallest and the largest fruit's icon, in pixels.
 @export_range(8, 128) var smallest_icon := 18
@@ -37,7 +33,6 @@ func _build():
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(icon)
 
-## A small white chevron with a dark outline, like FruityText's letters.
 func _make_arrow() -> Control:
 	var arrow := Control.new()
 	arrow.custom_minimum_size = Vector2(ARROW_WIDTH, ARROW_WIDTH)

@@ -1,18 +1,12 @@
 extends Node3D
-## A big burst of confetti when two watermelons merge and vanish, the rarest
-## thing in the game: a blast out of the spot where they met, and a shower over
-## the whole cart.
-##
-## CPUParticles3D, as GPU particles are limited in the Compatibility renderer.
-## Each piece is a small coloured card that spins as it falls; they shrink away
-## at the end rather than fading, so they need no transparency (and no sorting).
+## GPU particles have limited support in the Compatibility renderer.
+## Shrinking the cards avoids transparency sorting.
 
 const COLORS := [
 	Color(0.95, 0.2, 0.25), Color(1.0, 0.75, 0.1), Color(0.3, 0.8, 0.3),
 	Color(0.2, 0.55, 1.0), Color(1.0, 0.45, 0.75), Color(1.0, 0.55, 0.15),
 	Color(0.65, 0.35, 0.95),
 ]
-## Seconds a piece lasts. The node frees itself once the last is gone.
 const LIFETIME := 3.5
 
 var _card: Mesh
@@ -89,7 +83,6 @@ func burst(at: Vector3):
 	blast.initial_velocity_max = 4.5
 	_fire(blast, at)
 
-	# A shower over the whole cart, a moment later, so it rains confetti.
 	var field := PlayField.find(get_tree())
 	if field == null:
 		return

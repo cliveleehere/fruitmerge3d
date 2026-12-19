@@ -1,6 +1,4 @@
-// Looks up the surface behind each pixel in the depth buffer and darkens it if
-// it's inside a cylinder around the drop line, rather than drawing a flat
-// disc, so the shadow follows the shape of every fruit it falls on.
+// Sampling depth lets the shadow follow the surface of each fruit.
 shader_type spatial;
 
 // Multiplying darkens the surface while keeping its colour, like a real shadow.

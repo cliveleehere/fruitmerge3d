@@ -1,6 +1,4 @@
-// The cart's fabric floor, with fake shadows of a wire grid under it. Opaque,
-// unlike the sides, so the drop shadow (which reads the depth buffer) lands on
-// it.
+// The drop shadow reads the depth buffer, so the floor must stay opaque.
 shader_type spatial;
 
 #include "res://level/cart_wire_shadows.gdshaderinc"

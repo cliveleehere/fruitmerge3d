@@ -8,8 +8,6 @@ extends Node
 ## screen has: on a phone that is about 3 million a frame, hard work for its
 ## GPU, and at that density the difference is hard to see.
 
-## Pixel densities above this draw the 3D world at this many pixels per point
-## instead.
 const MAX_3D_DENSITY := 2.0
 
 func _ready():

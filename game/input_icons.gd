@@ -1,7 +1,4 @@
 class_name InputIcons
-## Little pictures of keys and the mouse for the help screen, drawn in code:
-## light key caps with a dark outline and a deeper bottom edge, and a mouse
-## with the part in use picked out in a fruity orange.
 
 const KEY_SIZE := 34.0
 const KEY_FONT_SIZE := 17
@@ -21,7 +18,6 @@ const ARROWS := {
 	"down": Vector2.DOWN,
 }
 
-## One key cap. "left", "right", "up" and "down" draw an arrow instead of text.
 static func key(label: String) -> Control:
 	var font := FruityText.font()
 	var width := maxf(KEY_SIZE, font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT_SIZE).x + 18.0)
@@ -46,7 +42,6 @@ static func key(label: String) -> Control:
 			cap.draw_string(font, Vector2(middle.x - text_width * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_FONT_SIZE, OUTLINE))
 	return cap
 
-## A row of key caps.
 static func keys(labels: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
@@ -106,8 +101,6 @@ static func _control(size: Vector2) -> Control:
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return control
 
-## A filled triangle pointing along `direction`; `outlined` gives it the dark
-## outline the UI's white shapes have.
 static func _draw_triangle(canvas: Control, center: Vector2, direction: Vector2, radius: float, color: Color, outlined := false):
 	var side := direction.orthogonal()
 	var points := PackedVector2Array([

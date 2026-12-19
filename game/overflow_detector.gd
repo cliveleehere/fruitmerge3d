@@ -1,11 +1,9 @@
 class_name OverflowDetector
 extends Node
-## Ends the game when a fruit falls out of the cart. A pile above the walls is
-## allowed.
+## A pile can rise above the walls without spilling.
 
 signal overflowed
 
-## Empty when the game-over screen was opened with the debug shortcut.
 var spilled_fruit: FruitData
 var _field: PlayField
 var _overflowed := false

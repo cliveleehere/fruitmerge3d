@@ -32,7 +32,6 @@ static func _stamp(image: Image, key: String, point: Callable, anchor: Vector2):
 	var art := (load(ART) as Texture2D).get_image()
 	if art.is_compressed():
 		art.decompress()
-	# Supersample the label only. Reject points on the far side of the fruit.
 	var size := Vector2(image.get_size())
 	var mid := Vector2(anchor.y / TAU, anchor.x / PI) * size
 	var extent := ceili(radius * size.x * 0.85) + 2
@@ -82,7 +81,6 @@ static func body(key: String, image: Image, point: Callable, rings: int, segment
 			st.set_normal(n)
 			st.set_uv(Vector2(float(i) / segments, float(j) / rings))
 			st.add_vertex(pos)
-	# Separate vertices on the UV seam, with matching normals on both sides.
 	for j in rings:
 		for i in segments:
 			var k := j * stride + i

@@ -1,7 +1,5 @@
 extends CanvasLayer
 
-## A disappointed crowd at game over, converted from game/sounds/source/ like
-## the cheers.
 const GROAN_SOUND := "res://game/sounds/crowd_disappointment.ogg"
 const PHOTO_SIZE := Vector2(244, 304)
 ## Extra room above and below the photo, on top of the column's spacing, so
@@ -10,9 +8,7 @@ const PHOTO_MARGIN_TOP := 8.0
 const PHOTO_MARGIN_BOTTOM := 14.0
 ## Room for the web build's row: Download replay, Share, X and Bluesky.
 const SHARE_WIDTH := 320.0
-## Least room left above and below the column; on shorter windows it shrinks.
 const MIN_SCREEN_MARGIN := 16.0
-## Font size of the merge count under the photo.
 const PHOTO_CAPTION_SIZE := 20
 const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
@@ -115,7 +111,6 @@ func _build():
 		_share.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_share.modulate.a = 0.0
 		column.add_child(_share)
-	# Last: the way on, once the player has seen (and maybe shared) the replay.
 	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 26)
 	_play_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play_again.custom_minimum_size.x = 190
@@ -241,8 +236,6 @@ func _pop_in():
 	tween.tween_property(_card, "rotation", 0.0, pop_time) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-## Centred, at the column's own size, scaled down if the window is too short
-## (or narrow) to hold it.
 func _fit_card():
 	var card_size := _column.get_combined_minimum_size()
 	_card.size = card_size

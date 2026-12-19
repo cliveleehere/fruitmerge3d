@@ -5,7 +5,6 @@
 // The fragment can't tell which viewport it is drawn into, so it recognises
 // the game's camera by its position.
 
-// The side's plane, its normal pointing out of the cart.
 uniform vec3 side_point;
 uniform vec3 side_normal = vec3(0.0, 0.0, 1.0);
 // A corner post stands between two sides and only gets in the way when the

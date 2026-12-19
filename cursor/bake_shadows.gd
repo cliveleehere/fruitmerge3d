@@ -12,7 +12,6 @@ func _initialize():
 		var profile := PackedFloat32Array()
 		profile.resize(SAMPLES)
 		for s in data.mesh.get_surface_count():
-			# Include dragonfruit bracts, omit stickers and small stem details.
 			if data.mesh.surface_get_name(s) == "Cartful" or (row != 2 and s > 0):
 				continue
 			var arrays := data.mesh.surface_get_arrays(s)
@@ -34,7 +33,6 @@ func _initialize():
 	var result := ResourceSaver.save(ImageTexture.create_from_image(image), "res://cursor/shadow_profiles.tres")
 	quit(result)
 
-## Intersect only rays within this edge's angular span.
 func _edge(profile: PackedFloat32Array, a: Vector2, b: Vector2):
 	var start := a.angle() * SAMPLES / TAU
 	var end := start + a.angle_to(b) * SAMPLES / TAU

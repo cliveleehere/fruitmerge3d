@@ -1,7 +1,4 @@
 extends CanvasLayer
-## A round ? button in the bottom-left corner that opens a help screen: how to
-## play, the merge chain and the controls. The game pauses while it is open.
-## It closes with its button, the ? button, Esc or a click outside it.
 
 ## Once the game ends, the ? button goes: the game-over screen has the stage.
 @export var detector: OverflowDetector
@@ -18,21 +15,18 @@ const HELP := [
 	"Each merge scores one point.",
 	"Don't let any fruit fall out!",
 ]
-## Each control: what the mouse does, the keys, and what it's for.
 const CONTROLS := [
 	[InputIcons.Mouse.MOVE, ["W", "A", "S", "D"], "Move the drop line"],
 	[InputIcons.Mouse.LEFT_CLICK, ["Space"], "Drop"],
 	[InputIcons.Mouse.RIGHT_DRAG, ["left", "up", "down", "right"], "Turn the camera"],
 	[InputIcons.Mouse.WHEEL, ["+", "-"], "Zoom"],
 ]
-## On a touch screen: the gesture, and what it's for (Cursor, OrbitCamera).
 const TOUCH_CONTROLS := [
 	["Drag", "Move the drop line"],
 	["Lift your finger", "Drop"],
 	["Drag two fingers", "Turn the camera"],
 	["Pinch", "Zoom"],
 ]
-## Fruity colours: an orange ? button, and the same fresh green as Play again.
 const BUTTON_COLOR := Color(1.0, 0.6, 0.12)
 const CLOSE_COLOR := Color(0.3, 0.72, 0.25)
 
@@ -128,7 +122,6 @@ func _controls() -> Control:
 	both.add_child(_touch_controls())
 	return both
 
-## Each gesture, then what it does, lined up in two columns.
 func _touch_controls() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -145,7 +138,6 @@ func _touch_controls() -> Control:
 		grid.add_child(action)
 	return grid
 
-## Rows of mouse "or" keys, then what they do, lined up in columns.
 func _mouse_and_key_controls() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4

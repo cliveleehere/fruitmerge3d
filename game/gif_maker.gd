@@ -1,6 +1,5 @@
 class_name GifMaker
 extends Node
-## Encode replay pictures during quiet frames and finish any backlog at game over.
 
 signal finished
 
@@ -13,7 +12,6 @@ const BAND := 65
 const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
 const PAPER_COLOR := Color(1.0, 0.98, 0.94)
-## What the photo and the GIF say under the picture.
 static func caption(merges: int) -> String:
 	return "%d fruits merged!" % [merges]
 

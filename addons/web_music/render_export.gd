@@ -1,6 +1,5 @@
 @tool
 extends EditorExportPlugin
-## Bake static geometry in exported copies. Only Web replaces lights and materials.
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
 const DESKTOP_SHADERS := [

@@ -45,7 +45,6 @@ func _stripe(phi: float, theta: float) -> float:
 	var s := theta * STRIPES / TAU + 0.43 * _noise.get_noise_3dv(dir * 1.5 + Vector3(0, 0, 30))
 	var ragged := 0.12 * _noise.get_noise_3dv(dir * 9.0) + 0.06 * _noise.get_noise_3dv(dir * 22.0 + Vector3(5, 0, 0))
 	var across := absf(s - floorf(s) - 0.5) * 2.0
-	# Stripes narrow towards the ends, where they all meet.
 	var width := STRIPE_WIDTH * (0.75 + 0.25 * sin(phi))
 	return 1.0 - smoothstep(width - 0.04, width + 0.04, across + ragged)
 

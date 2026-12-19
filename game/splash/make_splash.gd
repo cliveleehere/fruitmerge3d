@@ -22,7 +22,6 @@ func _initialize():
 	var target := Vector3(-1.78, 1.14, 1.56)
 	camera.look_at_from_position(target + Vector3(4.62, 2.1, 5.28), target)
 	camera.fov = 38
-	# Clip the shelves between the camera and the cart.
 	camera.near = 4.2
 	view.add_child(camera)
 
@@ -71,7 +70,6 @@ func _initialize():
 func _stock_cart(cart: PlayField):
 	var berry_size := Fruit.diameter_for(preload("res://fruit/strawberry.tres"))
 	var melon_size := Fruit.diameter_for(preload("res://fruit/honeydew.tres"))
-	# Pack the smaller fruit around the honeydew at the bottom.
 	_fruit(cart, "honeydew", Vector3(-0.18, 0.57, 0.18), melon_size, 0.35)
 	_fruit(cart, "apple", Vector3(-0.46, 0.31, -0.48), 0.61, -0.45)
 	_fruit(cart, "orange", Vector3(0.35, 0.37, -0.38), 0.74, 0.6)

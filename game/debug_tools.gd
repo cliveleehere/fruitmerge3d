@@ -60,9 +60,7 @@ func _input(event: InputEvent):
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
 
-## 1 drops the first fruit in the catalog (blueberry), 2 the second and so on;
-## 0 is the tenth (honeydew) and Shift+0 the eleventh (watermelon), since the
-## keys after 0 already zoom the camera.
+## Shift+0 selects the eleventh fruit because the keys after 0 control zoom.
 func _drop_numbered(digit: int, shifted: bool):
 	var index := 9 if digit == 0 else digit - 1
 	if digit == 0 and shifted:
@@ -72,9 +70,7 @@ func _drop_numbered(digit: int, shifted: bool):
 		return
 	cursor.drop(fruits[index])
 
-## Drops fruits from the queue at the drop line for as long as F3 is held,
-## ignoring the drop cooldown; moving the mouse meanwhile moves the stream. Goes
-## through the cursor so the drops trigger the usual sounds and recap.
+## Routing debug drops through the cursor preserves sounds and recap events.
 func _drop_burst():
 	if _bursting or cursor == null:
 		return

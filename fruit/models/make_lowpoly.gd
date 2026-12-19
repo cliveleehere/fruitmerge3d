@@ -39,7 +39,6 @@ func _build(data: FruitData) -> ArrayMesh:
 	var segments := 16 if key == "watermelon" else 10
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Each pole is a single vertex. Reuse the source winding at the seam.
 	for j in RINGS + 1:
 		var row := roundi(float(rows * j) / RINGS)
 		var pole := j == 0 or j == RINGS
@@ -71,7 +70,6 @@ func _build(data: FruitData) -> ArrayMesh:
 				_indices(st, a, a + segments, b)
 				_indices(st, b, a + segments, b + segments)
 
-	# Expand indexed body before appending the small, flat-colored details.
 	st.deindex()
 	_details(st, key, positions[0])
 	if constants.has("PRINT_ANCHOR"):

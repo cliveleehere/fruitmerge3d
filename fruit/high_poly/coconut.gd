@@ -132,7 +132,6 @@ func _add_eyes(mesh: ArrayMesh):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 14
 	for k in RIDGES:
-		# Between two ridges, where the shell is lowest.
 		var theta := TAU * (k + 0.5) / RIDGES
 		var normal := _body_normal(EYE_ANGLE, theta)
 		var center := _body_point(EYE_ANGLE, theta) + normal * 0.002

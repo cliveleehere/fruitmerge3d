@@ -43,7 +43,6 @@ var _queue_area: Control
 var _sphere: SphereMesh
 var _tween: Tween
 
-## Left to right (phones) rather than top to bottom.
 var _horizontal := RecapShare.is_phone() or OS.has_feature("mobile")
 
 var _web := RecapShare.is_web()
@@ -189,7 +188,6 @@ func _build(count: int):
 	_queue_area = Control.new()
 	var length := count * (slot_size + slot_gap) - slot_gap
 	_queue_area.custom_minimum_size = Vector2(length, slot_size) if _horizontal else Vector2(slot_size, length)
-	# Hides the new last fruit until it slides in from below (or the right).
 	_queue_area.clip_contents = true
 	_queue_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_queue_area)
@@ -253,6 +251,5 @@ func _scale_for(fruit: FruitData) -> float:
 	var largest := Fruit.diameter_for(fruits[fruits.size() - 1])
 	if largest <= smallest:
 		return 1.0
-	# Scale = (diameter / largest) ^ k, with k putting the smallest at smallest_scale.
 	var k := log(smallest_scale) / log(smallest / largest)
 	return pow(Fruit.diameter_for(fruit) / largest, k)

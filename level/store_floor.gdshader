@@ -45,7 +45,6 @@ void fragment() {
 	float edge = 0.5 - max(f.x, f.y);
 	float grout = (1.0 - smoothstep(grout_width * 0.5, grout_width * 0.5 + fwidth(p.x), edge)) * (1.0 - blur);
 	vec3 tiles = mix(mix(tile_a, tile_b, checker), grout_color, grout) * tile_brightness;
-	// Where the view ray, bounced off the floor, meets the ceiling.
 	vec3 view = world_pos - CAMERA_POSITION_WORLD;
 	vec2 seen = world_pos.xz + view.xz * (ceiling_y - world_pos.y) * reflection_depth / max(-view.y, 1e-4);
 	// Softened further where the reflection is small on screen, so far-off

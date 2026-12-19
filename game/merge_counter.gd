@@ -19,7 +19,6 @@ func _watch_fruit(node: Node):
 func _on_merged(result: Fruit):
 	if detector.has_overflowed():
 		return
-	# Each pair emits once, including two watermelons disappearing together.
 	merges += 1
 	if result and result.data == Fruit.CATALOG.fruits[-1]:
 		watermelons += 1

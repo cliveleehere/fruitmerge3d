@@ -35,8 +35,6 @@ var can_merge := true
 signal touched_down
 
 signal merged(result: Fruit)
-## Two of the largest fruit merged and vanished (merged's result is then null),
-## where they met.
 signal cleared(at: Vector3)
 
 ## Touching a wall doesn't count: a fruit dropped right by a wall can graze it,
@@ -297,12 +295,10 @@ static func icon_scale_for(fruit_data: FruitData) -> float:
 static func icon_basis_for(fruit_data: FruitData) -> Basis:
 	var pose := Basis(Vector3.UP, ICON_TURN) * drop_basis_for(fruit_data)
 	if fruit_data.fruit_name == "coconut" and not fruit_data.drop_upright:
-		# Tip the three eyes toward the camera.
 		pose = Basis(Vector3.RIGHT, 0.75) * pose
 	return pose
 
-## How far the fruit reaches sideways from its centre as it drops, turned
-## as it is dropped: the room it needs to clear the walls.
+## The sideways reach determines how much clearance the fruit needs from the walls.
 static func drop_half_width_for(fruit_data: FruitData) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)
@@ -315,7 +311,6 @@ static func drop_half_width_for(fruit_data: FruitData) -> float:
 		furthest = maxf(furthest, Vector2(q.x, q.z).length())
 	return d * furthest
 
-## How far the fruit reaches below its centre, turned by `turn`.
 static func rest_height_for(fruit_data: FruitData, turn := Basis.IDENTITY) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)

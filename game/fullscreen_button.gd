@@ -1,9 +1,7 @@
 class_name FullscreenButton
 extends CanvasLayer
 
-## Toggles full screen from the bottom-right corner on desktop and
-## standalone web pages. An embedding page such as itch.io
-## controls its own fullscreen state, which the game canvas cannot exit.
+## The game canvas cannot exit fullscreen controlled by an embedding page.
 
 @export_range(0, 200) var margin := 16
 ## Matches the help screen's ? button in the other corner.

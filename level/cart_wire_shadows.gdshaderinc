@@ -3,11 +3,8 @@
 // the sides (cart_side.gdshader) and the floor (cart_floor.gdshader). Set by
 // PlayField from the same numbers that place the wires, so they line up.
 
-// Darkening right under a wire.
 uniform float wire_shadow_strength : hint_range(0.0, 1.0) = 0.0;
-// The panel's size in metres, along UV's x and y.
 uniform vec2 panel_size = vec2(1.0);
-// Grid lines between the panel's edges, across x and up y.
 uniform int grid_columns = 4;
 uniform int grid_rows = 5;
 // Shadow widths in metres: the thin grid wires, and the frame round the
@@ -24,7 +21,6 @@ float _shadow_line(float distance_m, float width) {
 	return 1.0 - smoothstep(width * 0.25, width * 0.5 + blur, distance_m);
 }
 
-// 0 in the open, up to 1 right under a wire.
 float wire_shadow(vec2 uv) {
 	vec2 cells = vec2(float(grid_columns + 1), float(grid_rows + 1));
 	vec2 grid = abs(fract(uv * cells + 0.5) - 0.5) / cells * panel_size;

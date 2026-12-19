@@ -22,7 +22,6 @@ func _init(size: Vector3, thickness: float, heights: Array, bays: int):
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	atlas = Image.create(WIDTH, PANELS + bays * levels.size() * STRIP, false, Image.FORMAT_RGB8)
 	atlas.fill(Color.WHITE)
-	# Split the panel area between the rear wall and the inner divider faces.
 	for y in PANELS:
 		var height := unit.y * y / (PANELS - 1)
 		var shade := 0.0
@@ -58,7 +57,6 @@ func shelf(frame: Transform3D, center: Vector3, size: Vector3, color: Color):
 			atlas.set_pixel(x, strip + y, Color.WHITE.darkened(shade))
 	strip += STRIP
 
-## Called while placing the stock on the most recently added shelf.
 func contact(base: Vector3, size: Vector3):
 	var scale := Vector2((WIDTH - 1) / unit.x, (STRIP - 1) / unit.z)
 	var center := Vector2(base.x + unit.x * 0.5, base.z + unit.z * 0.5 - 0.016) * scale

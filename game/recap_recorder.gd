@@ -42,7 +42,6 @@ func _ready():
 		cursor.fruit_dropped.connect(_on_event.unbind(1))
 	else:
 		push_warning("RecapRecorder: no cursor set; drops aren't recorded.")
-	# Fruits made after now (dropped or merged) report their merges.
 	get_tree().node_added.connect(_on_node_added)
 
 func _on_node_added(node: Node):
@@ -126,11 +125,10 @@ func _build_view(field: PlayField):
 	_view.size = Vector2i(image_size, image_size)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_view.msaa_3d = Viewport.MSAA_4X
-	add_child(_view)  # Shares the game's 3D world.
+	add_child(_view)
 
 	_camera = Camera3D.new()
 	_camera.fov = 35.0
-	# Keep the drop line and shadows, even while the next fruit flies in.
 	_camera.set_cull_mask_value(Fruit.GHOST_LAYER, false)
 	_view.add_child(_camera)
 	_camera.current = true

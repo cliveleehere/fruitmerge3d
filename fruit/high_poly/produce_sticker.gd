@@ -1,5 +1,4 @@
 extends RefCounted
-## Trace the Cartful print onto the high-resolution fruit surface.
 const RADIUS := 0.043
 const ART := "res://fruit/cartful_sticker.png"
 
@@ -58,7 +57,6 @@ static func _outline(image: Image) -> PackedVector2Array:
 		var dir := Vector2.from_angle(TAU * i / 40)
 		points.append(dir)
 		points.append(dir * 0.92)
-	# Trace both edges of the yellow basket, the wheels and leaf.
 	var size := image.get_size()
 	var mask := BitMap.new()
 	mask.create(size)

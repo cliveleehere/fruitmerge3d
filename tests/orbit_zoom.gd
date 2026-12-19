@@ -43,7 +43,6 @@ func _initialize():
 			assert(is_equal_approx(camera.global_position.distance_to(camera.target), limit))
 			assert(is_equal_approx(camera._target_distance, limit))
 
-	# Rotate midway through a smoothed zoom from the closest to the furthest view.
 	camera._zoom(100)
 	camera._process(0.02)
 	var progress := inverse_lerp(camera._min_distance, camera._fit_distance, camera._distance)
@@ -52,7 +51,6 @@ func _initialize():
 	await process_frame
 	assert(is_equal_approx(camera._distance, lerpf(camera._min_distance, camera._fit_distance, progress)))
 	assert(is_equal_approx(camera._target_distance, camera._max_distance))
-	# Interrupt a pullback with each manual control, then sample the same pile.
 	for control in ["wheel", "key", "pinch"]:
 		camera.frame_drop(0.0, Vector3.ZERO, 0.0)
 		camera._process(5.0)

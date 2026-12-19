@@ -101,7 +101,6 @@ func _exercise(threaded: bool) -> PackedByteArray:
 	_drive(maker, true)
 	assert(not recorder.frames[99].blocks.is_empty())
 	assert(recorder.frames[0].blocks.is_empty())
-	# An ordinary replay includes every event and the separate final pose.
 	recorder._add(image, 100, true)
 	maker.make(recorder.frames, 1.5, "test")
 	assert(maker.progress > 0.95 and maker.progress < 1.0)
@@ -119,7 +118,6 @@ func _exercise(threaded: bool) -> PackedByteArray:
 	cold.free()
 	maker.free()
 
-	# Cross the phone limit twice, including while a worker is active.
 	recorder.frames = []
 	recorder._stored_bytes = 0
 	maker = TestMaker.new()
@@ -151,7 +149,6 @@ func _exercise(threaded: bool) -> PackedByteArray:
 	interrupted.free()
 	return result
 
-# Read actual GIF control records and skip their compressed image sub-blocks.
 func _check(data: PackedByteArray, count: int, events: int):
 	assert(data.slice(0, 6).get_string_from_ascii() == "GIF89a")
 	var offset := 13 + 768 + 19

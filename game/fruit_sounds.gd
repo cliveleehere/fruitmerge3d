@@ -6,10 +6,7 @@ extends Node
 
 const DROP_SOUND := preload("res://game/sounds/drop.wav")
 const POP_SOUND := preload("res://game/sounds/pop.wav")
-## On top of the pop for the game's two big moments, each cut from a longer
-## recording (see CLAUDE.md for the ffmpeg commands): polite applause when a
-## merge makes a watermelon (it is never dropped, so it only comes from a
-## merge), and a crowd cheering when two watermelons merge and vanish.
+## See CLAUDE.md for the cut points used to recreate these crowd reactions.
 const CLAP_SOUND := preload("res://game/sounds/polite_clap.ogg")
 const CHEER_SOUND := preload("res://game/sounds/crowd_cheer.ogg")
 
@@ -21,7 +18,6 @@ const CHEER_SOUND := preload("res://game/sounds/crowd_cheer.ogg")
 @export_range(-40.0, 6.0, 0.5) var cheer_volume_db := -6.0
 ## Semitones above the pop's base pitch, smallest resulting fruit first.
 const MERGE_NOTES := [19, 16, 14, 12, 9, 7, 4, 2, 0, -3, -5]
-## Reusable players for short drops and merge pops, each with its own pitch.
 const VOICES := 8
 
 var _players: Array[AudioStreamPlayer] = []
@@ -36,7 +32,6 @@ func _ready():
 		cursor.fruit_dropped.connect(_on_dropped.unbind(1))
 	else:
 		push_warning("FruitSounds: no cursor set; drops are silent.")
-	# Fruits made after now (dropped or merged) report their merges.
 	get_tree().node_added.connect(_on_node_added)
 
 func _on_node_added(node: Node):

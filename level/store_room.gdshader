@@ -35,7 +35,6 @@ void fragment() {
 		float y = world_pos.y;
 		vec3 col = wall_color * mix(0.92, 1.0, smoothstep(0.0, band_bottom, y));
 		col = mix(col, trim_color, step(y, skirting));
-		// Soften each painted edge across roughly one screen pixel.
 		float aa = max(fwidth(y) * 0.65, 0.00001);
 		float mid = (band_bottom + band_top) * 0.5;
 		float dist = abs(y - mid);

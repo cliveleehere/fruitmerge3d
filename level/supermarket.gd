@@ -65,7 +65,6 @@ const VEGETABLE_COLORS := {
 const VEGETABLE_GREEN := Color(0.3, 0.55, 0.2)
 
 var _rng := RandomNumberGenerator.new()
-## Parts gathered while building: shape and material name -> {transforms, colors}.
 var _parts := {}
 var _meshes := {}
 var _materials := {}
@@ -87,7 +86,6 @@ func _ready():
 		global_position = Vector3(field.global_position.x, field.world_ground_y(), field.global_position.z)
 	build_store(false, false)
 
-## Exported layouts include the fixtures, inventory and collisions.
 func build_store(web: bool, bake: bool):
 	_web = web
 	baked = bake
@@ -104,7 +102,6 @@ func build_store(web: bool, bake: bool):
 		for u in UNITS_PER_SIDE:
 			offsets.append((u - (UNITS_PER_SIDE - 1) * 0.5) * UNIT.x)
 		_build_side(side, inner_ring, offsets, DEPARTMENTS[side].stock)
-		# One continuous face per row, including the projecting price strips.
 		var normal := _side_normal(side)
 		var center := normal * (inner_ring + UNIT.z * 0.5) + Vector3.UP * UNIT.y * 0.5
 		_add_box(fixtures, Vector3(UNIT.x * UNITS_PER_SIDE, UNIT.y, UNIT.z + 0.06), center, Basis.looking_at(normal))
@@ -176,7 +173,6 @@ func _make_shapes():
 	cup.height = 1.0
 	cup.radial_segments = 8
 	cup.rings = 0
-	# The dome covers the rim and the base sits flush against the board.
 	cup.cap_top = false
 	cup.cap_bottom = false
 	_meshes = {cube = cube, can = can, ball = ball, gable = gable, cup = cup}
@@ -318,15 +314,11 @@ const SHELF_KINDS := {
 	drinks = ["drinks", "cartons", "cans"],
 	bakery = ["loaves", "bakery", "muffins"],
 }
-## One row per shelf height, bottom first, and in each row the units left to
-## right as seen from the aisle. A row shorter than UNITS_PER_SIDE repeats its
-## last entry.
 const VEGETABLE_SHELVES := [
 	["cucumbers", "lettuce", "lettuce"],
 	["yellow_peppers", "eggplants", "eggplants"],
 	["red_peppers", "corn", "corn"],
 ]
-## Laid out like VEGETABLE_SHELVES.
 const FRUIT_SHELVES := [
 	["watermelon", "honeydew", "pineapple"],
 	["coconut", "dragonfruit", "pineapple"],
@@ -358,12 +350,10 @@ func _stock_shelf(frame: Transform3D, shelf: int, y: float, room: float, stock: 
 		var row: Array = VEGETABLE_SHELVES[shelf % VEGETABLE_SHELVES.size()]
 		var vegetable: String = row[mini(unit, row.size() - 1)]
 		shelf_color = _product_color(vegetable)
-		# Red and yellow peppers are the same model.
 		kind = "peppers" if vegetable.ends_with("peppers") else vegetable
 		per_shelf = true
 	elif kind == "fruit":
 		var row: Array = FRUIT_SHELVES[shelf % FRUIT_SHELVES.size()]
-		# The model carries its own colours.
 		kind = "fruit:" + row[mini(unit, row.size() - 1)]
 		per_shelf = true
 	for block in BLOCKS_PER_SHELF:

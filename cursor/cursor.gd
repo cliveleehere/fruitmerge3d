@@ -1,11 +1,10 @@
 extends Node3D
 
-## `advanced` is false when the queue was first filled rather than moved along.
 signal upcoming_changed(fruits: Array, advanced: bool)
 signal fruit_dropped(count: int)
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
-const GHOST_SPIN_SPEED := TAU / 12.0  # One turn every 12 seconds.
+const GHOST_SPIN_SPEED := TAU / 12.0
 ## Extra room between the line's fruit and the walls: the rim's round top dips a
 ## little inside the wall's top edge, and the physics reports a contact slightly
 ## before the shapes meet, so a fruit only just inside still grazed the rim.
@@ -129,7 +128,6 @@ func _track_support(fruit: Fruit, rim: float):
 func _frame_drop(center_above_rim: bool):
 	if camera and camera.has_method("frame_drop") and next_fruit:
 		_framed_position = global_position
-		# Use the destination even while the preview is flying in from the queue.
 		var center := to_global(_ghost_rest_position) + Vector3.UP * (_target_lift - _lift)
 		camera.frame_drop(_target_lift if center_above_rim else 0.0, center, _ghost_radius)
 
@@ -185,7 +183,6 @@ func _update_line_length(delta := 0.0, releasing := false):
 		_place_shadow(_shadow, global_position, next_fruit, _ghost.global_basis, top.y)
 
 func _shadow_heading(data: FruitData, orientation: Basis) -> Vector2:
-	# Undo the upright drop tilt before projecting the model's heading.
 	var along := -orientation.y if data.drop_upright else orientation.x
 	var axis := Vector2(along.x, along.z)
 	return Vector2.RIGHT if axis.is_zero_approx() else axis.normalized()
@@ -234,10 +231,9 @@ func _create_shadow():
 func _new_shadow() -> MeshInstance3D:
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = _shadow_volume
-	# Each fruit in flight moves independently of the cursor.
 	shadow.material_override = _shadow_material.duplicate() if _shadow else _shadow_material
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shadow.top_level = true  # Doesn't move with the cursor.
+	shadow.top_level = true
 	shadow.visible = false
 	add_child(shadow)
 	return shadow
@@ -269,12 +265,10 @@ func _advance_queue(advanced: bool):
 		upcoming.append(_picker.pick())
 	_update_ghost()
 	if advanced:
-		# Clamp before the panel positions the ghost at the queue slot.
 		_move_line_to(global_position)
 	upcoming_changed.emit(upcoming.duplicate(), advanced)
 
-## Fly the same mesh from the queue to the moving line. Project both ends at
-## the drop depth so the size and path stay consistent as the camera moves.
+## Projecting both ends at drop depth keeps the flight path and size consistent as the camera moves.
 func place_flying_ghost(start: Vector2, pixels: float, progress: float):
 	if progress >= 1.0:
 		snap_ghost_to_cursor()
@@ -329,7 +323,6 @@ func _update_ghost():
 	_ghost.rotation = Vector3(0, 0, Fruit.drop_tilt_for(next_fruit))
 	_preview_elapsed = PREVIEW_SETTLE_TIME
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
-	# Exactly where spawn_fruit() will put the fruit: bottom at the top of the line.
 	_ghost_radius = Fruit.radius_for(next_fruit)
 	_ghost_rest_position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
 	_ghost.position = _ghost_rest_position
@@ -346,7 +339,6 @@ func _spin_ghost(delta: float):
 	if _preview_elapsed >= PREVIEW_SETTLE_TIME:
 		_ghost.rotation.y += GHOST_SPIN_SPEED * delta
 		return
-	# Ease out the preview camera's tilt while continuing the vertical spin.
 	_preview_elapsed += delta
 	var target := Basis(Vector3.UP, _preview_yaw) * Fruit.drop_basis_for(next_fruit)
 	var pose := _preview_pose.slerp(target, smoothstep(0.0, PREVIEW_SETTLE_TIME, _preview_elapsed))
@@ -381,14 +373,12 @@ func _process(delta):
 func _follow_mouse():
 	_aim_at(get_viewport().get_mouse_position(), _field.world_floor_y())
 
-## The mouse aims at the cart's floor, where the drop shadow shows it.
 func _aim_at(screen_pos: Vector2, plane_y: float):
 	var point: Variant = _point_on_plane(screen_pos, plane_y)
 	if point != null:
 		_move_line_to(point)
 
-## A swipe across 40% of the short screen edge travels one cart width.
-## Only the camera heading affects direction. Zoom and tilt never change speed.
+## Using only camera heading keeps swipe speed independent of zoom and tilt.
 const TOUCH_CART_SPAN := 0.4
 
 func _slide_by_touch(drag: Vector2):
@@ -399,8 +389,6 @@ func _slide_by_touch(drag: Vector2):
 	var step := (right * drag.x + toward * drag.y) * units_per_pixel
 	_move_line_to(global_position + step)
 
-## The point at height `plane_y` under `screen_pos`, or null if the view
-## doesn't reach that height there.
 func _point_on_plane(screen_pos: Vector2, plane_y: float) -> Variant:
 	var ray_origin := camera.project_ray_origin(screen_pos)
 	var ray_direction := camera.project_ray_normal(screen_pos)
@@ -485,8 +473,7 @@ func spawn_fruit(ignore_cooldown := false):
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)
 
-## Drops `fruit_data` from the line, counted like any drop, but leaves the queue
-## and the cooldown alone: debug tools use it to drop a chosen fruit.
+## Debug drops need to leave the player's queue and cooldown intact.
 func drop(fruit_data: FruitData, yaw := 0.0):
 	var fruit: Fruit = FRUIT_SCENE.instantiate()
 	fruit.data = fruit_data

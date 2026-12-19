@@ -47,7 +47,6 @@ var _fit_distance := 1.0
 var _radius := 0.0
 var _min_distance := 0.0
 var _max_distance := INF
-## Automatic framing is separate from the player's zoom, including on restart.
 var _ghost_center := Vector3.ZERO
 var _ghost_margin := 0.0
 var _pile_height := 0.0
@@ -62,11 +61,8 @@ static var _kept_view := false
 static var _kept_yaw := 0.0
 static var _kept_pitch := 0.0
 static var _kept_zoom := 0.0
-## Set by lock_controls().
 var _locked := false
-## Touch: two fingers dragging turn the camera and pinching zooms (one finger
-## aims the drop line: Cursor). Where each finger down on the game (not on the
-## UI) is, by touch index.
+## One finger is reserved for aiming the drop line.
 var _touches := {}
 
 func _ready():
@@ -95,7 +91,6 @@ func _exit_tree():
 	_kept_pitch = _pitch
 	_kept_zoom = _relative_zoom(_target_distance)
 
-## Keep the fitted view at zero and the two zoom limits at -1 and +1.
 func _relative_zoom(distance: float) -> float:
 	var span := _max_distance - _fit_distance
 	if distance < _fit_distance:
@@ -152,8 +147,6 @@ func _unhandled_input(event: InputEvent):
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(notches)
 
-## The two fingers' midpoint moving turns the camera like a right-drag; the
-## change in the gap between them zooms. Further fingers are ignored.
 func _on_touch_drag(event: InputEventScreenDrag):
 	var fingers := _touches.keys()
 	if _touches.size() < 2 or event.index not in fingers.slice(0, 2):
@@ -185,16 +178,13 @@ func _notification(what: int):
 	if what == NOTIFICATION_UNPAUSED:
 		_touches.clear()
 
-## Holds the view where it is, for good: no more turning or zooming. The
-## game-over screen sits over the game, and a drag or a wheel turned while
-## reading it shouldn't move the view behind.
+## Dragging or using the wheel at game over should leave the background still.
 func lock_controls():
 	_locked = true
 	_target_distance = _distance
 
 func _zoom(notches: float):
 	_take_manual_zoom()
-	# A direction change cancels any remaining wheel or key travel.
 	if (_target_distance - _distance) * notches < 0.0:
 		_target_distance = _distance
 	_target_distance = clampf(_target_distance * pow(1.0 + zoom_step, notches),
@@ -239,7 +229,6 @@ func _fit_pile():
 	var bottom := offset.z - offset.y * vertical + _ghost_margin * sqrt(1.0 + vertical ** 2)
 	# Keep the orbit center fixed even when the ghost exceeds the zoom limit.
 	var fitted := minf(_max_distance, maxf(side, maxf(top, bottom)))
-	# Hold the widest requested framing until the player zooms manually.
 	_target_extra = maxf(_target_extra, fitted - _target_distance)
 
 func _process(delta: float):
@@ -261,13 +250,10 @@ func _smooth(value: float, goal: float, weight: float) -> float:
 func _handle_keys(delta: float):
 	var turn := Input.get_axis(&"camera_rotate_left", &"camera_rotate_right")
 	if turn != 0.0:
-		# The same way round as dragging the mouse left or right.
 		_yaw -= turn * deg_to_rad(key_rotate_speed) * delta
 		_update_transform()
 	var tilt := Input.get_axis(&"camera_rotate_down", &"camera_rotate_up")
 	if tilt != 0.0:
-		# Up raises the camera towards looking straight down, like dragging the
-		# mouse down.
 		_pitch = clampf(_pitch + tilt * deg_to_rad(key_rotate_speed) * delta,
 			deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 		_update_transform()

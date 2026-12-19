@@ -28,7 +28,6 @@ func _initialize():
 	var falling := get_first_node_in_group(Fruit.GROUP) as Fruit
 	falling.free()
 
-	# Place an upright pineapple with its centre below the rim and crown above it.
 	var top := preload("res://fruit/Fruit.tscn").instantiate() as Fruit
 	top.data = preload("res://fruit/pineapple.tres")
 	top.freeze = true
@@ -52,8 +51,6 @@ func _initialize():
 		await process_frame
 	assert(cursor._top_y() == normal and camera.position == start)
 	top.position.y += 1.0
-	# Detect the crown immediately under a stationary cursor, even with a
-	# moving fruit overhead. The pineapple center is still below the rim.
 	for i in 5:
 		await process_frame
 	assert(cursor._top_y() > normal and cursor._lift < cursor._target_lift * 0.3)
@@ -76,7 +73,6 @@ func _initialize():
 		assert(camera.target == pivot)
 	assert(cursor._top_y() == normal)
 	assert(camera.position.distance_to(camera.target) >= wide - 0.0001)
-	# Move just before the ghost arrives, with no intervening process frame.
 	cursor.place_flying_ghost(Vector2(50, 50), 60.0, 0.9)
 	cursor._move_line_to(Vector3.ZERO)
 	assert(cursor._target_lift == 0.0)
@@ -93,7 +89,6 @@ func _initialize():
 	camera._zoom(-100)
 	for i in 65:
 		await process_frame
-	# Cover opposite corners, both aspect policies and close manual zoom.
 	for size in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(600, 600)]:
 		view.size = size
 		await process_frame

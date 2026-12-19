@@ -85,8 +85,7 @@ static func make_button(text: String, color: Color, font_size := 17) -> Button:
 	button.add_theme_stylebox_override("disabled", _button_style(color.lerp(Color(0.5, 0.5, 0.5), 0.6), padding))
 	return button
 
-## A button showing just an icon (white, outlined like the text), styled like
-## make_button(). The tooltip names it for players who don't know the icon.
+## The tooltip helps players who don't recognize the icon.
 static func make_icon_button(icon: Texture2D, color: Color, tooltip: String, font_size := 17) -> Button:
 	var button := make_button("", color, font_size)
 	button.icon = icon

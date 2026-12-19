@@ -104,8 +104,6 @@ body {
 	text-shadow: 0 1px 3px #3d0d2b;
 }
 
-/* Rounded and outlined like the game's buttons, filling with the title's
-   letter colours. Without a size yet (indeterminate), stripes slide along. */
 #status-progress {
 	-webkit-appearance: none;
 	appearance: none;
@@ -345,7 +343,6 @@ function enableMusic() {
 					setTimeout(() => resolve(), 2000);
 				}),
 			]).then(() => {
-				// Reload if there was no error.
 				window.location.reload();
 			}).catch((err) => {
 				console.error('Error while registering service worker:', err);

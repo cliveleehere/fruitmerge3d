@@ -49,7 +49,6 @@ func _initialize():
 	assert(not detector.has_overflowed())
 	berry.free()
 
-	# Let a real drop travel over the far rim, with the detector running.
 	detector.set_physics_process(true)
 	var spill := preload("res://fruit/Fruit.tscn").instantiate() as Fruit
 	spill.data = Fruit.CATALOG.fruits[0]

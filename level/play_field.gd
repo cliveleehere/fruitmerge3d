@@ -1,17 +1,8 @@
 @tool
 class_name PlayField
 extends StaticBody3D
-## Single source of truth for the box's size. Assumes the node is not rotated
-## or scaled.
-##
-## The box is a folding shopping cart: an opaque fabric bag leaning in a little
-## towards the bottom, in a wire-grid frame on four twin casters, with a
-## U-shaped handle on one side. Desktop and Web exports save the generated
-## cart and collision shapes. The editable scene rebuilds them from settings.
-##
-## Opaque walls would hide the fruit, so a side fades out while it stands
-## between the camera and the fruit (see cart_fade.gdshaderinc); its top rim and
-## corner posts only turn see-through.
+## The wall calculations assume an unscaled, unrotated play field.
+## Sides fade to keep fruit visible while the rim and posts preserve the cart outline.
 
 const GROUP := &"play_field"
 ## How far the floor's collision sits above the floor surface. It must be a bit
@@ -107,14 +98,10 @@ var _cart: Node3D
 ## Only populated in baked exports. Keep the same material references
 ## as the packed meshes so the camera can still fade each side independently.
 @export_storage var baked_fades: Dictionary = {}
-## Per side: its plane, its fabric and wire materials, how far it has faded in,
-## and whether it is fading out.
 var _sides: Array[Dictionary] = []
-## Per corner post: its material and the indices of the two sides beside it.
 var _posts: Array[Dictionary] = []
 var _handle_materials: Array[ShaderMaterial] = []
 var _handle_side_index := 0
-## The handle's collision, added to Rim by _handle_tube().
 var _handle_shapes: Array[CollisionShape3D] = []
 var _start_hold_left := 0.0
 var _last_eye := Vector3.INF
@@ -228,8 +215,6 @@ func world_floor_y() -> float:
 func world_ground_y() -> float:
 	return world_floor_y() - ground_clearance
 
-## Inside half-width at world height `y`, along the leaning walls; the top
-## width above the walls.
 func half_width_at(y: float) -> float:
 	var t := clampf((y - world_floor_y()) / height, 0.0, 1.0)
 	return lerpf(bottom_half_width, half_width, t)
@@ -264,7 +249,6 @@ func _expected_layout() -> Array:
 	for side in [["PosX", Vector3.RIGHT], ["NegX", Vector3.LEFT], ["PosZ", Vector3.BACK], ["NegZ", Vector3.FORWARD]]:
 		var outward: Vector3 = side[1]
 		var along_x := absf(outward.x) > 0.5
-		# Tilted so its top leans outward, over the wider top of the box.
 		var axis := outward.cross(Vector3.UP).normalized()
 		var tilt := Basis(axis, -lean)
 		var center := outward * center_out + Vector3.UP * center_height
@@ -294,7 +278,6 @@ func _load_desktop_shaders():
 	_frame_shader = load("res://level/cart_frame.gdshader")
 	_floor_shader = load("res://level/cart_floor.gdshader")
 
-## Called on the detached level before packing. Only Web uses a wire mask.
 func bake_cart(mask: Texture2D):
 	_wire_mask = mask
 	if mask:
@@ -357,7 +340,6 @@ func _build_cart():
 	const WHEEL_RADIUS := 0.13
 	var ground := floor_y - ground_clearance
 	var foot_y := ground + WHEEL_RADIUS * 2.0 + 0.1
-	# The frame's corners, just outside the bag's.
 	var post_bottom: Array[Vector3] = []
 	var post_top: Array[Vector3] = []
 	var feet: Array[Vector3] = []
@@ -380,11 +362,8 @@ func _build_cart():
 			normal = (outward * height - Vector3.UP * (w - b)).normalized(),
 		})
 
-	# The frame that holds the bag: a post down each corner to its wheels, and a
-	# rim round the bag's top and bottom, joined with balls so the bends look
-	# smooth. Kept in view when the sides fade, so the bag stays attached to
-	# the wheels; the top rim and the posts, which can cross the fruit, only
-	# turn see-through. A post is in the way only when both its sides are.
+	# Rounded joints smooth the bends. The frame stays visible during fades
+	# so the bag still appears attached to the wheels.
 	_posts.clear()
 	var rims: Array[ShaderMaterial] = []
 	for k in 4:
@@ -405,17 +384,12 @@ func _build_cart():
 
 	var out: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][handle_side]
 	var across := out.cross(Vector3.UP)
-	## The corner on the handle (back) or far (front) side, and on side s across.
 	var corner_index := func(back: bool, s: float) -> int:
 		for k in 4:
 			if (corners_bottom[k].dot(out) > 0.0) == back and corners_bottom[k].dot(across) * s > 0.0:
 				return k
 		return 0
 
-	# Each side: its fabric and a grid of wires strung between the frame's posts
-	# and rims. The two sides next to the handle side also get a diagonal from
-	# the front bottom corner to the back top corner, which the handle carries
-	# on from.
 	var diagonals := {}
 	for i in 4:
 		var j := (i + 1) % 4
@@ -448,12 +422,9 @@ func _build_cart():
 			var to := post_top[corner_index.call(true, s)]
 			_tube(from, to, TUBE, wires)
 			diagonals[s] = [from, to]
-			# UV x runs from corner i to corner j; the diagonal starts low at the front.
 			fabric.set_shader_parameter("diagonal", 1.0 if front == i else -1.0)
 
-	# Black wheels, rolling towards the handle. Small twin casters at the front,
-	# on a swivel; a big wheel at each back corner, set back and out from the
-	# frame so it clears the bag without raising the cart.
+	# Offsetting the rear wheels clears the bag without raising the cart.
 	var tyre := _plain_material(Color(0.12, 0.12, 0.13), 0.9)
 	var rim := _plain_material(Color(0.05, 0.05, 0.06), 0.4)
 	const CASTER_RADIUS := 0.13
@@ -476,10 +447,7 @@ func _build_cart():
 		_tube(axle, axle + across * s * 0.11, TUBE * 0.8, frame)
 	_tube(axle_ends[0], axle_ends[1], TUBE, frame)
 
-	# The handle: carries on from the two diagonal wires past the back top
-	# corners, slanting up and back, then rounds into a bar across the top with
-	# a padded grip. It rises over the handle side, so it turns see-through
-	# along with that side's frame.
+	# The handle rises above the back wall so it needs to fade with that wall.
 	for i in 4:
 		if planes[i].normal.dot(out) > 0.5:
 			_handle_side_index = i
@@ -499,7 +467,6 @@ func _build_cart():
 		var bar_end := corner - across * s * BEND_RADIUS
 		_ball(root, HANDLE, handle_frame)
 		_handle_tube(root, leg_end, HANDLE, handle_frame)
-		# A curve through the corner, from the leg into the bar.
 		var previous := leg_end
 		for n in range(1, 7):
 			var t := n / 6.0
@@ -518,7 +485,6 @@ func _build_cart():
 	_handle_tube(grip_end, bar_ends[1], HANDLE, handle_frame)
 	_handle_tube(grip_start, grip_end, HANDLE * 1.8, handle_grip)
 
-## A wheel turning about `axis`: a tyre, a rim on each face, and spokes.
 func _wheel(center: Vector3, radius: float, width: float, axis: Vector3, tyre: Material, rim: Material):
 	_tube(center - axis * width * 0.5, center + axis * width * 0.5, radius, tyre, 20)
 	_tube(center - axis * width * 0.55, center + axis * width * 0.55, radius * 0.72, rim, 20)
@@ -566,8 +532,6 @@ func _outline_material(color: Color, roughness: float, specular: float, plane: D
 		material.render_priority = WEB_OUTLINE_PRIORITY
 	return material
 
-## A material for a part that fades when it stands between the camera and the
-## fruit: outside `plane`'s side (and `plane_b`'s too, if given).
 func _fade_material(shader: Shader, color: Color, roughness: float, specular: float, plane: Dictionary, plane_b := {}) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = shader
