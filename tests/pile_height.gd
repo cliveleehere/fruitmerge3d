@@ -143,6 +143,54 @@ func _initialize():
 	camera._zoom(-100)
 	camera._process(5.0)
 	assert(is_equal_approx(camera.position.distance_to(camera.target), camera._min_distance))
+	# Only a nearby settled pile grants extra reach.
+	var corner := Vector3(10, 0, -10)
+	cursor._move_line_to(corner)
+	var normal_corner: Vector3 = cursor.global_position
+	var edge_fruit := preload("res://fruit/Fruit.tscn").instantiate() as Fruit
+	edge_fruit.data = Fruit.CATALOG.fruits[0]
+	edge_fruit.position = Vector3(normal_corner.x, rim + 0.5, normal_corner.z)
+	view.add_child(edge_fruit)
+	cursor._move_line_to(corner)
+	assert(cursor.global_position.is_equal_approx(normal_corner))
+	edge_fruit.freeze = true
+	edge_fruit.position.y = rim - 0.02
+	assert(edge_fruit.world_top_y() > rim)
+	cursor._move_line_to(corner)
+	for i in 15:
+		await process_frame
+	assert(cursor.global_position.x > normal_corner.x and cursor.global_position.x < field.half_width)
+	assert(cursor.global_position.z < normal_corner.z and cursor.global_position.z > -field.half_width)
+	var extended: Vector3 = cursor.global_position
+	# Moving aim must not transfer the settling grace period to an empty corner.
+	cursor._move_line_to(-corner)
+	assert(is_equal_approx(cursor.global_position.x, -normal_corner.x))
+	assert(is_equal_approx(cursor.global_position.z, -normal_corner.z))
+	var span := Fruit.drop_half_width_for(cursor.next_fruit) + edge_fruit.get_radius()
+	cursor._move_line_to(Vector3(normal_corner.x - span * 0.75, 0, corner.z))
+	assert(cursor.global_position.z < normal_corner.z and cursor.global_position.z > extended.z)
+	cursor._move_line_to(corner)
+	assert(cursor.global_position.is_equal_approx(extended))
+	# Briefly waking the pile must not pull the aim inward, even with fresh input.
+	edge_fruit.freeze = false
+	edge_fruit.gravity_scale = 0.0
+	edge_fruit.landed = true
+	edge_fruit.linear_velocity.x = 0.2
+	for i in 6:
+		await process_frame
+		cursor._move_line_to(corner)
+		assert(cursor.global_position.is_equal_approx(extended))
+	edge_fruit.freeze = true
+	for i in 6:
+		await process_frame
+	assert(cursor.global_position.is_equal_approx(extended))
+	edge_fruit.free()
+	for i in 19:
+		await process_frame
+	assert(cursor.global_position.x < extended.x and cursor.global_position.x > normal_corner.x)
+	for i in 15:
+		await process_frame
+	assert(cursor.global_position.is_equal_approx(normal_corner))
 	view.free()
 	print("Cursor easing, held automatic zoom, release height and manual zoom passed")
 	quit()

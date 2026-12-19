@@ -9,6 +9,9 @@ const GHOST_SPIN_SPEED := TAU / 12.0
 ## little inside the wall's top edge, and the physics reports a contact slightly
 ## before the shapes meet, so a fruit only just inside still grazed the rim.
 const RIM_CLEARANCE := 0.03
+const HIGH_PILE_WIDTH_FACTOR := 0.5
+const REACH_GRACE := 0.25
+const REACH_TRANSITION := 0.18
 ## Same size as Fruit.tscn's sphere.
 var _ghost_sphere: SphereMesh
 
@@ -44,6 +47,17 @@ var next_fruit: FruitData
 var upcoming: Array[FruitData] = []
 
 var _field: PlayField
+
+class HighFruit:
+	var center: Vector2
+	var radius: float
+	var hold := 0.0
+	var strength := 0.0
+
+var _high_fruits: Dictionary[int, HighFruit] = {}
+var _fruit_radii: Dictionary[FruitData, float] = {}
+var _edge_target := Vector3.ZERO
+var _aiming_at_edge := false
 
 var _support: Fruit
 var _support_pose: Transform3D
@@ -345,17 +359,67 @@ func _spin_ghost(delta: float):
 	pose = pose.rotated(Vector3.UP, GHOST_SPIN_SPEED * _preview_elapsed)
 	_ghost.basis = pose.scaled(_ghost.scale)
 
-## Kept far enough in that the next fruit clears the walls at their top (the
-## widest part) and falls past the rim and frame without touching them, rather
-## than landing on the rim and bouncing off.
+func _clamp_aim(pos: Vector3, radius: float) -> Vector3:
+	pos.y = _field.world_floor_y() + _field.height + radius
+	var clamped := _field.clamp_inside(pos, radius)
+	clamped.y = global_position.y
+	return clamped
+
 func _move_line_to(pos: Vector3):
-	# Sideways reach, not the overall size: a long fruit dropped on end needs
-	# less room across than its length.
-	var radius := Fruit.drop_half_width_for(next_fruit) + RIM_CLEARANCE
-	var at_top := Vector3(pos.x, _field.world_floor_y() + _field.height + radius, pos.z)
-	var clamped: Vector3 = _field.clamp_inside(at_top, radius)
-	global_position.x = clamped.x
-	global_position.z = clamped.z
+	var width := Fruit.drop_half_width_for(next_fruit)
+	var normal := _clamp_aim(pos, width + RIM_CLEARANCE)
+	_aiming_at_edge = normal.x != pos.x or normal.z != pos.z
+	_edge_target = pos
+	if not _aiming_at_edge or _high_fruits.is_empty():
+		global_position = normal
+		return
+
+	# Aim beyond a wall should behave like aiming at the furthest legal drop.
+	var far := _clamp_aim(pos, width * HIGH_PILE_WIDTH_FACTOR + RIM_CLEARANCE)
+	var target := Vector2(far.x, far.z)
+	var reach := 0.0
+	for high: HighFruit in _high_fruits.values():
+		var distance := target.distance_to(high.center)
+		var span := width + high.radius
+		var proximity := 1.0 - smoothstep(0.5 * span, span, distance)
+		reach = maxf(reach, high.strength * proximity)
+	global_position = normal.lerp(far, reach)
+
+## Smooth each fruit independently so a wobble doesn't move the cursor,
+## and a quick change of aim never carries extra reach to an empty corner.
+func _update_reach(delta: float):
+	if not _aiming_at_edge:
+		_high_fruits.clear()
+		return
+	var rim := _field.world_floor_y() + _field.height
+	for fruit: Fruit in get_tree().get_nodes_in_group(Fruit.GROUP):
+		# Only inspect the rotated hull if the bounding sphere reaches the rim.
+		if not _fruit_radii.has(fruit.data):
+			_fruit_radii[fruit.data] = fruit.get_radius()
+		var radius := _fruit_radii[fruit.data]
+		if fruit.global_position.y + radius <= rim:
+			continue
+		if not _settled(fruit) or fruit.world_top_y() <= rim:
+			continue
+		var id := fruit.get_instance_id()
+		var high: HighFruit = _high_fruits.get(id)
+		if high == null:
+			high = HighFruit.new()
+			high.radius = radius
+			_high_fruits[id] = high
+		high.center = Vector2(fruit.global_position.x, fruit.global_position.z)
+		high.hold = REACH_GRACE
+		high.strength = move_toward(high.strength, 1.0, delta / REACH_TRANSITION)
+	for id in _high_fruits.keys():
+		var high := _high_fruits[id]
+		high.hold -= delta
+		if high.hold <= 0.0:
+			high.strength = move_toward(high.strength, 0.0, delta / REACH_TRANSITION)
+			if high.strength == 0.0:
+				_high_fruits.erase(id)
+	_move_line_to(_edge_target)
+	if _high_fruits.is_empty():
+		_aiming_at_edge = false
 
 func _process(delta):
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
@@ -366,6 +430,7 @@ func _process(delta):
 		_mouse_moved = false
 		_follow_mouse()
 	_move_with_keys(delta)
+	_update_reach(delta)
 	# Every frame: fruits move under the line even when the line doesn't.
 	_update_falling_shadows()
 	_update_line_length(delta)
