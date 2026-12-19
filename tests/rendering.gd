@@ -18,6 +18,8 @@ func _initialize():
 		for side in field._sides:
 			assert(side.alpha == 1.0)
 		var cursor = game.get_node("Cursor")
+		var recorder := game.get_node("RecapRecorder") as RecapRecorder
+		recorder._web = platform.begins_with("web")
 		if platform.begins_with("web"):
 			# Exercise the shader normally substituted by the web export plugin.
 			cursor._shadow_material.shader = preload("res://web/render/drop_shadow.gdshader")
@@ -74,6 +76,13 @@ func _initialize():
 		assert((camera.cull_mask & ghost.layers) != 0)
 		assert((game.get_node("FruitBounceLight").light_cull_mask & ghost.layers) != 0)
 		assert((replay.cull_mask & ghost.layers) == 0)
+		var stock_batches := 0
+		for part in game.get_node("Supermarket").get_children():
+			if part is MultiMeshInstance3D:
+				stock_batches += 1
+				assert((camera.cull_mask & part.layers) != 0)
+				assert((replay.cull_mask & part.layers) == 0)
+		assert(stock_batches > 0)
 		for mesh in [dropped.mesh, cursor._line, cursor._shadow, cursor._falling[dropped]]:
 			assert((replay.cull_mask & mesh.layers) != 0)
 		assert(field._fading)
@@ -99,6 +108,19 @@ func _initialize():
 		await RenderingServer.frame_post_draw
 		assert(field._sides[0].fabric.get_shader_parameter("main_alpha") == 0.5)
 		await _check_custom_shadows(cursor)
+		if recorder._web:
+			recorder._on_event()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			assert(recorder._pending == 1)
+			if mobile:
+				recorder.discard()
+				await RenderingServer.frame_post_draw
+				assert(recorder.frames.is_empty())
+			else:
+				await recorder.finish()
+				assert(recorder.frames[-2].event == recorder._events - 1)
+				assert(recorder.frames[-1].event == recorder._events)
 		game.get_node("OverflowDetector").force_overflow()
 		await RenderingServer.frame_post_draw
 		assert(not panel.is_processing())

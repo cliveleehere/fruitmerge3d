@@ -43,6 +43,7 @@ func _initialize():
 		if child is MeshInstance3D and child.material_override is ShaderMaterial:
 			var mat := child.material_override as ShaderMaterial
 			if mat.shader.resource_path == "res://web/render/solid.gdshader":
+				assert(child.layers == 1 << (RecapRecorder.SHELF_LAYER - 1))
 				shelf_mask = mat.get_shader_parameter("wire_mask")
 			elif mat.shader.resource_path == "res://level/store_floor.gdshader":
 				room_parts.floor = mat
@@ -50,6 +51,7 @@ func _initialize():
 			elif mat.shader.resource_path == "res://level/store_room.gdshader":
 				room_parts[mat.get_shader_parameter("part")] = mat
 		if child is MultiMeshInstance3D:
+			assert(child.layers == 1 << (RecapRecorder.SHELF_LAYER - 1))
 			var data: PackedFloat32Array = child.get_meta(&"stock")
 			assert(data.size() == 16 * child.multimesh.instance_count)
 			assert(child.multimesh.mesh is ArrayMesh)

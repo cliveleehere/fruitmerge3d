@@ -10,15 +10,17 @@ class Picture:
 	var size: Vector2i
 	var pixels: PackedByteArray
 	var blocks := PackedByteArray()
+	var _codec: FileAccess.CompressionMode
 
-	func _init(image: Image, index: int):
+	func _init(image: Image, index: int, fast := OS.has_feature("web")):
+		_codec = FileAccess.COMPRESSION_FASTLZ if fast else FileAccess.COMPRESSION_ZSTD
 		event = index
 		size = image.get_size()
 		image.convert(Image.FORMAT_RGB8)
-		pixels = image.get_data().compress(FileAccess.COMPRESSION_ZSTD)
+		pixels = image.get_data().compress(_codec)
 
 	func decode() -> Image:
-		var data := pixels.decompress(size.x * size.y * 3, FileAccess.COMPRESSION_ZSTD)
+		var data := pixels.decompress(size.x * size.y * 3, _codec)
 		return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, data)
 
 	# Round timestamps, not individual delays, to avoid drift at 12 fps.

@@ -93,6 +93,7 @@ func build_store(web: bool, bake: bool):
 	_make_shapes()
 	_shelves = ShelfShadows.new(UNIT, BOARD, SHELVES, 4 * UNITS_PER_SIDE)
 	_build_room()
+	var first_fixture := get_child_count()
 	var fixtures := StaticBody3D.new()
 	add_child(fixtures)
 	var width := room_half_size * 2.0
@@ -120,6 +121,11 @@ func build_store(web: bool, bake: bool):
 	for side in 4:
 		_build_fridges(side)
 	_draw_parts()
+	# Leave the tiled floor and room visible in the replay.
+	for i in range(first_fixture, get_child_count()):
+		var fixture_visual := get_child(i) as VisualInstance3D
+		if fixture_visual:
+			fixture_visual.layers = 1 << (RecapRecorder.SHELF_LAYER - 1)
 
 func _add_box(body: StaticBody3D, size: Vector3, center: Vector3, turn := Basis.IDENTITY):
 	var box := BoxShape3D.new()

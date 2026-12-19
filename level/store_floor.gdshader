@@ -52,5 +52,7 @@ void fragment() {
 	float soft = gloss_blur + length(fwidth(seen));
 	// The rough grout reflects less than the glazed tiles.
 	float shine = ceiling_light(seen, soft) * reflection_strength * (1.0 - 0.7 * grout);
-	ALBEDO = mix(tiles, reflection_color, shine) * COLOR.r;
+	// The replay camera excludes shelf layer 4, including its baked shadows.
+	float shelf_shade = (CAMERA_VISIBLE_LAYERS & 8u) != 0u ? COLOR.r : 1.0;
+	ALBEDO = mix(tiles, reflection_color, shine) * shelf_shade;
 }

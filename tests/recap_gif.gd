@@ -64,6 +64,9 @@ func _check_limits():
 	for i in range(0, data.size(), 4):
 		data.encode_u32(i, rng.randi())
 	var noisy := Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, data)
+	for fast in [false, true]:
+		var picture := GifEncoder.Picture.new(noisy, 0, fast)
+		assert(picture.decode().get_data() == data)
 	for i in 50:
 		if i % recorder._stride == 0:
 			recorder._add(noisy, i)

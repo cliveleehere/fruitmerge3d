@@ -11,6 +11,7 @@ extends Node
 ## game-over picture separately even when the event budget is full.
 const MOBILE_FRAMES := 360
 const MOBILE_BYTES := 32 * 1024 * 1024
+const SHELF_LAYER := 4
 var mobile_limits := RecapShare.is_phone() or OS.has_feature("mobile")
 ## How much room to leave around the box: 1 = the box just fits the picture.
 @export_range(0.8, 2.0, 0.01) var fit_margin := 1.0
@@ -27,6 +28,8 @@ var _view: SubViewport
 var _camera: Camera3D
 ## Taking a picture takes a frame.
 var _busy := false
+var _pending := 0
+var _web := OS.has_feature("web")
 var _stopped := false
 var _discarded := false
 var _events := 0
@@ -43,7 +46,7 @@ func _ready():
 	else:
 		push_warning("RecapRecorder: no cursor set; drops aren't recorded.")
 	get_tree().node_added.connect(_on_node_added)
-	if OS.has_feature("web"):
+	if _web:
 		# Exercise the first GPU readback behind the splash. This is not a
 		# gameplay event and must never become a frame in the replay.
 		_build_view(_field)
@@ -76,7 +79,7 @@ func finish():
 	if _stopped or _field == null:
 		return
 	_stopped = true
-	while _busy and not _discarded:
+	while (_busy or _pending > 0) and not _discarded:
 		await RenderingServer.frame_post_draw
 	if not _discarded:
 		await _take(_events)
@@ -105,12 +108,22 @@ func _take(index: int):
 		_build_view(_field)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	if not _discarded and is_inside_tree():
-		_add(_view.get_texture().get_image(), index, index == _events)
 	_busy = false
+	if not _discarded and is_inside_tree():
+		var image := _view.get_texture().get_image()
+		var final := index == _events
+		if _web and not final:
+			# Keep the captured pixels, but let the next event use the camera
+			# while this frame waits for a separate compression budget.
+			_pending += 1
+			await RenderingServer.frame_post_draw
+			_pending -= 1
+			if _discarded or not is_inside_tree() or index % _stride != 0:
+				return
+		_add(image, index, final)
 
 func _add(image: Image, index: int, final := false):
-	var picture := GifEncoder.Picture.new(image, index)
+	var picture := GifEncoder.Picture.new(image, index, _web)
 	frames.append(picture)
 	_stored_bytes += picture.pixels.size()
 	var thinned := false
@@ -137,6 +150,7 @@ func _build_view(field: PlayField):
 	_camera = Camera3D.new()
 	_camera.fov = 35.0
 	_camera.set_cull_mask_value(Fruit.GHOST_LAYER, false)
+	_camera.set_cull_mask_value(SHELF_LAYER, false)
 	_view.add_child(_camera)
 	_camera.current = true
 
