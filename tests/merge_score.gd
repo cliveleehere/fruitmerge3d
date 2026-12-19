@@ -8,7 +8,8 @@ func _initialize():
 	var cursor = current_scene.get_node("Cursor")
 	var counter = current_scene.get_node("MergeCounter")
 	var over = current_scene.get_node("GameOver")
-	assert(GifMaker.caption(0) == "0 merges!" and GifMaker.caption(1) == "1 merge!")
+	assert(GifMaker.caption(0) == "0 fruits merged!")
+	assert(GifMaker.caption(1) == "1 fruits merged!")
 	cursor.spawn_fruit()
 	assert(cursor.drop_count == 1 and counter.merges == 0)
 	var source := get_first_node_in_group(Fruit.GROUP) as Fruit
@@ -23,8 +24,8 @@ func _initialize():
 	current_scene.get_node("OverflowDetector").force_overflow()
 	source.merged.emit(result)
 	assert(counter.merges == 3 and counter.watermelons == 1)
-	assert(over._score_label.get_parsed_text() == "3 merges!")
-	assert(over._photo_caption.get_parsed_text() == "3 merges!")
+	assert(over._score_label.get_parsed_text() == "3 fruits merged!")
+	assert(over._photo_caption.get_parsed_text() == "3 fruits merged!")
 	result.free()
 	reload_current_scene()
 	await scene_changed
