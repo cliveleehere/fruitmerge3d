@@ -16,9 +16,8 @@ const GHOST_LAYER := 3
 const IMPACT_SPEED := 0.5
 const MAX_IMPACT_DIP := 0.15
 ## Fruits this close (as a share of the diameter) count as touching for a
-## merge. The collision hull sits a little inside the visible model (by about
-## 1.7% of the diameter), so two fruits can look like they touch while their
-## hulls are up to about this far apart. Checked when a fruit settles.
+## merge. Both hulls can sit inside the visible surface, so their gaps
+## add up when two fruits appear to touch. Checked when a fruit settles.
 const NEAR_TOUCH := 0.035
 
 @export var data: FruitData
@@ -249,9 +248,47 @@ static func hull_for(fruit_data: FruitData) -> ConvexPolygonShape3D:
 		_hull_cache[fruit_data.mesh] = make_hull(fruit_data.mesh)
 	return _hull_cache[fruit_data.mesh]
 
-## Simplified to far fewer points: visually the same at fruit size.
+const HULL_POINT_LIMIT := 64
+const HULL_SAMPLES := 1024
+
+## Sample the outer surface in nearly uniform directions, then fill the
+## largest remaining gap between the mesh and the hull at each step.
 static func make_hull(model: Mesh) -> ConvexPolygonShape3D:
-	return model.create_convex_shape(true, true)
+	var hull := model.create_convex_shape(true, false)
+	var vertices := hull.points
+	if vertices.size() <= HULL_POINT_LIMIT:
+		return hull
+	var directions := PackedVector3Array()
+	var supports := PackedVector3Array()
+	var gaps := PackedFloat32Array()
+	for i in HULL_SAMPLES:
+		var y := 1.0 - 2.0 * (i + 0.5) / HULL_SAMPLES
+		var radius := sqrt(1.0 - y * y)
+		var angle := i * PI * (3.0 - sqrt(5.0))
+		var dir := Vector3(radius * cos(angle), y, radius * sin(angle))
+		var best := vertices[0]
+		for v in vertices:
+			if dir.dot(v) > dir.dot(best):
+				best = v
+		directions.append(dir)
+		supports.append(best)
+		gaps.append(INF)
+	var points := PackedVector3Array()
+	var next := 0
+	while points.size() < HULL_POINT_LIMIT:
+		var point := supports[next]
+		points.append(point)
+		var largest := 0.000001
+		next = -1
+		for i in HULL_SAMPLES:
+			gaps[i] = minf(gaps[i], directions[i].dot(supports[i] - point))
+			if gaps[i] > largest:
+				largest = gaps[i]
+				next = i
+		if next == -1:
+			break
+	hull.points = points
+	return hull
 
 ## The renderer can't fade a whole object, so a see-through fruit needs its own
 ## materials.
