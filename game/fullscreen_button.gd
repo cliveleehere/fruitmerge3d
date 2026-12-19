@@ -1,8 +1,6 @@
 class_name FullscreenButton
 extends CanvasLayer
 
-## The game canvas cannot exit fullscreen controlled by an embedding page.
-
 @export_range(0, 200) var margin := 16
 ## Matches the help screen's ? button in the other corner.
 @export_range(24, 128) var button_size := 52
@@ -18,7 +16,7 @@ const ICON_SIZE := 26
 var _button: Button
 
 func _ready():
-	if not _can_go_full_screen():
+	if not (OS.has_feature("pc") or OS.has_feature("web")):
 		set_process(false)
 		queue_free()
 		return
@@ -29,12 +27,6 @@ func _ready():
 	# Browsers handle Escape themselves.
 	set_process_input(OS.has_feature("pc") and not OS.has_feature("web"))
 	_build()
-
-static func _can_go_full_screen() -> bool:
-	if not OS.has_feature("web"):
-		return OS.has_feature("pc")
-	return JavaScriptBridge.eval(
-			"window.self === window.top && (document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 1 : 0", true) == 1
 
 func _build():
 	_button = FruityText.make_icon_button(ENTER_ICON, COLOR, "Full screen")
