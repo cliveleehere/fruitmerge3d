@@ -1,14 +1,11 @@
 extends SceneTree
-## Round rather than long, as it is the biggest fruit and has to fit the play
-## field.
-##
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_watermelon.gd
-
+## Run headless with -s res://fruit/models/make_watermelon.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/watermelon.tres"
 
-const RINGS := 64
-const SEGMENTS := 160          # Fine enough around for jagged stripe edges.
+const PRINT_ANCHOR := Vector2(1.10, 1.82)
+const RINGS := 25
+const SEGMENTS := 32
 const HALF_HEIGHT := 0.48
 const STRIPES := 10
 const STRIPE_WIDTH := 0.54
@@ -29,12 +26,15 @@ var _noise := FastNoiseLite.new()
 func _init():
 	_noise.seed = 17
 	_noise.frequency = 1.0
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("watermelon", _body_color, _body_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("watermelon", image, _body_point, RINGS, SEGMENTS, 0.47)
+	if mesh == null:
+		quit(1)
+		return
 	_add_stem(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "watermelon", _body_point, Vector2(1.10, 1.82))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _dir(phi: float, theta: float) -> Vector3:
 	return Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
@@ -76,42 +76,6 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3)
 	st.add_vertex(a)
 	st.add_vertex(b)
 	st.add_vertex(c)
-
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.47
-	st.set_material(mat)
-	st.commit(mesh)
 
 func _add_stem(mesh: ArrayMesh):
 	var st := SurfaceTool.new()

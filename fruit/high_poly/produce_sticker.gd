@@ -1,5 +1,5 @@
 extends RefCounted
-## Trace the print once per bake. Shelf and web materials only read vertex colors.
+## Trace the Cartful print onto the high-resolution fruit surface.
 const RADIUS := 0.043
 const ART := "res://fruit/cartful_sticker.png"
 
@@ -13,7 +13,9 @@ static func add(mesh: ArrayMesh, key: String, skin: Callable, anchor: Vector2):
 	var right := (Fruit.drop_basis_for(data).inverse() * Vector3.UP).cross(normal).normalized()
 	var down := right.cross(normal)
 	var lift := 0.0048 if key == "pineapple" else 0.0025
-	var image := Image.load_from_file(ART)
+	var image := (load(ART) as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
 	var points := _outline(image)
 	var vertices := PackedVector3Array()
 	for p in points:

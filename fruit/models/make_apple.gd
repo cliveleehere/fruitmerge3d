@@ -1,11 +1,11 @@
 extends SceneTree
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_apple.gd
-
+## Run headless with -s res://fruit/models/make_apple.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/apple.tres"
 
-const RINGS := 72
-const SEGMENTS := 110
+const PRINT_ANCHOR := Vector2(1.24, 1.86)
+const RINGS := 29
+const SEGMENTS := 40
 const HALF_HEIGHT := 0.477
 const TAPER := 0.066
 const LOBES := 5
@@ -31,12 +31,15 @@ var _noise := FastNoiseLite.new()
 func _init():
 	_noise.seed = 5
 	_noise.frequency = 1.0
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("apple", _body_color, _body_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("apple", image, _body_point, RINGS, SEGMENTS, 0.405)
+	if mesh == null:
+		quit(1)
+		return
 	_add_stem_and_calyx(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "apple", _body_point, Vector2(1.24, 1.86))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _body_point(phi: float, theta: float) -> Vector3:
 	var lat := cos(phi)
@@ -77,49 +80,13 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3)
 	st.add_vertex(b)
 	st.add_vertex(c)
 
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.405
-	st.set_material(mat)
-	st.commit(mesh)
-
 func _add_stem_and_calyx(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_color(STEM_COLOR)
 	var base := Vector3(0, _body_point(0.0, 0.0).y - 0.01, 0)
 	var steps := 6
-	var segs := 8
+	var segs := 11
 	var rings := []
 	for s in steps + 1:
 		var t := float(s) / steps

@@ -1,14 +1,10 @@
 extends SceneTree
-## 1 unit across and centered on the origin, the same size as the default
-## sphere, so Fruit's scaling and sphere collision still fit it.
-##
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_blueberry.gd
-
+## Run headless with -s res://fruit/models/make_blueberry.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/blueberry.tres"
 
-const RINGS := 28
-const SEGMENTS := 40
+const RINGS := 19
+const SEGMENTS := 26
 const HALF_HEIGHT := 0.45
 const CRATER_ANGLE := 0.49
 const CRATER_DEPTH := 0.08
@@ -20,12 +16,15 @@ const CRATER := Color(0.13, 0.10, 0.22)
 const SEPAL_COLOR := Color(0.40, 0.43, 0.78)
 
 func _init():
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("blueberry", _body_color, _body_point, Vector2.ZERO, 256)
+	var mesh := Baker.body("blueberry", image, _body_point, RINGS, SEGMENTS, 0.6)
+	if mesh == null:
+		quit(1)
+		return
 	_add_crown(mesh)
 	var err := ResourceSaver.save(mesh, OUT)
-	print("saved %s: %s" % [OUT, error_string(err)])
-	quit()
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _profile(phi: float) -> Vector2:
 	return Vector2(0.5 * sin(phi), HALF_HEIGHT * cos(phi))
@@ -49,52 +48,6 @@ func _body_color(phi: float, theta: float) -> Color:
 	if phi < CRATER_ANGLE:
 		color = CRATER.lerp(color, smoothstep(0.45, 1.0, phi / CRATER_ANGLE))
 	return color
-
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole and one ring per latitude, with no duplicated seam
-	# column, so the smoothed normals have no visible seam or pinched poles.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_body_point(PI, 0.0))
-
-	# Godot treats clockwise triangles (seen from outside) as front faces.
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			var a1 := row + n
-			var b1 := row + SEGMENTS + n
-			st.add_index(a); st.add_index(b); st.add_index(a1)
-			st.add_index(a1); st.add_index(b); st.add_index(b1)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + n)
-	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.6
-	# A soft glow at grazing angles reads as the berry's powdery bloom.
-	mat.rim_enabled = true
-	mat.rim = 0.35
-	mat.rim_tint = 0.4
-	st.set_material(mat)
-	st.commit(mesh)
 
 func _add_crown(mesh: ArrayMesh):
 	var st := SurfaceTool.new()

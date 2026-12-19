@@ -3,6 +3,7 @@ extends SceneTree
 ## Instantiate offline so the desktop renderer doesn't run the Web scene.
 
 func _initialize():
+	assert(not DirAccess.dir_exists_absolute("res://fruit/high_poly"))
 	for path in ["res://level", "res://cursor"]:
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension() in ["gdshader", "gdshaderinc"]:
@@ -37,11 +38,15 @@ func _initialize():
 		assert(is_equal_approx(value, entry[2]) if value is float else value.is_equal_approx(entry[2]))
 	var products := 0
 	var room_parts := {}
+	var shelf_mask: Texture2D
 	for child in scene.get_node("Supermarket").get_children():
 		if child is MeshInstance3D and child.material_override is ShaderMaterial:
 			var mat := child.material_override as ShaderMaterial
-			if mat.shader.resource_path == "res://level/store_floor.gdshader":
+			if mat.shader.resource_path == "res://web/render/solid.gdshader":
+				shelf_mask = mat.get_shader_parameter("wire_mask")
+			elif mat.shader.resource_path == "res://level/store_floor.gdshader":
 				room_parts.floor = mat
+				assert(child.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null)
 			elif mat.shader.resource_path == "res://level/store_room.gdshader":
 				room_parts[mat.get_shader_parameter("part")] = mat
 		if child is MultiMeshInstance3D:
@@ -50,6 +55,7 @@ func _initialize():
 			assert(child.multimesh.mesh is ArrayMesh)
 			products += child.multimesh.instance_count
 	assert(products > 100)
+	assert(shelf_mask and shelf_mask.get_image().get_format() == Image.FORMAT_L8)
 	assert(room_parts.has(0) and room_parts.has(1) and room_parts.has("floor"))
 	for parameter in ["room_center", "room_half_size"]:
 		assert(room_parts.floor.get_shader_parameter(parameter) == room_parts[1].get_shader_parameter(parameter))
@@ -62,24 +68,29 @@ func _initialize():
 	scene.free()
 	var catalog = load("res://fruit/fruit_catalog.tres")
 	assert(not catalog.fruits.is_empty())
+	var total := 0
 	for fruit in catalog.fruits:
+		var triangles := 0
+		for i in fruit.mesh.get_surface_count():
+			var count: int = fruit.mesh.surface_get_array_index_len(i)
+			triangles += (count if count else fruit.mesh.surface_get_array_len(i)) / 3
+		print(fruit.fruit_name, " triangles: ", triangles)
+		total += triangles
 		var ghosts: Array = fruit.mesh.get_meta(&"ghost_materials")
 		assert(ghosts.size() == fruit.mesh.get_surface_count())
 		for surface in fruit.mesh.get_surface_count():
 			var material = fruit.mesh.surface_get_material(surface)
 			assert(material is ShaderMaterial)
-			if fruit.fruit_name == "strawberry" and surface == 0:
-				assert(fruit.mesh.get_surface_count() == 2)
-				assert(fruit.mesh.surface_get_array_index_len(0) == 660 * 3)
-				assert(fruit.mesh.surface_get_array_len(1) == 136 * 3)
+			if surface == 0:
 				assert(material.shader.resource_path == "res://web/render/skin.gdshader")
 				assert(ghosts[surface].shader.resource_path == "res://web/render/skin_ghost.gdshader")
 				var skin: Texture2D = material.get_shader_parameter("skin")
-				assert(skin.get_size() == Vector2(256, 256) and skin.get_image().has_mipmaps())
+				assert(skin.get_width() >= 256 and skin.get_image().has_mipmaps())
 				assert(ghosts[surface].get_shader_parameter("skin") == skin)
 				continue
 			assert(material.shader.resource_path == "res://web/render/solid.gdshader")
 			assert(ghosts[surface].shader.resource_path == "res://web/render/ghost.gdshader")
 			assert(ghosts[surface].get_shader_parameter("gloss") == material.get_shader_parameter("gloss"))
+	assert(total == 23000)
 	print("Web pack checks passed for %d fruit models" % catalog.fruits.size())
 	quit()

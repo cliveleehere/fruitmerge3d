@@ -26,13 +26,16 @@ func _build(data: FruitData) -> ArrayMesh:
 	var model := data.mesh
 	var source := model.surface_get_arrays(0)
 	var positions: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
-	var colors: PackedColorArray = source[Mesh.ARRAY_COLOR]
+	var image: Image = model.surface_get_material(0).albedo_texture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	image.resize(32, 16, Image.INTERPOLATE_LANCZOS)
 	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
 	var generator: Script = load("res://fruit/models/make_%s.gd" % key)
 	var constants := generator.get_script_constant_map()
 	var rows: int = constants.RINGS
 	var cols: int = constants.SEGMENTS
-	assert(positions.size() == 2 + (rows - 1) * cols)
+	assert(positions.size() == (rows + 1) * (cols + 1))
 	var segments := 16 if key == "watermelon" else 10
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -42,10 +45,8 @@ func _build(data: FruitData) -> ArrayMesh:
 		var pole := j == 0 or j == RINGS
 		for i in (1 if pole else segments):
 			var col := roundi(float(cols * i) / segments)
-			var index := 1 + (row - 1) * cols + col
-			if pole:
-				index = 0 if j == 0 else positions.size() - 1
-			var color := colors[index]
+			var index := row * (cols + 1) + col
+			var color := image.get_pixel(col * 32 / cols, mini(15, row * 16 / rows))
 			var normal := normals[index]
 			# Narrow markings alias at this resolution. Use broad alternating bands.
 			if key == "watermelon" and not pole:
@@ -73,9 +74,11 @@ func _build(data: FruitData) -> ArrayMesh:
 	# Expand indexed body before appending the small, flat-colored details.
 	st.deindex()
 	_details(st, key, positions[0])
-	var last := model.get_surface_count() - 1
-	if model.surface_get_name(last) == "Cartful":
-		_badge(st, model.surface_get_arrays(last))
+	if constants.has("PRINT_ANCHOR"):
+		var anchor: Vector2 = constants.PRINT_ANCHOR
+		var idx := roundi(anchor.x * rows / PI) * (cols + 1) + roundi(anchor.y * cols / TAU)
+		var radius := preload("res://fruit/models/skin_baker.gd").PRINT_RADIUS / Fruit.diameter_for(data)
+		_badge(st, positions[idx], normals[idx], radius)
 	st.index()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -147,17 +150,7 @@ func _details(st: SurfaceTool, key: String, top: Vector3):
 
 ## The shelf print is only a few pixels wide. Keep its position, size and
 ## two main colors with a single fan instead of the detailed cart outline.
-func _badge(st: SurfaceTool, arrays: Array):
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var box := AABB(vertices[0], Vector3.ZERO)
-	for p in vertices:
-		box = box.expand(p)
-	var center := box.get_center()
-	var normal := Vector3.ZERO
-	for n in arrays[Mesh.ARRAY_NORMAL]:
-		normal += n
-	normal = normal.normalized()
-	var radius := box.get_longest_axis_size() * 0.5
+func _badge(st: SurfaceTool, center: Vector3, normal: Vector3, radius: float):
 	var u := normal.cross(Vector3.UP).normalized() * radius
 	center += normal * 0.008
 	for i in 8:

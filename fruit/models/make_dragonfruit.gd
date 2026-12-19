@@ -1,14 +1,11 @@
 extends SceneTree
-## About the volume of a 1-unit sphere, so it looks the same size as the round
-## fruits.
-##
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_dragonfruit.gd
-
+## Run headless with -s res://fruit/models/make_dragonfruit.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/dragonfruit.tres"
 
-const RINGS := 44
-const SEGMENTS := 56
+const PRINT_ANCHOR := Vector2(1.16, 2.02)
+const RINGS := 33
+const SEGMENTS := 40
 const HALF_WIDTH := 0.44
 const HALF_LENGTH := 0.58
 const BLUNT := 0.1
@@ -31,12 +28,15 @@ var _noise := FastNoiseLite.new()
 func _init():
 	_noise.seed = 21
 	_noise.frequency = 1.0
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("dragonfruit", _body_color, _sticker_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("dragonfruit", image, _sticker_point, RINGS, SEGMENTS, 0.49)
+	if mesh == null:
+		quit(1)
+		return
 	_add_bracts(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "dragonfruit", _sticker_point, Vector2(1.16, 2.02))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := HALF_WIDTH * sin(phi)
@@ -58,42 +58,6 @@ func _body_color(phi: float, theta: float) -> Color:
 	var patch := _noise.get_noise_3d(cos(theta) * 3.0 + 40.0, sin(theta) * 3.0, phi * 3.0)
 	var color := SKIN.lerp(SKIN_DARK, smoothstep(-0.2, 0.6, patch) * 0.6)
 	return color.lerp(SKIN_DARK, smoothstep(2.2, PI, phi) * 0.6)
-
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(LAY_DOWN * _body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(LAY_DOWN * _body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(LAY_DOWN * _body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.49
-	st.set_material(mat)
-	st.commit(mesh)
 
 func _add_bracts(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
@@ -121,7 +85,7 @@ func _add_bract(st: SurfaceTool, phi: float, theta: float, length: float, width:
 	var up := (_body_point(phi - 0.01, theta) - _body_point(phi + 0.01, theta)).normalized()
 	up = (up - normal * up.dot(normal)).normalized()
 	var side := normal.cross(up).normalized()
-	var steps := 6
+	var steps := 9
 	var rows := []
 	for s in steps + 1:
 		var u := float(s) / steps

@@ -10,7 +10,9 @@ static func build(model: Mesh) -> Array:
 		make_see_through(copy)
 		# StandardMaterial3D emission ignores vertex colors. Sample each
 		# surface separately so leaves and seeds keep their own tint.
-		if copy.vertex_color_use_as_albedo:
+		if copy.albedo_texture:
+			copy.emission_texture = copy.albedo_texture
+		elif copy.vertex_color_use_as_albedo:
 			var colors = model.surface_get_arrays(i)[Mesh.ARRAY_COLOR]
 			if colors != null and not colors.is_empty():
 				var tint := Color(0, 0, 0, 0)

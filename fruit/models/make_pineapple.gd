@@ -1,14 +1,11 @@
 extends SceneTree
-## The whole fruit, crown included, is centered on the origin so it reaches no
-## further one way than the other.
-##
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_pineapple.gd
-
+## Run headless with -s res://fruit/models/make_pineapple.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/pineapple.tres"
 
-const RINGS := 72
-const SEGMENTS := 120          # Fine enough to shape each fruitlet.
+const PRINT_ANCHOR := Vector2(1.3625, PI / 2)
+const RINGS := 38
+const SEGMENTS := 56
 const HALF_WIDTH := 0.42
 const HALF_LENGTH := 0.52
 const FRUITLETS_AROUND := 8
@@ -31,12 +28,15 @@ const LAY_DOWN := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 const SHIFT := Vector3(0, -CROWN_REACH * 0.5, 0)
 
 func _init():
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("pineapple", _body_color, _sticker_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("pineapple", image, _sticker_point, RINGS, SEGMENTS, 0.66)
+	if mesh == null:
+		quit(1)
+		return
 	_add_crown(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "pineapple", _sticker_point, Vector2(1.3625, PI / 2))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _place(v: Vector3) -> Vector3:
 	return LAY_DOWN * (v + SHIFT)
@@ -52,10 +52,9 @@ func _fruitlet(phi: float, theta: float) -> float:
 	return maxf(absf(fp - 0.5), absf(fq - 0.5)) * 2.0
 
 func _body_point(phi: float, theta: float) -> Vector3:
-	var radius := HALF_WIDTH * pow(sin(phi), 0.75)
+	var radius := HALF_WIDTH * pow(maxf(0.0, sin(phi)), 0.75)
 	var y := HALF_LENGTH * cos(phi)
-	var e := _fruitlet(phi, theta)
-	radius += FRUITLET_BUMP * (1.0 - e * e) * smoothstep(0.0, 0.35, sin(phi))
+	radius += FRUITLET_BUMP * 0.55 * smoothstep(0.0, 0.35, sin(phi))
 	return Vector3(radius * cos(theta), y, radius * sin(theta))
 
 func _body_color(phi: float, theta: float) -> Color:
@@ -76,42 +75,6 @@ func _tri(st: SurfaceTool, points: Array, colors: Array, outward: Vector3):
 		st.set_color(colors[k])
 		st.add_vertex(_place(points[k]))
 
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_place(_body_point(0.0, 0.0)))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_place(_body_point(phi, theta)))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_place(_body_point(PI, 0.0)))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.66
-	st.set_material(mat)
-	st.commit(mesh)
-
 func _add_crown(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -124,7 +87,7 @@ func _add_crown(mesh: ArrayMesh):
 		var out := Vector3(cos(theta), 0, sin(theta))
 		var side := Vector3(-sin(theta), 0, cos(theta))
 		var root := out * lerpf(0.02, 0.09, t) + Vector3(0, top_y, 0)
-		var steps := 6
+		var steps := 9
 		var rows := []
 		for s in steps + 1:
 			var u := float(s) / steps

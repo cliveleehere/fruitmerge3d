@@ -3,7 +3,6 @@ extends EditorExportPlugin
 ## Bake static geometry in exported copies. Only Web replaces lights and materials.
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
-const STRAWBERRY := WEB + "strawberry.res"
 const DESKTOP_SHADERS := [
 	"res://cursor/drop_shadow.gdshader",
 	"res://level/cart_side.gdshader", "res://level/cart_frame.gdshader",
@@ -28,10 +27,8 @@ func _begin_customize_resources(_platform: EditorExportPlatform, features: Packe
 func _get_customization_configuration_hash() -> int:
 	# Godot caches customized scenes even when a builder's source changes.
 	var inputs := "web" if _web else "desktop"
-	if _web:
-		inputs += FileAccess.get_md5(STRAWBERRY)
 	for path in [get_script().resource_path, "res://level/play_field.gd", "res://level.tscn",
-			"res://level/supermarket.gd", "res://game/fruity_text.gd",
+			"res://level/supermarket.gd", "res://level/shelf_shadows.gd", "res://game/fruity_text.gd",
 			"res://game/confetti.gd", "res://cursor/cursor.gd", "res://fruit/ghost_materials.gd"]:
 		inputs += FileAccess.get_md5(path)
 	# Shelf transforms depend on the baked fruit bounds, including their resting pose.
@@ -125,8 +122,6 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 	if not _web:
 		model.set_meta(&"ghost_materials", GhostMaterials.build(model))
 		return model
-	if path == "res://fruit/models/strawberry.tres":
-		model = load(STRAWBERRY).duplicate()
 	var ghosts: Array[ShaderMaterial] = []
 	for i in model.get_surface_count():
 		var source := model.surface_get_material(i) as BaseMaterial3D
@@ -151,8 +146,9 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 	return model
 
 func _export_file(path: String, _type: String, features: PackedStringArray):
-	# The custom mesh is already embedded at the catalog path.
-	if path == STRAWBERRY:
+	# Only the finished icon and splash PNGs belong in the game.
+	if path.begins_with("res://fruit/high_poly/") or path in [
+			"res://fruit/icons/make_icons.gd", "res://game/splash/make_splash.gd"]:
 		skip()
 		return
 	if features.has("web"):

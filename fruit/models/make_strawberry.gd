@@ -1,11 +1,10 @@
 extends SceneTree
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_strawberry.gd
-
+## Run headless with -s res://fruit/models/make_strawberry.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/strawberry.tres"
 
-const RINGS := 108
-const SEGMENTS := 144
+const RINGS := 24
+const SEGMENTS := 30
 const SEPALS := 7
 const LEAF_LENGTH := 0.395
 const LEAF_WIDTH := 0.084
@@ -18,17 +17,19 @@ const SEED_COLOR := Color(1.0, 0.81, 0.27)
 const LEAF_COLOR := Color(0.26, 0.55, 0.055)
 const STEM_COLOR := Color(0.30, 0.48, 0.16)
 
-var seeds: Array[Vector3] = []
 var seed_angles: Array[Vector2] = []
 
 func _init():
-	var mesh := ArrayMesh.new()
 	_place_seeds()
-	_add_body(mesh)
-	_add_seeds(mesh)
+	var image := _bake_seeds()
+	var mesh := Baker.body("strawberry", image, _body_point, RINGS, SEGMENTS, 0.415)
+	if mesh == null:
+		quit(1)
+		return
 	_add_calyx(mesh)
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _profile(phi: float) -> Vector2:
 	var t := phi / PI
@@ -53,7 +54,6 @@ func _place_seeds():
 		for i in count:
 			var angle := TAU * (i + 0.47 * row + rng.randf_range(-0.11, 0.11)) / count
 			var latitude := phi + rng.randf_range(-0.038, 0.038)
-			seeds.append(_body_point(latitude, angle))
 			seed_angles.append(Vector2(latitude, angle))
 		var last := _profile(phi)
 		var arc := 0.0
@@ -63,20 +63,6 @@ func _place_seeds():
 			arc += last.distance_to(p)
 			last = p
 		row += 1
-
-func _skin_vertex(st: SurfaceTool, phi: float, theta: float):
-	var pos := _body_point(phi, theta)
-	var n := _body_normal(phi, theta)
-	var distance_squared := 1.0
-	for seed_pos in seeds:
-		var delta := pos - seed_pos
-		delta.y *= 0.78
-		distance_squared = minf(distance_squared, delta.length_squared())
-	var pit := exp(-distance_squared / 0.00087)
-	var color := _body_color(phi)
-	color = color.lightened(0.028 * (1.0 + sin(7.0 * theta + 5.0 * phi)))
-	st.set_color(color.darkened(0.37 * pit))
-	st.add_vertex(pos - n * pit * 0.014)
 
 func _body_normal(phi: float, theta: float) -> Vector3:
 	var e := 0.001
@@ -111,60 +97,6 @@ func _material(roughness: float, double_sided := false) -> StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			_skin_vertex(st, phi, TAU * i / SEGMENTS)
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI))
-	st.add_vertex(_body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	st.set_material(_material(0.415))
-	st.commit(mesh)
-
-func _add_seeds(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for angle in seed_angles:
-		var phi := angle.x
-		var theta := angle.y
-		var n := _body_normal(phi, theta)
-		var down := (_body_point(phi + 0.01, theta) - _body_point(phi, theta)).normalized()
-		down = down.rotated(n, 0.23 * sin(theta * 3.0 + phi * 6.0))
-		var side := n.cross(down)
-		var center := _body_point(phi, theta) - n * 0.008
-		st.set_color(SEED_COLOR.darkened(0.10 + 0.08 * sin(17.0 * theta)))
-		for k in 10:
-			var a := TAU * k / 10.0
-			var b := TAU * (k + 1) / 10.0
-			var v := center + down * (cos(a) * 0.026) + side * (0.014 * sin(a) * (1.0 + 0.25 * cos(a)))
-			var w := center + down * (cos(b) * 0.026) + side * (0.014 * sin(b) * (1.0 + 0.25 * cos(b)))
-			_tri(st, center + n * 0.011, v, w, n)
-	st.index()
-	st.generate_normals()
-	st.set_material(_material(0.52))
-	st.commit(mesh)
-
 func _top_y(r: float, theta: float) -> float:
 	var lo := 0.0
 	var hi := PI * 0.39
@@ -181,7 +113,7 @@ func _add_calyx(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_color(LEAF_COLOR)
-	var steps := 15
+	var steps := 7
 	for k in SEPALS:
 		var theta := TAU * k / SEPALS + 0.2 * sin(k * 2.3)
 		var length := LEAF_LENGTH * (0.8 + 0.18 * sin(k * 1.7))
@@ -221,3 +153,34 @@ func _add_calyx(mesh: ArrayMesh):
 	st.generate_normals()
 	st.set_material(_material(0.7, true))  # Thin leaves: visible from both sides.
 	st.commit(mesh)
+
+func _bake_seeds() -> Image:
+	var img := Image.create(512,512,false,Image.FORMAT_RGB8)
+	for y in 512:
+		var phi := PI*(y+0.5)/512
+		for x in 512:
+			var theta := TAU*(x+0.5)/512
+			var color := _body_color(phi).lightened(0.028*(1+sin(7*theta+5*phi)))
+			img.set_pixel(x,y,color)
+	for a in seed_angles:
+		var p := _body_point(a.x,a.y)
+		var n := _body_normal(a.x,a.y)
+		var down := (_body_point(a.x+.001,a.y)-p).normalized().rotated(n,.23*sin(a.y*3+a.x*6))
+		var side := n.cross(down)
+		var cx := roundi(512*a.y/TAU)
+		var cy := roundi(512*a.x/PI)
+		var w := mini(255,ceili(7.0/maxf(.02,_profile(a.x).x)))
+		for y in range(maxi(0,cy-36),mini(512,cy+37)):
+			for x in range(cx-w,cx+w+1):
+				var delta := _body_point(PI*(y+.5)/512,TAU*(x+.5)/512)-p
+				if delta.length_squared()>.005: continue
+				var u := delta.dot(side)
+				var v := delta.dot(down)
+				var r := Vector2(u/(.0135*(1+.22*clampf(v/.023,-1,1))),v/.024).length()
+				var pit := exp(-(u*u+.61*v*v)/.00087)
+				var c := img.get_pixel(posmod(x,512),y).darkened(.27*pit)
+				c = c.lightened(.12*pit*smoothstep(.01,.035,v))
+				var seed := SEED_COLOR.darkened(.12*r*r).lightened(.32*exp(-pow((u+.003)/.006,2)-pow((v+.009)/.011,2)))
+				img.set_pixel(posmod(x,512),y,c.lerp(seed,1-smoothstep(.92,1.08,r)))
+	img.resize(256,256,Image.INTERPOLATE_LANCZOS)
+	return img

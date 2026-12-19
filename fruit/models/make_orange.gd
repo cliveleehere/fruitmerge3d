@@ -1,24 +1,16 @@
 extends SceneTree
-## The peel's pores come from a tiling noise normal map projected onto the
-## surface from three sides (triplanar), so there is no UV seam and no
-## pinching at the poles. The noise is stored as settings and generated when
-## the mesh loads, so the file stays small.
-##
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_orange.gd
-
+## Run headless with -s res://fruit/models/make_orange.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/orange.tres"
 
-const RINGS := 40
-const SEGMENTS := 56
+const PRINT_ANCHOR := Vector2(1.04, 1.75)
+const RINGS := 21
+const SEGMENTS := 29
 const HALF_HEIGHT := 0.475
 const STEM_ANGLE := 0.22
 const STEM_DEPTH := 0.025
 const NAVEL_ANGLE := 0.27
 const NAVEL_DEPTH := 0.043
-
-const PORE_SCALE := 2.5
-const PORE_DEPTH := 0.6
 
 const PEEL := Color(1.0, 0.46, 0.015)
 const PEEL_DEEP := Color(0.88, 0.27, 0.01)
@@ -28,12 +20,15 @@ const BUTTON_COLOR := Color(0.38, 0.50, 0.16)
 const STEM_COLOR := Color(0.45, 0.42, 0.20)
 
 func _init():
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("orange", _body_color, _body_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("orange", image, _body_point, RINGS, SEGMENTS, 0.52)
+	if mesh == null:
+		quit(1)
+		return
 	_add_button(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "orange", _body_point, Vector2(1.04, 1.75))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := 0.5 * sin(phi)
@@ -68,64 +63,6 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3)
 	st.add_vertex(a)
 	st.add_vertex(b)
 	st.add_vertex(c)
-
-func _peel_material() -> StandardMaterial3D:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	noise.frequency = 0.09
-	noise.seed = 7
-	var pores := NoiseTexture2D.new()
-	pores.width = 256
-	pores.height = 256
-	pores.seamless = true
-	pores.as_normal_map = true
-	pores.bump_strength = 6.0
-	pores.noise = noise
-
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.52
-	mat.normal_enabled = true
-	mat.normal_texture = pores
-	mat.normal_scale = PORE_DEPTH
-	mat.uv1_triplanar = true
-	mat.uv1_triplanar_sharpness = 2.0
-	mat.uv1_scale = Vector3.ONE * PORE_SCALE
-	return mat
-
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	st.set_material(_peel_material())
-	st.commit(mesh)
 
 func _add_button(mesh: ArrayMesh):
 	var st := SurfaceTool.new()

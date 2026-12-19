@@ -6,8 +6,11 @@ const SIZE := Vector2i(720, 360)
 const OUT := "res://game/splash/splash.png"
 const TITLE := "Cartful"
 
+var _meshes: Dictionary
+
 func _initialize():
 	await process_frame
+	_meshes = await preload("res://fruit/high_poly/catalog.gd").build()
 	var view := SubViewport.new()
 	view.size = SIZE
 	view.own_world_3d = true
@@ -97,7 +100,7 @@ func _stock_cart(cart: PlayField):
 func _fruit(cart: PlayField, kind: String, pos: Vector3, diameter: float, tilt: float):
 	var data: FruitData = load("res://fruit/%s.tres" % kind)
 	var model := MeshInstance3D.new()
-	model.mesh = data.mesh
+	model.mesh = _meshes[kind]
 	model.position = pos
 	model.basis = Basis(Vector3.BACK, tilt) * Basis(Vector3.UP, 0.6) * Fruit.drop_basis_for(data)
 	model.scale = Vector3.ONE * diameter

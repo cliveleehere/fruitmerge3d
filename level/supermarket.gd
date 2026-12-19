@@ -69,6 +69,8 @@ var _rng := RandomNumberGenerator.new()
 var _parts := {}
 var _meshes := {}
 var _materials := {}
+const ShelfShadows := preload("res://level/shelf_shadows.gd")
+var _shelves: ShelfShadows
 
 func _ready():
 	if Engine.is_editor_hint():
@@ -91,6 +93,7 @@ func build_store(web: bool, bake: bool):
 	baked = bake
 	_rng.seed = layout_seed
 	_make_shapes()
+	_shelves = ShelfShadows.new(UNIT, BOARD, SHELVES, 4 * UNITS_PER_SIDE)
 	_build_room()
 	var fixtures := StaticBody3D.new()
 	add_child(fixtures)
@@ -107,6 +110,16 @@ func build_store(web: bool, bake: bool):
 		_add_box(fixtures, Vector3(UNIT.x * UNITS_PER_SIDE, UNIT.y, UNIT.z + 0.06), center, Basis.looking_at(normal))
 		if show_department_signs:
 			_hang_sign(side, DEPARTMENTS[side])
+	_shelves.atlas.convert(Image.FORMAT_L8)
+	var mask := ImageTexture.create_from_image(_shelves.atlas)
+	var fixture: Material = _materials.solid.duplicate()
+	if _web:
+		fixture.set_shader_parameter("wire_mask", mask)
+	else:
+		fixture.albedo_texture = mask
+		fixture.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	_add_mesh(_shelves.finish(), fixture, Transform3D.IDENTITY)
+	_shelves = null
 	for side in 4:
 		_build_fridges(side)
 	_draw_parts()
@@ -119,6 +132,34 @@ func _add_box(body: StaticBody3D, size: Vector3, center: Vector3, turn := Basis.
 	collision.transform = Transform3D(turn, center)
 	body.add_child(collision)
 
+## Shared by the vegetables, rolls and muffin tops. Three octagonal rings
+## and two poles keep the full width and height without collapsed triangles.
+func _produce_mesh() -> ArrayMesh:
+	const SIDES := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in 5:
+		var phi := PI * ring / 4
+		for i in (1 if ring == 0 or ring == 4 else SIDES):
+			# Stagger the rings by half a side to soften the outline of long rolls.
+			var theta := TAU * (i + (ring - 1) * 0.5) / SIDES
+			var normal := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
+			st.set_normal(normal)
+			st.add_vertex(normal * 0.5)
+	for i in SIDES:
+		var a := 1 + i
+		var b := 1 + (i + 1) % SIDES
+		for index in [0, a, b]:
+			st.add_index(index)
+		for band in 2:
+			for index in [a, a + SIDES, b, b, a + SIDES, b + SIDES]:
+				st.add_index(index)
+			a += SIDES
+			b += SIDES
+		for index in [a, 1 + 3 * SIDES, b]:
+			st.add_index(index)
+	return st.commit()
+
 func _make_shapes():
 	var cube := BoxMesh.new()
 	var can := CylinderMesh.new()
@@ -127,27 +168,18 @@ func _make_shapes():
 	can.height = 1.0
 	can.radial_segments = 8
 	can.rings = 0
-	var ball := SphereMesh.new()
-	ball.radius = 0.5
-	ball.height = 1.0
-	ball.radial_segments = 8
-	ball.rings = 4
+	var ball := _produce_mesh()
 	var gable := PrismMesh.new()
-	# Smoother than the can, for loaf tops: they're big enough that its facets
-	# would show.
-	var log := CylinderMesh.new()
-	log.top_radius = 0.5
-	log.bottom_radius = 0.5
-	log.height = 1.0
-	log.radial_segments = 16
-	log.rings = 0
 	var cup := CylinderMesh.new()
 	cup.top_radius = 0.5
 	cup.bottom_radius = 0.38
 	cup.height = 1.0
-	cup.radial_segments = 10
+	cup.radial_segments = 8
 	cup.rings = 0
-	_meshes = {cube = cube, can = can, ball = ball, gable = gable, log = log, cup = cup}
+	# The dome covers the rim and the base sits flush against the board.
+	cup.cap_top = false
+	cup.cap_bottom = false
+	_meshes = {cube = cube, can = can, ball = ball, gable = gable, cup = cup}
 	if _web:
 		var shelf := ShaderMaterial.new()
 		shelf.shader = load("res://web/render/solid.gdshader")
@@ -215,8 +247,7 @@ func _build_room():
 	floor_material.set_shader_parameter("room_center", room_center)
 	floor_material.set_shader_parameter("room_half_size", room_half_size)
 	floor_material.set_shader_parameter("ceiling_y", center.y + room_height)
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(size, size)
+	var floor_mesh := ShelfShadows.floor_mesh(room_half_size, inner_ring, UNIT.x * UNITS_PER_SIDE, UNIT.z)
 	# Just under the cart's wheels, so the two never flicker against each other.
 	_add_mesh(floor_mesh, floor_material, Transform3D(Basis.IDENTITY, Vector3(0, -0.005, 0)))
 
@@ -264,17 +295,19 @@ func _shelf_unit(frame: Transform3D, stock: String, row_x: float):
 	var w := UNIT.x
 	var h := UNIT.y
 	var d := UNIT.z
-	_part(frame, "cube", Vector3(0, h * 0.5, (BOARD - d) * 0.5), Vector3(w, h, BOARD), BACK_COLOR)
+	# Divider centers sit on bay boundaries, so each covers half a board.
+	var span := w - BOARD
+	_shelves.panel(frame, Vector3(0, h * 0.5, (BOARD - d) * 0.5), Vector3(span, h, BOARD), BACK_COLOR)
 	for x in [-w * 0.5, w * 0.5]:
-		_part(frame, "cube", Vector3(x, h * 0.5, 0), Vector3(BOARD, h, d), SHELF_COLOR)
+		_shelves.panel(frame, Vector3(x, h * 0.5, 0), Vector3(BOARD, h, d), SHELF_COLOR)
 	var price_color: Color = PRICE_COLORS[_rng.randi() % PRICE_COLORS.size()]
 	for i in SHELVES.size():
 		var y: float = SHELVES[i]
 		if i == 0:
-			_part(frame, "cube", Vector3(0, y * 0.5, 0), Vector3(w, y, d - 0.02), KICK_COLOR)
+			_shelves.shelf(frame, Vector3(0, y * 0.5, 0), Vector3(span, y, d - 0.02), KICK_COLOR)
 		else:
-			_part(frame, "cube", Vector3(0, y - BOARD * 0.5, 0), Vector3(w, BOARD, d), SHELF_COLOR)
-		_part(frame, "cube", Vector3(0, y - 0.05, d * 0.5 + 0.01), Vector3(w - BOARD, 0.1, 0.02), price_color)
+			_shelves.shelf(frame, Vector3(0, y - BOARD * 0.5, 0), Vector3(span, BOARD, d), SHELF_COLOR)
+		_part(frame, "cube", Vector3(0, y - 0.05, d * 0.5 + 0.01), Vector3(span, 0.1, 0.02), price_color)
 		var ceiling: float = SHELVES[i + 1] - BOARD - 0.05 if i < SHELVES.size() - 1 else h
 		_stock_shelf(frame, i, y, ceiling - y, stock, row_x)
 
@@ -349,6 +382,7 @@ func _stock_shelf(frame: Transform3D, shelf: int, y: float, room: float, stock: 
 			_place_item(frame, block_kind, Vector3(x + item.x * 0.5, y, 0.05), item, color, trim)
 
 func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3, color: Color, trim := Color.WHITE):
+	_shelves.contact(base, size)
 	var middle := base + Vector3.UP * size.y * 0.5
 	if kind.begins_with("fruit:"):
 		# `size` is its bounding box scaled up, so the scale is the same on
@@ -388,7 +422,7 @@ func _place_item(frame: Transform3D, kind: String, base: Vector3, size: Vector3,
 			_part(frame, "cube", at + Vector3.UP * body.y * 0.5, body, LOAF_COLOR)
 			# A cylinder rather than a sphere: it covers the block's top corners.
 			var top := Vector3(size.x * 1.1, size.z * 1.03, (size.y - body.y) * 2.0)
-			_part(frame, "log", at + Vector3.UP * body.y, top, LOAF_COLOR, "solid", Basis(Vector3.RIGHT, PI * 0.5))
+			_part(frame, "can", at + Vector3.UP * body.y, top, LOAF_COLOR, "solid", Basis(Vector3.RIGHT, PI * 0.5))
 		"muffins":
 			var cup := Vector3(size.x * 0.8, size.y * 0.5, size.z * 0.8)
 			_part(frame, "cup", base + Vector3.UP * cup.y * 0.5, cup, trim)

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Writes fruit/icons/<name>.png: a small picture of each catalog fruit on a
-## transparent background, for the UI (the merge chain). Pictures rather than
-## live 3D views, so the UI costs nothing to draw.
+## transparent background for the help merge chain and static queue slots.
+## Only the rasterized icons are loaded by the UI.
 ##
 ## Lit like the next-fruit panel's views, so a fruit looks the same in both.
 ## Needs a real renderer, so run it windowed, not headless:
@@ -15,6 +15,7 @@ const CAMERA_POSITION := Fruit.PREVIEW_CAMERA_POSITION
 const FOV := 25.0
 
 func _initialize():
+	var meshes := await preload("res://fruit/high_poly/catalog.gd").build()
 	var view := SubViewport.new()
 	view.size = Vector2i(SIZE, SIZE)
 	view.own_world_3d = true
@@ -40,9 +41,7 @@ func _initialize():
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://fruit/icons"))
 	for data: FruitData in Fruit.CATALOG.fruits:
-		if data.mesh == null:
-			continue
-		model.mesh = data.mesh
+		model.mesh = meshes[data.fruit_name]
 		model.basis = Fruit.icon_basis_for(data).scaled(Vector3.ONE * Fruit.icon_scale_for(data))
 		# A few frames, so the new mesh has certainly been drawn.
 		for i in 3:

@@ -1,11 +1,11 @@
 extends SceneTree
-## Regenerate after editing:
-##   Godot_console.exe --headless --path . -s res://fruit/models/make_honeydew.gd
-
+## Run headless with -s res://fruit/models/make_honeydew.gd, then --import.
+const Baker = preload("res://fruit/models/skin_baker.gd")
 const OUT := "res://fruit/models/honeydew.tres"
 
-const RINGS := 48
-const SEGMENTS := 64
+const PRINT_ANCHOR := Vector2(1.04, 1.75)
+const RINGS := 21
+const SEGMENTS := 29
 const HALF_HEIGHT := 0.47
 const SCAR_ANGLE := 0.16
 const SCAR_DEPTH := 0.02
@@ -25,12 +25,15 @@ var _noise := FastNoiseLite.new()
 func _init():
 	_noise.seed = 13
 	_noise.frequency = 1.0
-	var mesh := ArrayMesh.new()
-	_add_body(mesh)
+	var image := Baker.texture("honeydew", _body_color, _body_point, PRINT_ANCHOR, 512)
+	var mesh := Baker.body("honeydew", image, _body_point, RINGS, SEGMENTS, 0.59)
+	if mesh == null:
+		quit(1)
+		return
 	_add_stem(mesh)
-	preload("res://fruit/models/produce_sticker.gd").add(mesh, "honeydew", _body_point, Vector2(1.04, 1.75))
-	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
-	quit()
+	var err := ResourceSaver.save(mesh, OUT)
+	print(OUT, ": ", error_string(err))
+	quit(err)
 
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := 0.5 * sin(phi)
@@ -60,65 +63,6 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3)
 	st.add_vertex(a)
 	st.add_vertex(b)
 	st.add_vertex(c)
-
-func _skin_material() -> StandardMaterial3D:
-	# A faint, fine unevenness so the skin isn't plastic-smooth.
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = 3
-	noise.frequency = 0.05
-	noise.seed = 2
-	var bumps := NoiseTexture2D.new()
-	bumps.width = 256
-	bumps.height = 256
-	bumps.seamless = true
-	bumps.as_normal_map = true
-	bumps.bump_strength = 4.0
-	bumps.noise = noise
-
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.59
-	mat.normal_enabled = true
-	mat.normal_texture = bumps
-	mat.normal_scale = 0.2
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 2.0
-	return mat
-
-func _add_body(mesh: ArrayMesh):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One vertex per pole, rings without a duplicated seam column: smooth normals.
-	st.set_color(_body_color(0.0, 0.0))
-	st.add_vertex(_body_point(0.0, 0.0))
-	for j in range(1, RINGS):
-		var phi := PI * j / RINGS
-		for i in SEGMENTS:
-			var theta := TAU * i / SEGMENTS
-			st.set_color(_body_color(phi, theta))
-			st.add_vertex(_body_point(phi, theta))
-	var bottom := 1 + (RINGS - 1) * SEGMENTS
-	st.set_color(_body_color(PI, 0.0))
-	st.add_vertex(_body_point(PI, 0.0))
-	for i in SEGMENTS:
-		var n := (i + 1) % SEGMENTS
-		st.add_index(0); st.add_index(1 + i); st.add_index(1 + n)
-	for j in range(1, RINGS - 1):
-		var row := 1 + (j - 1) * SEGMENTS
-		for i in SEGMENTS:
-			var n := (i + 1) % SEGMENTS
-			var a := row + i
-			var b := row + SEGMENTS + i
-			st.add_index(a); st.add_index(b); st.add_index(row + n)
-			st.add_index(row + n); st.add_index(b); st.add_index(row + SEGMENTS + n)
-	var last := 1 + (RINGS - 2) * SEGMENTS
-	for i in SEGMENTS:
-		st.add_index(last + i); st.add_index(bottom); st.add_index(last + (i + 1) % SEGMENTS)
-	st.generate_normals()
-	st.set_material(_skin_material())
-	st.commit(mesh)
 
 func _add_stem(mesh: ArrayMesh):
 	var st := SurfaceTool.new()
