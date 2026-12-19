@@ -8,8 +8,8 @@ const RINGS := 38
 const SEGMENTS := 56
 const HALF_WIDTH := 0.42
 const HALF_LENGTH := 0.52
-const FRUITLETS_AROUND := 8
-const FRUITLET_HEIGHT := 0.215
+const FRUITLETS_AROUND := 14
+const FRUITLET_HEIGHT := 0.17
 const FRUITLET_BUMP := 0.028
 
 const LEAVES := 22
@@ -29,7 +29,11 @@ const SHIFT := Vector3(0, -CROWN_REACH * 0.5, 0)
 
 func _init():
 	var image := Baker.texture("pineapple", _body_color, _sticker_point, PRINT_ANCHOR, 512)
-	var mesh := Baker.body("pineapple", image, _sticker_point, RINGS, SEGMENTS, 0.66)
+	var normals := _bake_normals(image.get_size())
+	if normals == null:
+		quit(1)
+		return
+	var mesh := Baker.body("pineapple", image, _sticker_point, RINGS, SEGMENTS, 0.66, normals)
 	if mesh == null:
 		quit(1)
 		return
@@ -50,6 +54,35 @@ func _fruitlet(phi: float, theta: float) -> float:
 	var fp := p - floorf(p)
 	var fq := q - floorf(q)
 	return maxf(absf(fp - 0.5), absf(fq - 0.5)) * 2.0
+
+func _relief(phi: float, theta: float) -> float:
+	var e := _fruitlet(phi, theta)
+	return FRUITLET_BUMP * (0.78 * (1.0 - smoothstep(0.15, 1.0, e))
+			- 0.16 * (1.0 - smoothstep(0.0, 0.24, e)))
+
+func _bake_normals(size: Vector2i) -> Texture2D:
+	var path := "res://fruit/skins/pineapple_normal.png"
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGB8)
+	var du := TAU / size.x
+	var dv := PI / size.y
+	for y in size.y:
+		var phi := (y + 0.5) * dv
+		var fade := smoothstep(0.0, 0.55, sin(phi))
+		var width := 2.0 * du * HALF_WIDTH * pow(sin(phi), 0.75)
+		var length := _body_point(phi + dv, 0).distance_to(_body_point(phi - dv, 0))
+		for x in size.x:
+			var theta := (x + 0.5) * du
+			var dx := _relief(phi, theta + du) - _relief(phi, theta - du)
+			var dy := _relief(phi + dv, theta) - _relief(phi - dv, theta)
+			# Green points up in tangent space, opposite increasing image rows.
+			var n := Vector3(-dx * fade / width, dy * fade / length, 1.0).normalized()
+			image.set_pixel(x, y, Color(0.5 + n.x * 0.5, 0.5 + n.y * 0.5, 0.5 + n.z * 0.5))
+	if image.save_png(path) != OK:
+		push_error("Could not bake " + path)
+		return null
+	var texture := ImageTexture.create_from_image(image)
+	texture.take_over_path(path)
+	return texture
 
 func _body_point(phi: float, theta: float) -> Vector3:
 	var radius := HALF_WIDTH * pow(maxf(0.0, sin(phi)), 0.75)

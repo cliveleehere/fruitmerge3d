@@ -1,11 +1,11 @@
 extends RefCounted
 
-const RINGS := 72
-const SEGMENTS := 120          # Fine enough to shape each fruitlet.
+const RINGS := 96
+const SEGMENTS := 210          # Fine enough to shape each fruitlet.
 const HALF_WIDTH := 0.42
 const HALF_LENGTH := 0.52
-const FRUITLETS_AROUND := 8
-const FRUITLET_HEIGHT := 0.215
+const FRUITLETS_AROUND := 14
+const FRUITLET_HEIGHT := 0.17
 const FRUITLET_BUMP := 0.028
 
 const LEAVES := 22
