@@ -87,6 +87,12 @@ func _initialize():
 				assert(material.shader.resource_path == "res://web/render/skin.gdshader")
 				assert(ghosts[surface].shader.resource_path == "res://web/render/skin_ghost.gdshader")
 				var skin: Texture2D = material.get_shader_parameter("skin")
+				# Desktop can load the skin even when the mobile variant is missing.
+				var remap := ConfigFile.new()
+				assert(remap.load(skin.resource_path + ".import") == OK)
+				for format in ["etc2", "s3tc"]:
+					var path: String = remap.get_value("remap", "path." + format, "")
+					assert(FileAccess.file_exists(path), skin.resource_path + " missing " + format)
 				assert(skin.get_width() >= 256 and skin.get_image().has_mipmaps())
 				assert(ghosts[surface].get_shader_parameter("skin") == skin)
 				continue

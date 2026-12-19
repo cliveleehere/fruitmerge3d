@@ -54,8 +54,8 @@ C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
   sound at exit. It's harmless.
 
 - Web build: the `Web` preset in `export_presets.cfg` (no thread support, so
-  it runs on plain hosts such as itch.io; no mobile texture compression, as
-  no texture is VRAM-compressed) exports to `.export/web/` (gitignored):
+  it runs on plain hosts such as itch.io; with S3TC and ETC2 variants
+  for the fruit skins) exports to `.export/web/` (gitignored):
   `<godot> --headless --path . --export-release "Web" .export/web/index.html`
   The enabled `addons/web_music` export plugin copies `web/audio/music.mp3`
   beside `index.html`. Include both files at the root when zipping the export
