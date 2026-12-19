@@ -11,9 +11,9 @@ try {
     if ($version -notmatch '^4\.7\.2\.stable\.') {
         throw "This Web template requires Godot 4.7.2 stable. Found $version"
     }
-    $dir = '.export/web-light'
+    $dir = '.export/web'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    & $Godot --headless --path . --export-release 'Web Lightweight' "$dir/index.html" --quiet
+    & $Godot --headless --path . --export-release 'Web' "$dir/index.html" --quiet
     if ($LASTEXITCODE -ne 0) { throw 'Web export failed.' }
 
     # Verify Godot used the custom template before packaging a new upload.

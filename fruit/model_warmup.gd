@@ -9,12 +9,6 @@ const DEPTH := 0.3
 static var _warmed := false
 
 func _ready():
-	if OS.has_feature("web"):
-		# The cart and cursor already draw the shared solid and ghost shaders.
-		await RenderingServer.frame_post_draw
-		JavaScriptBridge.eval("window.cartfulReady?.()", true)
-		queue_free()
-		return
 	if _warmed:
 		queue_free()
 		return
@@ -30,6 +24,13 @@ func _ready():
 	await RenderingServer.frame_post_draw
 	for child in get_children():
 		child.queue_free()
+	if OS.has_feature("web"):
+		# The other fruit reuse these shaders. The replay camera has also
+		# completed its initial readback by this second draw.
+		_warmed = true
+		JavaScriptBridge.eval("window.cartfulReady?.()", true)
+		queue_free()
+		return
 	for i in range(opening, fruits.size()):
 		await get_tree().process_frame
 		if not is_inside_tree():

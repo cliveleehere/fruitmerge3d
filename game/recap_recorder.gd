@@ -43,6 +43,14 @@ func _ready():
 	else:
 		push_warning("RecapRecorder: no cursor set; drops aren't recorded.")
 	get_tree().node_added.connect(_on_node_added)
+	if OS.has_feature("web"):
+		# Exercise the first GPU readback behind the splash. This is not a
+		# gameplay event and must never become a frame in the replay.
+		_build_view(_field)
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		if is_inside_tree() and not _discarded:
+			_view.get_texture().get_image()
 
 func _on_node_added(node: Node):
 	if node is Fruit:
@@ -89,12 +97,11 @@ func _take(index: int):
 	if _discarded or not is_inside_tree():
 		_busy = false
 		return
-	# Create the capture target only for the first requested picture,
-	# after the physics callback and before the frame we need to capture.
-	if not _view:
+	if not gif_maker:
 		gif_maker = GifMaker.new()
 		add_child(gif_maker)
 		gif_maker.rest()
+	if not _view:
 		_build_view(_field)
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw

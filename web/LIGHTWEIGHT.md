@@ -1,7 +1,7 @@
 # Cartful Web release
 
-Use the **Web Lightweight** release preset for itch.io. The original **Web**
-preset remains available for comparison and editor previews. Both use the
+The default **Web** release uses the Lightweight template for itch.io.
+**Web Standard** uses the stock engine for comparison. Both use the
 same baked game data, HTML shell and music.
 
 ## Export and preview
@@ -51,5 +51,5 @@ The template retains Jolt 3D physics, GDScript, GUI, JavaScriptBridge,
 FreeType, fallback text rendering, Ogg Vorbis and WebP. It omits advanced
 text shaping, 2D physics, navigation, XR, threads and native extensions.
 Revisit the build options before adding complex-script localization or
-features that need those modules. The stock Web preset is a useful control
+features that need those modules. The Web Standard preset is a useful control
 when testing such changes.
