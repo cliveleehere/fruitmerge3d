@@ -5,7 +5,6 @@ extends SceneTree
 const SIZE := Vector2i(720, 360)
 const OUT := "res://game/splash/splash.png"
 const TITLE := "Cartful"
-const TAGLINE := "Merge the fruits.\nMind the cart."
 
 func _initialize():
 	await process_frame
@@ -49,20 +48,13 @@ func _initialize():
 	_stock_cart(cart)
 
 	var column := VBoxContainer.new()
-	column.position.y = -40
+	column.position.y = -12
 	column.size = Vector2(406, SIZE.y)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	view.add_child(column)
 	column.add_child(FruityText.make(TITLE, 90))
 
-	var subtitle := FruityText.make(TAGLINE, 25)
-	subtitle.position = column.position + Vector2(0, 232)
-	subtitle.size.x = column.size.x
-	subtitle.add_theme_color_override("font_outline_color", Color.BLACK)
-	subtitle.add_theme_constant_override("outline_size", 9)
-	view.add_child(subtitle)
-
-	# Let both labels finish layout before capturing the frame.
+	# Let the title finish layout before capturing the frame.
 	for i in 4:
 		await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()

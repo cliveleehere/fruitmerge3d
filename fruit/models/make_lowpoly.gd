@@ -16,7 +16,13 @@ const MIN_PART_TRIANGLES := 12
 ## Parts (fruit name -> surface indices) that get their own triangle budget
 ## instead of their share of TARGET_TRIANGLES. The pineapple's crown is many
 ## thin leaves: its share (12 triangles) left one spike.
-const PART_TRIANGLES := {pineapple = {1: 160}}
+const PART_TRIANGLES := {
+	strawberry = {2: 260},
+	peach = {1: 70},
+	apple = {1: 64},
+	coconut = {1: 72},
+	pineapple = {1: 160},
+}
 ## Parts (fruit name -> surface index -> factor) grown about the point where
 ## they meet the rest of the fruit, so they still show on the shelf.
 const PART_GROW := {pineapple = {1: 1.4}}
@@ -66,6 +72,11 @@ func _simplify(model: Mesh, fruit_name: String) -> ArrayMesh:
 	var share := minf(1.0, float(TARGET_TRIANGLES) / _triangles(model))
 	var low := ArrayMesh.new()
 	for s in importer.get_surface_count():
+		# Keep the print intact. Independent simplification opens gaps between colors.
+		if model.surface_get_name(s) == "Cartful":
+			low.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, model.surface_get_arrays(s))
+			low.surface_set_material(s, model.surface_get_material(s))
+			continue
 		var arrays := importer.get_surface_arrays(s)
 		var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var want: int = budgets.get(s, maxi(MIN_PART_TRIANGLES, roundi(full.size() / 3.0 * share)))

@@ -10,19 +10,19 @@ const OUT := "res://fruit/models/watermelon.tres"
 const RINGS := 64
 const SEGMENTS := 160          # Fine enough around for jagged stripe edges.
 const HALF_HEIGHT := 0.48
-const STRIPES := 14
-const STRIPE_WIDTH := 0.5
+const STRIPES := 10
+const STRIPE_WIDTH := 0.54
 const SCAR_ANGLE := 0.1
 const SPOT_ANGLE := 0.08
 
-const LIGHT := Color(0.56, 0.72, 0.34)
-const DARK := Color(0.10, 0.30, 0.12)
-const DARK_INNER := Color(0.08, 0.24, 0.10)
-const FIELD_SPOT := Color(0.86, 0.80, 0.46)
+const LIGHT := Color(0.57, 0.8, 0.26)
+const DARK := Color(0.035, 0.28, 0.115)
+const DARK_INNER := Color(0.02, 0.19, 0.08)
+const FIELD_SPOT := Color(1.0, 0.83, 0.29)
 const END_SPOT := Color(0.40, 0.42, 0.22)
 const STEM_COLOR := Color(0.38, 0.40, 0.18)
 
-const FIELD_DIR := Vector3(0.75, -0.25, -0.6)
+const FIELD_DIR := Vector3(0.89, -0.12, 0.44)
 
 var _noise := FastNoiseLite.new()
 
@@ -32,6 +32,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_stem(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "watermelon", _body_point, Vector2(1.10, 1.82))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -49,7 +50,7 @@ func _body_point(phi: float, theta: float) -> Vector3:
 
 func _stripe(phi: float, theta: float) -> float:
 	var dir := _dir(phi, theta)
-	var s := theta * STRIPES / TAU + 0.35 * _noise.get_noise_3dv(dir * 1.5 + Vector3(0, 0, 30))
+	var s := theta * STRIPES / TAU + 0.43 * _noise.get_noise_3dv(dir * 1.5 + Vector3(0, 0, 30))
 	var ragged := 0.12 * _noise.get_noise_3dv(dir * 9.0) + 0.06 * _noise.get_noise_3dv(dir * 22.0 + Vector3(5, 0, 0))
 	var across := absf(s - floorf(s) - 0.5) * 2.0
 	# Stripes narrow towards the ends, where they all meet.
@@ -62,7 +63,7 @@ func _body_color(phi: float, theta: float) -> Color:
 	var light := LIGHT.lerp(LIGHT.darkened(0.12), 0.5 + 0.5 * _noise.get_noise_3dv(dir * 5.0 + Vector3(60, 0, 0)))
 	var color := light.lerp(dark, _stripe(phi, theta))
 	var spot := dir.dot(FIELD_DIR.normalized()) + 0.08 * _noise.get_noise_3dv(dir * 4.0 + Vector3(0, 0, 80))
-	color = color.lerp(FIELD_SPOT, smoothstep(0.82, 0.93, spot) * 0.9)
+	color = color.lerp(FIELD_SPOT, smoothstep(0.72, 0.88, spot) * 0.97)
 	color = color.lerp(END_SPOT, 1.0 - smoothstep(SCAR_ANGLE * 0.4, SCAR_ANGLE, phi))
 	return color.lerp(END_SPOT, 1.0 - smoothstep(SPOT_ANGLE * 0.5, SPOT_ANGLE, PI - phi))
 
@@ -108,7 +109,7 @@ func _add_body(mesh: ArrayMesh):
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.35
+	mat.roughness = 0.47
 	st.set_material(mat)
 	st.commit(mesh)
 

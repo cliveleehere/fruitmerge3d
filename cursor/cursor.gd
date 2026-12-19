@@ -191,26 +191,22 @@ func _shadow_heading(data: FruitData, orientation: Basis) -> Vector2:
 	return Vector2.RIGHT if axis.is_zero_approx() else axis.normalized()
 
 func _place_shadow(shadow: MeshInstance3D, at: Vector3, data: FruitData, orientation: Basis, top_y: float):
-	var radii := Vector2.ONE * Fruit.drop_half_width_for(data)
+	var radius := Fruit.drop_half_width_for(data)
 	var shape: int = SHADOW_SHAPES.get(data.fruit_name, ShadowShape.ROUND)
 	var axis := Vector2.RIGHT
 	if shape != ShadowShape.ROUND:
 		axis = _shadow_heading(data, orientation)
-	if shape == ShadowShape.LEMON and data.mesh:
-		radii.y = data.mesh.get_aabb().size.z * 0.5 * Fruit.diameter_for(data)
 	var bottom_y := _field.world_floor_y() - 0.05
 	# Pad the cylinder a little so it always encloses the whole footprint.
 	var pad := 0.02
-	var radius := maxf(radii.x, radii.y)
 	shadow.global_transform = Transform3D(
 		Basis.from_scale(Vector3(radius * 2.0 + pad, top_y - bottom_y + pad, radius * 2.0 + pad)),
 		Vector3(at.x, (top_y + bottom_y) * 0.5, at.z))
 	var material: ShaderMaterial = shadow.material_override
 	material.set_shader_parameter("center_xz", Vector2(at.x, at.z))
-	material.set_shader_parameter("radii", radii)
+	material.set_shader_parameter("scale", radius if shape == ShadowShape.ROUND else Fruit.diameter_for(data))
 	material.set_shader_parameter("heading", axis)
-	if not OS.has_feature("web"):
-		material.set_shader_parameter("shape", shape)
+	material.set_shader_parameter("shape", shape)
 	material.set_shader_parameter("top_y", top_y)
 	material.set_shader_parameter("bottom_y", bottom_y)
 
@@ -231,6 +227,7 @@ func _create_shadow():
 		_shadow_volume = shadow_volume()
 		_shadow_material = ShaderMaterial.new()
 		_shadow_material.shader = load("res://cursor/drop_shadow.gdshader")
+	_shadow_material.set_shader_parameter("profiles", preload("res://cursor/shadow_profiles.tres"))
 	_shadow = _new_shadow()
 	_shadow.name = "DropShadow"
 
@@ -482,10 +479,8 @@ func spawn_fruit(ignore_cooldown := false):
 	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
 	_update_line_length(0.0, true)
-	# Keep the shadow aligned at release without carrying over the preview tilt.
-	var yaw := 0.0
-	if SHADOW_SHAPES.has(next_fruit.fruit_name):
-		yaw = -_shadow_heading(next_fruit, _ghost.global_basis).angle()
+	# Keep markings and the shadow aligned at release without the preview tilt.
+	var yaw := -_shadow_heading(next_fruit, _ghost.global_basis).angle()
 	drop(next_fruit, yaw)
 	_cooldown_left = spawn_cooldown
 	_advance_queue(true)

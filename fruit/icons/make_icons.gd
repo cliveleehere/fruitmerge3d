@@ -13,10 +13,6 @@ const CAMERA_POSITION := Fruit.PREVIEW_CAMERA_POSITION
 ## Narrower than the panel's view, so the fruit fills the picture (with room
 ## for the pineapple's crown).
 const FOV := 25.0
-## Fruits dropped standing up (FruitData.drop_upright) stand up in their icons
-## too, as they look in the queue and on the drop line.
-## Standing, they are taller than the picture: shrunk to fit, crown and all.
-const STAND_UP_SCALE := 0.72
 
 func _initialize():
 	var view := SubViewport.new()
@@ -47,10 +43,7 @@ func _initialize():
 		if data.mesh == null:
 			continue
 		model.mesh = data.mesh
-		var pose := Fruit.icon_basis_for(data)
-		if data.drop_upright:
-			pose = pose.scaled(Vector3.ONE * STAND_UP_SCALE)
-		model.basis = pose
+		model.basis = Fruit.icon_basis_for(data).scaled(Vector3.ONE * Fruit.icon_scale_for(data))
 		# A few frames, so the new mesh has certainly been drawn.
 		for i in 3:
 			await RenderingServer.frame_post_draw

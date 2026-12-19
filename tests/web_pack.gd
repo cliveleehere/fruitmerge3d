@@ -7,7 +7,7 @@ func _initialize():
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension() in ["gdshader", "gdshaderinc"]:
 				assert(file in ["cursor.gdshader", "store_room.gdshader", "store_floor.gdshader",
-					"ceiling_lights.gdshaderinc"], "Unexpected desktop shader: " + file)
+					"ceiling_lights.gdshaderinc", "shadow_profile.gdshaderinc"], "Unexpected desktop shader: " + file)
 	for shader in ["solid", "ghost", "cart", "drop_shadow"]:
 		assert(load("res://web/render/%s.gdshader" % shader) is Shader)
 	assert(not FileAccess.file_exists("res://web/render/wire_mask.png"))

@@ -11,21 +11,21 @@ const RINGS := 72
 const SEGMENTS := 120          # Fine enough to shape each fruitlet.
 const HALF_WIDTH := 0.42
 const HALF_LENGTH := 0.52
-const FRUITLETS_AROUND := 12
-const FRUITLET_HEIGHT := 0.15
-const FRUITLET_BUMP := 0.022
+const FRUITLETS_AROUND := 8
+const FRUITLET_HEIGHT := 0.215
+const FRUITLET_BUMP := 0.028
 
-const LEAVES := 28
-const LEAF_LENGTH := 0.42
-const LEAF_WIDTH := 0.045
-const CROWN_REACH := 0.36
+const LEAVES := 22
+const LEAF_LENGTH := 0.49
+const LEAF_WIDTH := 0.072
+const CROWN_REACH := 0.415
 
-const GOLD := Color(0.86, 0.62, 0.18)
-const BROWN := Color(0.42, 0.30, 0.10)
-const GREEN_EDGE := Color(0.40, 0.42, 0.12)
+const GOLD := Color(1.0, 0.74, 0.16)
+const BROWN := Color(0.30, 0.17, 0.035)
+const GREEN_EDGE := Color(0.31, 0.34, 0.055)
 const EYE := Color(0.25, 0.15, 0.06)
 const LEAF_DARK := Color(0.16, 0.34, 0.18)
-const LEAF_LIGHT := Color(0.38, 0.58, 0.28)
+const LEAF_LIGHT := Color(0.44, 0.73, 0.17)
 
 const LAY_DOWN := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 const SHIFT := Vector3(0, -CROWN_REACH * 0.5, 0)
@@ -34,6 +34,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_crown(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "pineapple", _sticker_point, Vector2(1.3625, PI / 2))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -59,7 +60,7 @@ func _body_point(phi: float, theta: float) -> Vector3:
 
 func _body_color(phi: float, theta: float) -> Color:
 	var e := _fruitlet(phi, theta)
-	var color := GOLD.lerp(BROWN, smoothstep(0.45, 0.95, e))
+	var color := GOLD.lerp(BROWN, smoothstep(0.52, 0.91, e))
 	color = color.lerp(GREEN_EDGE, smoothstep(0.7, 1.0, e) * (0.3 + 0.4 * smoothstep(0.0, 1.2, PI - phi - 1.2)))
 	return color.lerp(EYE, 1.0 - smoothstep(0.1, 0.22, e))
 
@@ -107,7 +108,7 @@ func _add_body(mesh: ArrayMesh):
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.6
+	mat.roughness = 0.66
 	st.set_material(mat)
 	st.commit(mesh)
 
@@ -130,7 +131,7 @@ func _add_crown(mesh: ArrayMesh):
 			var a := tilt + 0.35 * u * u
 			var dir := Vector3(0, cos(a), 0) + out * sin(a)
 			var center := root + dir * length * u * 0.9
-			var half := LEAF_WIDTH * pow(1.0 - u, 0.8) * (0.7 + 0.3 * (1.0 - t))
+			var half := LEAF_WIDTH * pow(1.0 - u, 0.6) * (0.7 + 0.3 * (1.0 - t))
 			var normal := dir.cross(side).normalized()
 			var lift := normal * half * 0.6
 			var color := LEAF_DARK.lerp(LEAF_LIGHT, smoothstep(0.0, 0.8, u) * 0.7 + 0.3 * t)
@@ -148,3 +149,6 @@ func _add_crown(mesh: ArrayMesh):
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Thin leaves: visible from both sides.
 	st.set_material(mat)
 	st.commit(mesh)
+
+func _sticker_point(phi: float, theta: float) -> Vector3:
+	return _place(_body_point(phi, theta))

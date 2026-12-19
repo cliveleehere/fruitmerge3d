@@ -28,7 +28,6 @@ const VIEW_CAMERA_POSITION := Fruit.PREVIEW_CAMERA_POSITION
 const VIEW_FOV := 30.0
 # Match the framing used by fruit/icons/make_icons.gd.
 const ICON_FOV := 25.0
-const UPRIGHT_ICON_SCALE := 0.72
 
 class Slot:
 	var view: Control
@@ -154,8 +153,7 @@ func _set_fruit(slot: Slot, fruit: FruitData):
 		slot.icon.texture = load("res://fruit/icons/%s.png" % fruit.fruit_name)
 		slot.icon.size = Vector2.ONE * slot_size * fruit_scale
 		slot.icon.position = (slot.view.size - slot.icon.size) * 0.5
-		if fruit.drop_upright:
-			slot.fill *= UPRIGHT_ICON_SCALE
+		slot.fill *= Fruit.icon_scale_for(fruit)
 		return
 	if fruit.mesh:
 		slot.model.mesh = fruit.mesh

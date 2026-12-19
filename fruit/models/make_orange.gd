@@ -14,16 +14,16 @@ const SEGMENTS := 56
 const HALF_HEIGHT := 0.475
 const STEM_ANGLE := 0.22
 const STEM_DEPTH := 0.025
-const NAVEL_ANGLE := 0.16
-const NAVEL_DEPTH := 0.015
+const NAVEL_ANGLE := 0.27
+const NAVEL_DEPTH := 0.043
 
 const PORE_SCALE := 2.5
 const PORE_DEPTH := 0.6
 
-const PEEL := Color(0.98, 0.50, 0.04)
-const PEEL_DEEP := Color(0.93, 0.40, 0.02)
-const PEEL_LIGHT := Color(0.99, 0.62, 0.12)
-const NAVEL_COLOR := Color(0.72, 0.45, 0.12)
+const PEEL := Color(1.0, 0.46, 0.015)
+const PEEL_DEEP := Color(0.88, 0.27, 0.01)
+const PEEL_LIGHT := Color(1.0, 0.76, 0.18)
+const NAVEL_COLOR := Color(0.62, 0.22, 0.03)
 const BUTTON_COLOR := Color(0.38, 0.50, 0.16)
 const STEM_COLOR := Color(0.45, 0.42, 0.20)
 
@@ -31,6 +31,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_button(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "orange", _body_point, Vector2(1.04, 1.75))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -48,9 +49,12 @@ func _body_point(phi: float, theta: float) -> Vector3:
 
 func _body_color(phi: float, theta: float) -> Color:
 	var blotch := 0.5 + 0.5 * sin(2.0 * theta + 3.0 * phi) * sin(3.0 * theta - phi + 1.0)
-	var color := PEEL.lerp(PEEL_DEEP, 0.6 * blotch)
+	var color := PEEL.lerp(PEEL_DEEP, 0.50 * blotch)
+	var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
+	var patch := dir.dot(Vector3(-0.48, 0.32, -0.82).normalized()) + 0.18 * (blotch - 0.5)
+	color = color.lerp(PEEL_LIGHT, 0.69 * smoothstep(0.51, 0.98, patch))
 	var ends := maxf(1.0 - phi / 0.6, 1.0 - (PI - phi) / 0.5)
-	color = color.lerp(PEEL_LIGHT, 0.6 * smoothstep(0.0, 1.0, ends))
+	color = color.lerp(PEEL_LIGHT, 0.45 * smoothstep(0.0, 1.0, ends))
 	if PI - phi < NAVEL_ANGLE * 0.6:
 		color = NAVEL_COLOR
 	return color
@@ -81,7 +85,7 @@ func _peel_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.42
+	mat.roughness = 0.52
 	mat.normal_enabled = true
 	mat.normal_texture = pores
 	mat.normal_scale = PORE_DEPTH
@@ -128,8 +132,8 @@ func _add_button(mesh: ArrayMesh):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var top_y := _body_point(0.0, 0.0).y
 	var points := 5
-	var outer := 0.075
-	var inner := 0.04
+	var outer := 0.1
+	var inner := 0.052
 	var center := Vector3(0, top_y + 0.012, 0)
 	st.set_color(BUTTON_COLOR)
 	for k in points * 2:

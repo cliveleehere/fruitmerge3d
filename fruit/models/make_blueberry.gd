@@ -10,14 +10,14 @@ const OUT := "res://fruit/models/blueberry.tres"
 const RINGS := 28
 const SEGMENTS := 40
 const HALF_HEIGHT := 0.45
-const CRATER_ANGLE := 0.42
+const CRATER_ANGLE := 0.49
 const CRATER_DEPTH := 0.08
 const SEPALS := 5
 
-const SKIN := Color(0.16, 0.20, 0.46)
-const BLOOM := Color(0.36, 0.42, 0.62)
+const SKIN := Color(0.10, 0.15, 0.44)
+const BLOOM := Color(0.54, 0.68, 0.95)
 const CRATER := Color(0.13, 0.10, 0.22)
-const SEPAL_COLOR := Color(0.20, 0.14, 0.24)
+const SEPAL_COLOR := Color(0.40, 0.43, 0.78)
 
 func _init():
 	var mesh := ArrayMesh.new()
@@ -42,7 +42,10 @@ func _body_point(phi: float, theta: float) -> Vector3:
 	return Vector3(p.x * wobble * cos(theta), y, p.x * wobble * sin(theta))
 
 func _body_color(phi: float, theta: float) -> Color:
-	var color := SKIN.lerp(BLOOM, 0.35 + 0.25 * sin(7.0 * theta + 4.0 * phi) * sin(phi))
+	var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
+	var dust := sin(7.0 * theta + 4.0 * phi) * sin(phi)
+	var patch := dir.dot(Vector3(-0.8, 0.4, 0.45).normalized()) + 0.09 * dust
+	var color := SKIN.lerp(BLOOM, 0.18 + 0.09 * dust + 0.7 * smoothstep(0.55, 1.0, patch))
 	if phi < CRATER_ANGLE:
 		color = CRATER.lerp(color, smoothstep(0.45, 1.0, phi / CRATER_ANGLE))
 	return color
@@ -85,7 +88,7 @@ func _add_body(mesh: ArrayMesh):
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.5
+	mat.roughness = 0.6
 	# A soft glow at grazing angles reads as the berry's powdery bloom.
 	mat.rim_enabled = true
 	mat.rim = 0.35
@@ -107,7 +110,7 @@ func _add_crown(mesh: ArrayMesh):
 		var base_l := Vector3(rim_r * cos(theta - half_width), rim_y, rim_r * sin(theta - half_width))
 		var base_r := Vector3(rim_r * cos(theta + half_width), rim_y, rim_r * sin(theta + half_width))
 		var mid := dir * rim_r * 1.02 + Vector3(0, rim_y + 0.015, 0)
-		var tip := dir * rim_r * 1.1 + side * 0.01 + Vector3(0, rim_y + 0.1, 0)
+		var tip := dir * rim_r * 1.36 + side * 0.015 + Vector3(0, rim_y + 0.09, 0)
 		st.set_color(SEPAL_COLOR)
 		for tri in [[base_l, mid, tip], [mid, base_r, tip]]:
 			for v in tri:

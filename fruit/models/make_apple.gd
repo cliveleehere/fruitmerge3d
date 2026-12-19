@@ -4,23 +4,23 @@ extends SceneTree
 
 const OUT := "res://fruit/models/apple.tres"
 
-const RINGS := 44
-const SEGMENTS := 60
-const HALF_HEIGHT := 0.46
-const TAPER := 0.12
+const RINGS := 72
+const SEGMENTS := 110
+const HALF_HEIGHT := 0.477
+const TAPER := 0.066
 const LOBES := 5
-const LOBE_DEPTH := 0.025
+const LOBE_DEPTH := 0.006
 const HOLLOW_ANGLE := 0.5
-const HOLLOW_DEPTH := 0.13
+const HOLLOW_DEPTH := 0.145
 const DIMPLE_ANGLE := 0.4
-const DIMPLE_DEPTH := 0.05
-const STEM_LENGTH := 0.17
-const STEM_RADIUS := 0.017
+const DIMPLE_DEPTH := 0.053
+const STEM_LENGTH := 0.225
+const STEM_RADIUS := 0.021
 
-const RED := Color(0.78, 0.08, 0.09)
-const RED_DEEP := Color(0.55, 0.03, 0.07)
-const STREAK := Color(0.90, 0.28, 0.18)
-const GREEN := Color(0.86, 0.82, 0.32)
+const RED := Color(0.79, 0.044, 0.076)
+const RED_DEEP := Color(0.51, 0.01, 0.042)
+const STREAK := Color(1.0, 0.32, 0.16)
+const GREEN := Color(0.97, 0.73, 0.22)
 const CALYX_COLOR := Color(0.30, 0.20, 0.12)
 const STEM_COLOR := Color(0.36, 0.24, 0.13)
 
@@ -34,34 +34,38 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_stem_and_calyx(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "apple", _body_point, Vector2(1.24, 1.86))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
 func _body_point(phi: float, theta: float) -> Vector3:
-	var radius := 0.5 * sin(phi)
-	var y := HALF_HEIGHT * cos(phi)
-	var lower := smoothstep(PI * 0.45, PI, phi)
-	radius *= 1.0 - TAPER * lower
-	radius *= 1.0 + LOBE_DEPTH / 0.5 * cos(LOBES * theta) * smoothstep(1.5, 2.6, phi)
-	if phi < HOLLOW_ANGLE:
-		y -= HOLLOW_DEPTH * smoothstep(0.0, 1.0, 1.0 - phi / HOLLOW_ANGLE)
-	if PI - phi < DIMPLE_ANGLE:
-		y += DIMPLE_DEPTH * smoothstep(0.0, 1.0, 1.0 - (PI - phi) / DIMPLE_ANGLE)
-	radius *= 1.0 + 0.01 * sin(3.0 * theta + 2.0 * phi + 0.5) + 0.006 * sin(7.0 * theta - phi)
-	return Vector3(radius * cos(theta), y, radius * sin(theta))
+	var lat := cos(phi)
+	var belt := sin(phi)
+	var lobe := cos(LOBES * theta + 0.28 * lat + 0.19 * sin(2.0 * theta))
+	var rib := lobe + 0.3 * sin(theta - 0.3)
+	var radius := 0.51 * belt * (1.0 + TAPER * lat + 0.035 * lat * lat)
+	radius *= 1.0 + 0.006 * sin(3.0 * theta + phi) + 0.008 * lat * lat * rib
+	var y := HALF_HEIGHT * lat * (1.0 + 0.044 * belt * belt)
+	y -= HOLLOW_DEPTH * exp(-pow(phi / (HOLLOW_ANGLE * 0.62), 2.0))
+	y += DIMPLE_DEPTH * exp(-pow((PI - phi) / (DIMPLE_ANGLE * 0.68), 2.0))
+	y += LOBE_DEPTH * rib * lat * belt * 1.05 * (1.0 + 0.38 * maxf(-lat, 0.0))
+	y += 0.008 * cos(theta + 0.38) * belt
+	return Vector3(radius * cos(theta) + 0.007 * belt * belt, y, radius * sin(theta))
 
 func _body_color(phi: float, theta: float) -> Color:
 	var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
 	var sun := dir.dot(SUN_DIR.normalized())
-	var patch := 0.3 * _noise.get_noise_3dv(dir * 2.0)
-	var color := GREEN.lerp(RED, smoothstep(-0.75, -0.1, sun + patch))
+	var patch := 0.18 * _noise.get_noise_3dv(dir * 3.0)
+	var color := GREEN.lerp(RED, smoothstep(-1.26, -0.56, sun + patch))
 	color = color.lerp(RED_DEEP, smoothstep(0.1, 0.9, sun + patch) * 0.7)
-	var around := Vector3(cos(theta) * 6.0, sin(theta) * 6.0, phi * 0.7)
+	var around := Vector3(cos(theta) * 8.0, sin(theta) * 8.0, phi * 0.8)
 	var streak := _noise.get_noise_3dv(around + Vector3(0, 0, 20))
-	var red_amount := smoothstep(-0.6, -0.1, sun + patch)
-	color = color.lerp(STREAK, smoothstep(0.1, 0.5, streak) * 0.45 * red_amount)
+	var red_amount := smoothstep(-0.92, -0.37, sun + patch) * sin(phi)
+	color = color.lerp(STREAK, smoothstep(0.04, 0.44, streak) * 0.39 * red_amount)
+	var speck := _noise.get_noise_3dv(dir * 85.0)
+	color = color.lerp(Color(1.0, 0.80, 0.49), 0.56 * smoothstep(0.56, 0.87, speck))
 	var hidden := maxf(1.0 - phi / (HOLLOW_ANGLE * 1.1), 1.0 - (PI - phi) / (DIMPLE_ANGLE * 0.9))
-	return color.lerp(GREEN, 0.8 * smoothstep(0.0, 1.0, hidden))
+	return color.lerp(GREEN, 0.7 * smoothstep(0.0, 1.0, hidden))
 
 ## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
@@ -105,7 +109,7 @@ func _add_body(mesh: ArrayMesh):
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.25
+	mat.roughness = 0.405
 	st.set_material(mat)
 	st.commit(mesh)
 
@@ -119,7 +123,7 @@ func _add_stem_and_calyx(mesh: ArrayMesh):
 	var rings := []
 	for s in steps + 1:
 		var t := float(s) / steps
-		var center := base + Vector3(0.035 * t * t, STEM_LENGTH * t, 0.012 * t * t)
+		var center := base + Vector3(0.112 * t * t - 0.036 * sin(t * PI), STEM_LENGTH * t, 0.025 * t)
 		var r := STEM_RADIUS * (1.0 - 0.25 * t) * (1.0 + 0.5 * (1.0 - smoothstep(0.0, 0.2, t)))
 		var ring := []
 		for i in segs:
@@ -152,6 +156,5 @@ func _add_stem_and_calyx(mesh: ArrayMesh):
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.8
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	st.set_material(mat)
 	st.commit(mesh)

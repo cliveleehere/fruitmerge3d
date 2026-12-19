@@ -7,12 +7,12 @@ const OUT := "res://fruit/models/peach.tres"
 const RINGS := 44
 const SEGMENTS := 64
 const HALF_HEIGHT := 0.47
-const CREASE_DEPTH := 0.035
-const CREASE_WIDTH := 0.22
+const CREASE_DEPTH := 0.065
+const CREASE_WIDTH := 0.39
 const CHEEK := 0.025
 const STEM_ANGLE := 0.3
 const STEM_DEPTH := 0.06
-const TIP := 0.02
+const TIP := 0.075
 const LEAF_LENGTH := 0.34
 const LEAF_WIDTH := 0.085
 
@@ -33,6 +33,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_stem_and_leaf(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "peach", _body_point, Vector2(1.20, 0.92))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -49,7 +50,7 @@ func _body_point(phi: float, theta: float) -> Vector3:
 	radius *= 1.0 + CHEEK / 0.5 * pow(sin(d), 2.0) * along
 	if phi < STEM_ANGLE:
 		y -= STEM_DEPTH * smoothstep(0.0, 1.0, 1.0 - phi / STEM_ANGLE)
-	y -= TIP * exp(-pow((PI - phi) / 0.25, 2.0))
+	y -= TIP * exp(-pow((PI - phi) / 0.38, 1.42))
 	radius *= 1.0 + 0.012 * sin(3.0 * theta + 2.0 * phi + 1.0) + 0.008 * sin(5.0 * theta - phi)
 	return Vector3(radius * cos(theta), y, radius * sin(theta))
 

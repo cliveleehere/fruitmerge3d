@@ -18,6 +18,10 @@ func _initialize():
 		for side in field._sides:
 			assert(side.alpha == 1.0)
 		var cursor = game.get_node("Cursor")
+		if platform.begins_with("web"):
+			# Exercise the shader normally substituted by the web export plugin.
+			cursor._shadow_material.shader = preload("res://web/render/drop_shadow.gdshader")
+			cursor._shadow_material.set_shader_parameter("profiles", preload("res://cursor/shadow_profiles.tres"))
 		if icons:
 			assert(panel.find_children("*", "SubViewport", true, false).is_empty())
 			assert(not panel.is_processing())
@@ -116,14 +120,24 @@ func _check_custom_shadows(cursor):
 		cursor.next_fruit = fruit
 		cursor._update_ghost()
 		await RenderingServer.frame_post_draw
-		var radii: Vector2 = material.get_shader_parameter("radii")
-		assert(radii.y > 0.0)
-		assert((radii.x > radii.y) == (fruit.fruit_name == "lemon"))
+		var shadow_scale: float = material.get_shader_parameter("scale")
 		var shape: int = material.get_shader_parameter("shape")
 		if fruit.fruit_name == "blueberry":
 			assert(shape == cursor.ShadowShape.ROUND)
+			assert(is_equal_approx(shadow_scale, Fruit.drop_half_width_for(fruit)))
 			continue
 		assert(shape == cursor.ShadowShape[fruit.fruit_name.to_upper()])
+		assert(is_equal_approx(shadow_scale, Fruit.diameter_for(fruit)))
+		var profiles: Texture2D = material.get_shader_parameter("profiles")
+		var image := profiles.get_image()
+		var widest := 0.0
+		var narrowest := 1.0
+		for x in image.get_width():
+			var radius := image.get_pixel(x, shape-1).r
+			widest = maxf(widest, radius)
+			narrowest = minf(narrowest, radius)
+		assert(narrowest > 0.4 and widest - narrowest > 0.08)
+		assert((widest > 0.7) == (fruit.fruit_name == "lemon"))
 		var start: Vector2 = material.get_shader_parameter("heading")
 		for i in 12:
 			await RenderingServer.frame_post_draw
@@ -136,7 +150,8 @@ func _check_custom_shadows(cursor):
 		var dropped: Fruit = cursor._falling.keys().back()
 		var falling: ShaderMaterial = cursor._falling[dropped].material_override
 		assert(falling.get_shader_parameter("shape") == shape)
-		assert(radii.is_equal_approx(falling.get_shader_parameter("radii")))
+		assert(is_equal_approx(shadow_scale, falling.get_shader_parameter("scale")))
+		assert(falling.get_shader_parameter("profiles") == profiles)
 		assert(axis.is_equal_approx(falling.get_shader_parameter("heading")))
 		dropped.rotate_y(PI / 4)
 		cursor._update_falling_shadows()

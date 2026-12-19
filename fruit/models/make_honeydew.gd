@@ -11,14 +11,14 @@ const SCAR_ANGLE := 0.16
 const SCAR_DEPTH := 0.02
 const SPOT_ANGLE := 0.1
 
-const GREEN := Color(0.78, 0.86, 0.56)
-const GREEN_DEEP := Color(0.66, 0.78, 0.44)
-const CREAM := Color(0.93, 0.90, 0.66)
+const GREEN := Color(0.69, 0.92, 0.68)
+const GREEN_DEEP := Color(0.39, 0.75, 0.49)
+const CREAM := Color(1.0, 0.94, 0.65)
 const SCAR := Color(0.62, 0.56, 0.34)
 const SPOT := Color(0.58, 0.55, 0.36)
 const STEM_COLOR := Color(0.52, 0.46, 0.26)
 
-const RIPE_DIR := Vector3(-0.7, 0.2, -0.7)
+const RIPE_DIR := Vector3(-0.48, 0.27, -0.84)
 
 var _noise := FastNoiseLite.new()
 
@@ -28,6 +28,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_stem(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "honeydew", _body_point, Vector2(1.04, 1.75))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -46,7 +47,7 @@ func _body_color(phi: float, theta: float) -> Color:
 	var blotch := _noise.get_noise_3dv(dir * 3.0 + Vector3(50, 0, 0))
 	var color := GREEN.lerp(GREEN_DEEP, smoothstep(-0.1, 0.6, blotch) * 0.6)
 	var ripe := dir.dot(RIPE_DIR.normalized()) + 0.3 * _noise.get_noise_3dv(dir * 2.0 + Vector3(0, 70, 0))
-	color = color.lerp(CREAM, smoothstep(-0.1, 0.8, ripe) * 0.85)
+	color = color.lerp(CREAM, smoothstep(0.33, 0.78, ripe))
 	color = color.lerp(SCAR, 1.0 - smoothstep(SCAR_ANGLE * 0.5, SCAR_ANGLE * 1.1, phi))
 	return color.lerp(SPOT, 1.0 - smoothstep(SPOT_ANGLE * 0.6, SPOT_ANGLE * 1.2, PI - phi))
 
@@ -78,7 +79,7 @@ func _skin_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.5
+	mat.roughness = 0.59
 	mat.normal_enabled = true
 	mat.normal_texture = bumps
 	mat.normal_scale = 0.2

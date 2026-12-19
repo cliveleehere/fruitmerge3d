@@ -282,6 +282,18 @@ static func drop_tilt_for(fruit_data: FruitData) -> float:
 static func drop_basis_for(fruit_data: FruitData) -> Basis:
 	return Basis(Vector3.BACK, drop_tilt_for(fruit_data))
 
+## Shared by the icon renderer and the flight out of the queue so the fruit
+## starts at its pictured size, including room for tips and leaves.
+static func icon_scale_for(fruit_data: FruitData) -> float:
+	if fruit_data.drop_upright:
+		return 0.72
+	match fruit_data.fruit_name:
+		"lemon":
+			return 0.78
+		"strawberry":
+			return 0.93
+	return 1.0
+
 static func icon_basis_for(fruit_data: FruitData) -> Basis:
 	var pose := Basis(Vector3.UP, ICON_TURN) * drop_basis_for(fruit_data)
 	if fruit_data.fruit_name == "coconut" and not fruit_data.drop_upright:

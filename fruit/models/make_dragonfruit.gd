@@ -14,15 +14,15 @@ const HALF_LENGTH := 0.58
 const BLUNT := 0.1
 
 const BRACTS := 34
-const BRACT_LENGTH := 0.26
-const BRACT_WIDTH := 0.2
-const BRACT_CURL := 0.25
+const BRACT_LENGTH := 0.28
+const BRACT_WIDTH := 0.255
+const BRACT_CURL := 0.28
 const CROWN := 5
 
 const SKIN := Color(0.86, 0.10, 0.42)
 const SKIN_DARK := Color(0.66, 0.05, 0.30)
 const BRACT_BASE := Color(0.88, 0.16, 0.45)
-const BRACT_TIP := Color(0.55, 0.78, 0.22)
+const BRACT_TIP := Color(0.58, 0.94, 0.11)
 
 const LAY_DOWN := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 
@@ -34,6 +34,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_bracts(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "dragonfruit", _sticker_point, Vector2(1.16, 2.02))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -90,7 +91,7 @@ func _add_body(mesh: ArrayMesh):
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.4
+	mat.roughness = 0.49
 	st.set_material(mat)
 	st.commit(mesh)
 
@@ -124,10 +125,10 @@ func _add_bract(st: SurfaceTool, phi: float, theta: float, length: float, width:
 	var rows := []
 	for s in steps + 1:
 		var u := float(s) / steps
-		var half := width * 0.5 * pow(1.0 - u, 0.7)
+		var half := width * 0.5 * pow(1.0 - u, 0.56)
 		var center := root + up * length * u + normal * (-0.008 + 0.02 * u + length * BRACT_CURL * u * u)  # Grows out of the skin.
 		var fold := normal * 0.012 * (1.0 - u)
-		var color := BRACT_BASE.lerp(BRACT_TIP, smoothstep(0.2, 0.85, u))
+		var color := BRACT_BASE.lerp(BRACT_TIP, smoothstep(0.18, 0.66, u))
 		rows.append([center - side * half, center + fold, center + side * half, color])
 	for s in steps:
 		var a: Array = rows[s]
@@ -149,3 +150,6 @@ func _tri_colored(st: SurfaceTool, points: Array, colors: Array, outward: Vector
 	for k in order:
 		st.set_color(colors[k])
 		st.add_vertex(LAY_DOWN * (points[k] as Vector3))
+
+func _sticker_point(phi: float, theta: float) -> Vector3:
+	return LAY_DOWN * _body_point(phi, theta)

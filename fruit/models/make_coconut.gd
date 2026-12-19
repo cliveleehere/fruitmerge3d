@@ -13,12 +13,12 @@ const HALF_HEIGHT := 0.5
 const POINT := 0.06
 const RIDGES := 3
 const RIDGE_HEIGHT := 0.025
-const EYE_ANGLE := 0.2
-const EYE_RADIUS := 0.045
+const EYE_ANGLE := 0.31
+const EYE_RADIUS := 0.077
 
 const BROWN := Color(0.40, 0.25, 0.13)
 const BROWN_DARK := Color(0.24, 0.14, 0.07)
-const FIBRE := Color(0.62, 0.46, 0.30)
+const FIBRE := Color(0.78, 0.57, 0.33)
 const EYE_COLOR := Color(0.08, 0.05, 0.03)
 const EYE_RIM := Color(0.20, 0.12, 0.06)
 
@@ -30,6 +30,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_eyes(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "coconut", _body_point, Vector2(1.10, 1.82))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -45,10 +46,11 @@ func _body_point(phi: float, theta: float) -> Vector3:
 
 func _body_color(phi: float, theta: float) -> Color:
 	var around := Vector3(cos(theta) * 28.0, sin(theta) * 28.0, phi * 1.5)
-	var fibre := _noise.get_noise_3dv(around)
+	var grain := _noise.get_noise_3d(cos(theta) * 4.5, sin(theta) * 4.5, phi * 0.65)
+	var fibre := 0.72 * grain + 0.28 * _noise.get_noise_3dv(around)
 	var patch := _noise.get_noise_3d(cos(theta) * 2.0 + 30.0, sin(theta) * 2.0, phi * 2.0)
 	var color := BROWN.lerp(BROWN_DARK, smoothstep(-0.3, 0.5, patch) * 0.7)
-	color = color.lerp(FIBRE, smoothstep(0.1, 0.55, fibre) * 0.75)
+	color = color.lerp(FIBRE, smoothstep(0.02, 0.4, fibre) * 0.92 * sin(phi))
 	return color.lerp(BROWN_DARK, smoothstep(-0.2, -0.6, fibre) * 0.5)
 
 ## Godot's front faces are clockwise from outside.

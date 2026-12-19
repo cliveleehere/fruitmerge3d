@@ -9,18 +9,18 @@ const OUT := "res://fruit/models/lemon.tres"
 
 const RINGS := 48
 const SEGMENTS := 48
-const HALF_WIDTH := 0.46
-const HALF_LENGTH := 0.6
-const STEM_TIP := 0.07
-const BLOSSOM_TIP := 0.1
-const TIP_SPREAD := 0.28
+const HALF_WIDTH := 0.445
+const HALF_LENGTH := 0.635
+const STEM_TIP := 0.095
+const BLOSSOM_TIP := 0.125
+const TIP_SPREAD := 0.25
 
 const PORE_SCALE := 3.2
 const PORE_DEPTH := 0.5
 
 const PEEL := Color(0.98, 0.84, 0.10)
 const PEEL_DEEP := Color(0.95, 0.76, 0.06)
-const PEEL_GREEN := Color(0.80, 0.80, 0.16)
+const PEEL_GREEN := Color(0.54, 0.76, 0.055)
 const BUTTON_COLOR := Color(0.42, 0.48, 0.16)
 const STEM_COLOR := Color(0.48, 0.42, 0.20)
 
@@ -30,6 +30,7 @@ func _init():
 	var mesh := ArrayMesh.new()
 	_add_body(mesh)
 	_add_button(mesh)
+	preload("res://fruit/models/produce_sticker.gd").add(mesh, "lemon", _sticker_point, Vector2(1.68, 2.13))
 	print("saved %s: %s" % [OUT, error_string(ResourceSaver.save(mesh, OUT))])
 	quit()
 
@@ -44,9 +45,12 @@ func _body_point(phi: float, theta: float) -> Vector3:
 
 func _body_color(phi: float, theta: float) -> Color:
 	var blotch := 0.5 + 0.5 * sin(2.0 * theta + 3.0 * phi) * sin(3.0 * theta - phi + 1.0)
-	var color := PEEL.lerp(PEEL_DEEP, 0.5 * blotch)
+	var color := PEEL.lerp(PEEL_DEEP, 0.40 * blotch)
 	var ends := maxf(1.0 - phi / 0.5, 1.0 - (PI - phi) / 0.45)
-	return color.lerp(PEEL_GREEN, 0.7 * smoothstep(0.0, 1.0, ends))
+	var dir := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta))
+	var shoulder := dir.dot(Vector3(-0.56, 0.74, 0.38).normalized()) + 0.1 * (blotch - 0.5)
+	var green := maxf(0.72 * smoothstep(0.0, 1.0, ends), smoothstep(0.67, 0.97, shoulder))
+	return color.lerp(PEEL_GREEN, 0.66 * green)
 
 ## Godot's front faces are clockwise from outside.
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3):
@@ -74,7 +78,7 @@ func _peel_material() -> StandardMaterial3D:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.38
+	mat.roughness = 0.49
 	mat.normal_enabled = true
 	mat.normal_texture = pores
 	mat.normal_scale = PORE_DEPTH
@@ -167,3 +171,6 @@ func _surface_y(r: float) -> float:
 		else:
 			hi = mid
 	return _body_point(lo, 0.0).y
+
+func _sticker_point(phi: float, theta: float) -> Vector3:
+	return LAY_DOWN * _body_point(phi, theta)
