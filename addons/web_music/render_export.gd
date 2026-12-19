@@ -3,6 +3,7 @@ extends EditorExportPlugin
 ## Bake static geometry in exported copies. Only Web replaces lights and materials.
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
+const STRAWBERRY := WEB + "strawberry.res"
 const DESKTOP_SHADERS := [
 	"res://cursor/drop_shadow.gdshader",
 	"res://level/cart_side.gdshader", "res://level/cart_frame.gdshader",
@@ -27,6 +28,8 @@ func _begin_customize_resources(_platform: EditorExportPlatform, features: Packe
 func _get_customization_configuration_hash() -> int:
 	# Godot caches customized scenes even when a builder's source changes.
 	var inputs := "web" if _web else "desktop"
+	if _web:
+		inputs += FileAccess.get_md5(STRAWBERRY)
 	for path in [get_script().resource_path, "res://level/play_field.gd", "res://level.tscn",
 			"res://level/supermarket.gd", "res://game/fruity_text.gd",
 			"res://game/confetti.gd", "res://cursor/cursor.gd", "res://fruit/ghost_materials.gd"]:
@@ -122,18 +125,25 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 	if not _web:
 		model.set_meta(&"ghost_materials", GhostMaterials.build(model))
 		return model
+	if path == "res://fruit/models/strawberry.tres":
+		model = load(STRAWBERRY).duplicate()
 	var ghosts: Array[ShaderMaterial] = []
 	for i in model.get_surface_count():
 		var source := model.surface_get_material(i) as BaseMaterial3D
 		var material := ShaderMaterial.new()
-		material.shader = load(WEB + "solid.gdshader")
+		var textured := source != null and source.albedo_texture != null
+		material.shader = load(WEB + ("skin.gdshader" if textured else "solid.gdshader"))
+		if textured:
+			material.set_shader_parameter("skin", source.albedo_texture)
 		if source:
 			material.set_shader_parameter("gloss", 1.0 - source.roughness)
 			material.set_shader_parameter("albedo", source.albedo_color)
 		model.surface_set_material(i, material)
 		if not path.ends_with("_lowpoly.tres"):
 			var ghost := material.duplicate() as ShaderMaterial
-			ghost.shader = load(WEB + "ghost.gdshader")
+			ghost.shader = load(WEB + ("skin_ghost.gdshader" if textured else "ghost.gdshader"))
+			if textured:
+				ghost.set_shader_parameter("skin", source.albedo_texture)
 			ghost.render_priority = PlayField.WEB_OUTLINE_PRIORITY + 1 + i
 			ghosts.append(ghost)
 	if not ghosts.is_empty():
@@ -141,6 +151,10 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 	return model
 
 func _export_file(path: String, _type: String, features: PackedStringArray):
+	# The custom mesh is already embedded at the catalog path.
+	if path == STRAWBERRY:
+		skip()
+		return
 	if features.has("web"):
 		if path in DESKTOP_SHADERS:
 			skip()

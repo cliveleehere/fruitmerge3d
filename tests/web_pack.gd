@@ -68,6 +68,16 @@ func _initialize():
 		for surface in fruit.mesh.get_surface_count():
 			var material = fruit.mesh.surface_get_material(surface)
 			assert(material is ShaderMaterial)
+			if fruit.fruit_name == "strawberry" and surface == 0:
+				assert(fruit.mesh.get_surface_count() == 2)
+				assert(fruit.mesh.surface_get_array_index_len(0) == 660 * 3)
+				assert(fruit.mesh.surface_get_array_len(1) == 136 * 3)
+				assert(material.shader.resource_path == "res://web/render/skin.gdshader")
+				assert(ghosts[surface].shader.resource_path == "res://web/render/skin_ghost.gdshader")
+				var skin: Texture2D = material.get_shader_parameter("skin")
+				assert(skin.get_size() == Vector2(256, 256) and skin.get_image().has_mipmaps())
+				assert(ghosts[surface].get_shader_parameter("skin") == skin)
+				continue
 			assert(material.shader.resource_path == "res://web/render/solid.gdshader")
 			assert(ghosts[surface].shader.resource_path == "res://web/render/ghost.gdshader")
 			assert(ghosts[surface].get_shader_parameter("gloss") == material.get_shader_parameter("gloss"))
