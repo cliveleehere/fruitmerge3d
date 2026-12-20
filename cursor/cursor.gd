@@ -39,6 +39,8 @@ const SHADOW_SHAPES := {
 
 @onready var camera: Camera3D = get_viewport().get_camera_3d()
 @onready var _line: MeshInstance3D = $MeshInstance3D
+@onready var _dashes := _line.get_active_material(0) as ShaderMaterial
+var _dash_time := 0.0
 
 ## Chosen in advance so the line can be kept far enough from the walls for
 ## this fruit to fit exactly under it.
@@ -423,8 +425,12 @@ func _update_reach(delta: float):
 
 func _process(delta):
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-	if _ghost.visible:
-		_spin_ghost(delta)
+	# A camera gesture cancels aim until the last finger lifts.
+	if _touches.is_empty() or _aim_touch != -1:
+		_dash_time += delta
+		_dashes.set_shader_parameter("dash_time", _dash_time)
+		if _ghost.visible:
+			_spin_ghost(delta)
 
 	if _mouse_moved:
 		_mouse_moved = false

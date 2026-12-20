@@ -4,6 +4,7 @@ uniform vec4 line_color : source_color = vec4(0.2, 0.8, 1.0, 1.0);
 uniform float dash_spacing = 0.2;
 uniform float dash_length = 0.5;
 uniform float speed = 1.0;
+uniform float dash_time = 0.0;
 
 varying vec3 world_pos;
 
@@ -12,7 +13,7 @@ void vertex() {
 }
 
 float pattern_at(float y) {
-	return y / dash_spacing + TIME * speed;
+	return y / dash_spacing + dash_time * speed;
 }
 
 void fragment() {

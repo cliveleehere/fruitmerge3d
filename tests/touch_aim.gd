@@ -34,11 +34,20 @@ func _initialize():
 	for first in [0, 1]:
 		var before: Vector3 = camera.position
 		_touch(0, start, true)
+		cursor._process(0.05)
+		var pose: Basis = cursor._ghost.basis
+		var time: float = cursor._dashes.get_shader_parameter("dash_time")
 		_touch(1, start + Vector2(140, 0), true)
 		_drag(1, start + Vector2(220, -50))
+		cursor._process(0.05)
+		assert(cursor._ghost.basis == pose and cursor._dashes.get_shader_parameter("dash_time") == time)
 		_touch(first, start, false)
 		_drag(1 - first, start + Vector2(5, 10))
+		cursor._process(0.05)
+		assert(cursor._ghost.basis == pose and cursor._dashes.get_shader_parameter("dash_time") == time)
 		_touch(1 - first, start, false)
+		cursor._process(0.05)
+		assert(cursor._ghost.basis != pose and cursor._dashes.get_shader_parameter("dash_time") > time)
 		assert(camera.position != before)
 		assert(cursor.drop_count == 0 and cursor.position == Vector3.ZERO)
 		_touch(0, start, true)
