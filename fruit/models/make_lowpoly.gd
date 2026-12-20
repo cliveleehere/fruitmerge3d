@@ -29,10 +29,12 @@ func _build(data: FruitData) -> ArrayMesh:
 	var image: Image = model.surface_get_material(0).albedo_texture.get_image()
 	if image.is_compressed():
 		image.decompress()
-	image.resize(32, 16, Image.INTERPOLATE_LANCZOS)
 	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
 	var generator: Script = load("res://fruit/models/make_%s.gd" % key)
 	var constants := generator.get_script_constant_map()
+	if constants.has("BODY_RECT"):
+		image = image.get_region(constants.BODY_RECT)
+	image.resize(32, 16, Image.INTERPOLATE_LANCZOS)
 	var rows: int = constants.RINGS
 	var cols: int = constants.SEGMENTS
 	assert(positions.size() == (rows + 1) * (cols + 1))

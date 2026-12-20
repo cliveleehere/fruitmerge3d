@@ -158,7 +158,16 @@ func _check_custom_shadows(cursor):
 			var radius := image.get_pixel(x, shape-1).r
 			widest = maxf(widest, radius)
 			narrowest = minf(narrowest, radius)
-		assert(narrowest > 0.4 and widest - narrowest > 0.08)
+		assert(widest - narrowest > 0.08)
+		if fruit.fruit_name == "peach":
+			# The deeper crease faces +X. Check its radius to within two L8 steps.
+			assert(absf(narrowest - 0.388) < 2.0 / 255.0)
+			assert(absf(image.get_pixel(0, shape-1).r - narrowest) < 2.0 / 255.0)
+			var body := ArrayMesh.new()
+			body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fruit.mesh.surface_get_arrays(0))
+			assert(fruit.hull.points == Fruit.make_hull(body).points)
+		else:
+			assert(narrowest > 0.4)
 		assert((widest > 0.7) == (fruit.fruit_name == "lemon"))
 		var start: Vector2 = material.get_shader_parameter("heading")
 		for i in 12:

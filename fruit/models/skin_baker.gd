@@ -51,7 +51,8 @@ static func _stamp(image: Image, key: String, point: Callable, anchor: Vector2):
 					sum += sample
 			image.set_pixel(posmod(x, size.x), y, sum / 9.0)
 
-static func body(key: String, image: Image, point: Callable, rings: int, segments: int, roughness: float, normal_map: Texture2D = null) -> ArrayMesh:
+static func body(key: String, image: Image, point: Callable, rings: int, segments: int, roughness: float,
+		normal_map: Texture2D = null, region := Rect2(0, 0, 1, 1)) -> ArrayMesh:
 	var path := "res://fruit/skins/%s.png" % key
 	var err := image.save_png(path)
 	if err != OK:
@@ -79,7 +80,7 @@ static func body(key: String, image: Image, point: Callable, rings: int, segment
 				var dv: Vector3 = point.call(phi + 0.001, theta) - point.call(phi - 0.001, theta)
 				n = du.cross(dv).normalized()
 			st.set_normal(n)
-			st.set_uv(Vector2(float(i) / segments, float(j) / rings))
+			st.set_uv(region.position + region.size * Vector2(float(i) / segments, float(j) / rings))
 			st.add_vertex(pos)
 	for j in rings:
 		for i in segments:

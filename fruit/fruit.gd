@@ -254,6 +254,11 @@ const HULL_SAMPLES := 1024
 ## Sample the outer surface in nearly uniform directions, then fill the
 ## largest remaining gap between the mesh and the hull at each step.
 static func make_hull(model: Mesh) -> ConvexPolygonShape3D:
+	# Decorative surfaces (e.g. peach leaves) must not support other fruit.
+	if model.get_meta(&"body_only_hull", false):
+		var body := ArrayMesh.new()
+		body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, model.surface_get_arrays(0))
+		model = body
 	var hull := model.create_convex_shape(true, false)
 	var vertices := hull.points
 	if vertices.size() <= HULL_POINT_LIMIT:
