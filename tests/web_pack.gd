@@ -7,7 +7,7 @@ func _initialize():
 	for path in ["res://level", "res://cursor"]:
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension() in ["gdshader", "gdshaderinc"]:
-				assert(file in ["cursor.gdshader", "store_room.gdshader", "store_floor.gdshader",
+				assert(file in ["dashes.gdshaderinc", "store_room.gdshader", "store_floor.gdshader",
 					"ceiling_lights.gdshaderinc", "shadow_profile.gdshaderinc"], "Unexpected desktop shader: " + file)
 	for shader in ["solid", "ghost", "cart", "drop_shadow"]:
 		assert(load("res://web/render/%s.gdshader" % shader) is Shader)
@@ -17,6 +17,9 @@ func _initialize():
 	for i in state.get_node_count():
 		assert(state.get_node_type(i) != &"DirectionalLight3D")
 	var scene := game.instantiate()
+	var line := scene.get_node("Cursor/MeshInstance3D") as MeshInstance3D
+	var dashes := line.get_active_material(0) as ShaderMaterial
+	assert(dashes.shader.resource_path == "res://web/render/cursor.gdshader")
 	var field := scene.get_node("level-scene") as PlayField
 	var parts := field.get_node("Cart").get_children()
 	assert(parts.size() > 0 and parts.size() < 30)

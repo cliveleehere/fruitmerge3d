@@ -3,7 +3,7 @@ extends EditorExportPlugin
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
 const DESKTOP_SHADERS := [
-	"res://cursor/drop_shadow.gdshader",
+	"res://cursor/cursor.gdshader", "res://cursor/drop_shadow.gdshader",
 	"res://level/cart_side.gdshader", "res://level/cart_frame.gdshader",
 	"res://level/cart_floor.gdshader", "res://level/cart_fade.gdshaderinc",
 	"res://level/cart_wire_shadows.gdshaderinc",
@@ -44,6 +44,9 @@ func _customize_scene(scene: Node, path: String) -> Node:
 		scene.set_meta(&"shadow_volume", _bake_shape(scene.get_script().shadow_volume(), {}))
 		var line := scene.get_node("MeshInstance3D") as MeshInstance3D
 		line.mesh = _bake_shape(line.mesh, {})
+		var dashes := line.get_active_material(0).duplicate() as ShaderMaterial
+		dashes.shader = load(WEB + "cursor.gdshader")
+		line.mesh.surface_set_material(0, dashes)
 		return scene
 	if path == "res://level.tscn":
 		var field := scene as PlayField
