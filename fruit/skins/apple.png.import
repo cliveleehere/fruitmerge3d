@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkiatyae5rhax"
 path.s3tc="res://.godot/imported/apple.png-6a51dc9f55590851d8be128d6e30d9b5.s3tc.ctex"
+path.etc2="res://.godot/imported/apple.png-6a51dc9f55590851d8be128d6e30d9b5.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://fruit/skins/apple.png"
-dest_files=["res://.godot/imported/apple.png-6a51dc9f55590851d8be128d6e30d9b5.s3tc.ctex"]
+dest_files=["res://.godot/imported/apple.png-6a51dc9f55590851d8be128d6e30d9b5.s3tc.ctex", "res://.godot/imported/apple.png-6a51dc9f55590851d8be128d6e30d9b5.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b56fvmoqhwyy7"
 path.s3tc="res://.godot/imported/coconut.png-0a238c51ecf797a66c350d39ea831014.s3tc.ctex"
+path.etc2="res://.godot/imported/coconut.png-0a238c51ecf797a66c350d39ea831014.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://fruit/skins/coconut.png"
-dest_files=["res://.godot/imported/coconut.png-0a238c51ecf797a66c350d39ea831014.s3tc.ctex"]
+dest_files=["res://.godot/imported/coconut.png-0a238c51ecf797a66c350d39ea831014.s3tc.ctex", "res://.godot/imported/coconut.png-0a238c51ecf797a66c350d39ea831014.etc2.ctex"]
 
 [params]
 

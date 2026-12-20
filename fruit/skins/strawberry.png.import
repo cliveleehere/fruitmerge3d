@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgwi1xgf4roec"
 path.s3tc="res://.godot/imported/strawberry.png-198c2229ef93e8c3a84c0ea1a87372fb.s3tc.ctex"
+path.etc2="res://.godot/imported/strawberry.png-198c2229ef93e8c3a84c0ea1a87372fb.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://fruit/skins/strawberry.png"
-dest_files=["res://.godot/imported/strawberry.png-198c2229ef93e8c3a84c0ea1a87372fb.s3tc.ctex"]
+dest_files=["res://.godot/imported/strawberry.png-198c2229ef93e8c3a84c0ea1a87372fb.s3tc.ctex", "res://.godot/imported/strawberry.png-198c2229ef93e8c3a84c0ea1a87372fb.etc2.ctex"]
 
 [params]
 

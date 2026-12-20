@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://jutlnckrq7r0"
 path.s3tc="res://.godot/imported/blueberry.png-8053152410129b3188b35760b1ed65c0.s3tc.ctex"
+path.etc2="res://.godot/imported/blueberry.png-8053152410129b3188b35760b1ed65c0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://fruit/skins/blueberry.png"
-dest_files=["res://.godot/imported/blueberry.png-8053152410129b3188b35760b1ed65c0.s3tc.ctex"]
+dest_files=["res://.godot/imported/blueberry.png-8053152410129b3188b35760b1ed65c0.s3tc.ctex", "res://.godot/imported/blueberry.png-8053152410129b3188b35760b1ed65c0.etc2.ctex"]
 
 [params]
 
