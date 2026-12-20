@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+lemon radii 0.43742030858994 to 0.76000016927719
+peach radii 0.38764727115631 to 0.52821111679077
+dragonfruit radii 0.43757244944572 to 0.57902276515961

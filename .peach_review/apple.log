@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+body top 0.42095252871513
+apple accessory (0.127727, 0.547, 0.024953)
+leaf 0 stem 1 total 64
+body top 0.45100852847099
+leaf 6 stem 0 total 64
