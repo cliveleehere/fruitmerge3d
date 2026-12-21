@@ -34,7 +34,7 @@ const SITES := [
 ]
 const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
-const CREATING_LABEL := "Creating replay..."
+const CREATING_LABEL := "Creating GIF… %d%%"
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
 ## The Share and site buttons, about square, so up to three fit beside
 ## Download replay, which gets the rest of the row.
@@ -69,7 +69,7 @@ var _message := ""
 var _status: Label
 var _save_button: Button
 var _save_label: String
-var _save_progress: ProgressBar
+var _displayed_percent := 0
 var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
 var _shared_path := ""
@@ -109,15 +109,19 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_save_label = "Download replay" if web else "Save GIF"
-	_save_button = _make_button(CREATING_LABEL, SAVE_COLOR)
+	_save_button = _make_button(CREATING_LABEL % 100, SAVE_COLOR)
+	_save_button.add_theme_font_size_override("font_size", 19)
 	_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_button.pressed.connect(_on_save)
 	row.add_child(_save_button)
-	_build_save_progress(_save_button)
-	# Reserve both labels so the share icons stay put when encoding finishes.
-	var loading_width := _save_button.get_minimum_size().x
+	_save_button.add_theme_color_override("font_disabled_color", Color.WHITE)
+	var background := _save_button.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
+	background.bg_color = Color("#302639")
+	_save_button.add_theme_stylebox_override("disabled", background)
+	# Reserve the full percentage so the share icons stay put.
+	var loading_size := _save_button.get_minimum_size()
 	_save_button.text = _save_label
-	_save_button.custom_minimum_size.x = maxf(loading_width, _save_button.get_minimum_size().x)
+	_save_button.custom_minimum_size = loading_size.max(_save_button.get_minimum_size())
 	var small: Array[Button] = []
 	if web and can_share_files:
 		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
@@ -137,39 +141,19 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	_status = FruityText.make_plain_label("Share your replay!")
 	add_child(_status)
 
-func _build_save_progress(save: Button):
-	var outline := save.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
-	outline.draw_center = false
-	save.add_theme_stylebox_override("disabled", outline)
-	var inset := outline.border_width_left
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#655965")
-	track.set_corner_radius_all(outline.corner_radius_top_left - inset)
-	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = outline.bg_color
-	_save_progress = ProgressBar.new()
-	_save_progress.show_percentage = false
-	_save_progress.show_behind_parent = true
-	_save_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_save_progress.add_theme_stylebox_override("background", track)
-	_save_progress.add_theme_stylebox_override("fill", fill)
-	save.add_child(_save_progress)
-	_save_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, inset)
-
 func _process(_delta):
 	if _maker and _maker.gif.is_empty():
-		var percent := roundi(_maker.progress * 100.0)
-		if _save_progress.value != percent:
-			_save_progress.value = percent
+		var percent := mini(99, roundi(_maker.progress * 100.0))
+		if _displayed_percent != percent:
+			_displayed_percent = percent
+			_save_button.text = CREATING_LABEL % percent
 
 func _set_ready(available: bool):
 	for button in _buttons:
 		button.disabled = not available
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
-	_save_button.text = _save_label if available else CREATING_LABEL
-	_save_progress.visible = not available
-	if not available:
-		_save_progress.value = 0
+	_save_button.text = _save_label if available else CREATING_LABEL % 0
+	_displayed_percent = 0
 
 func _on_save():
 	if is_web():
