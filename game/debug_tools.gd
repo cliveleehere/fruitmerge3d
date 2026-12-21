@@ -37,7 +37,7 @@ func _ready():
 	set_process(false)
 
 ## Caught before anything else, so no other key handling in the game (such as
-## the drop key) also sees F1 / F2 / F3 or the number keys.
+## the drop key) also sees F1 through F4 or the number keys.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -52,6 +52,10 @@ func _input(event: InputEvent):
 			KEY_F3:
 				_drop_burst()
 				get_viewport().set_input_as_handled()
+			KEY_F4:
+				if not event.alt_pressed:
+					_cycle_fps_cap()
+					get_viewport().set_input_as_handled()
 			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				_drop_numbered(event.physical_keycode - KEY_0, event.shift_pressed)
 				get_viewport().set_input_as_handled()
@@ -59,6 +63,16 @@ func _input(event: InputEvent):
 			and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
+
+func _cycle_fps_cap():
+	match Engine.max_fps:
+		15:
+			Engine.max_fps = 30
+		30:
+			Engine.max_fps = 0
+		_:
+			Engine.max_fps = 15
+	print("Debug FPS cap: ", str(Engine.max_fps) if Engine.max_fps else "uncapped")
 
 ## Shift+0 selects the eleventh fruit because the keys after 0 control zoom.
 func _drop_numbered(digit: int, shifted: bool):
