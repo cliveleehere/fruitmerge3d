@@ -11,6 +11,7 @@ extends Node
 @export var cursor: Node3D
 ## Told to end the game by F2.
 @export var detector: OverflowDetector
+@export var recorder: RecapRecorder
 
 @export_group("Drop burst")
 ## Seconds between the fruits F3 drops while held: a gap, so each has fallen
@@ -29,18 +30,73 @@ var _flying := false
 var _bursting := false
 var _yaw := 0.0
 var _pitch := 0.0
+var _hud: Label
 
 func _ready():
 	if not OS.is_debug_build():
 		queue_free()
 		return
 	set_process(false)
+	_build_hud()
+
+func _build_hud():
+	var layer := CanvasLayer.new()
+	layer.layer = 3
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	_hud = Label.new()
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.custom_minimum_size.x = 165
+	_hud.add_theme_font_size_override("font_size", 14)
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.03, 0.04, 0.07, 0.78)
+	background.set_corner_radius_all(8)
+	background.set_content_margin_all(10)
+	_hud.add_theme_stylebox_override("normal", background)
+	layer.add_child(_hud)
+	get_viewport().size_changed.connect(_fit_hud)
+	_update_hud()
+	var timer := Timer.new()
+	timer.wait_time = 0.5
+	timer.timeout.connect(_update_hud)
+	layer.add_child(timer)
+	timer.start()
+
+func _update_hud():
+	if not _hud.visible:
+		return
+	var cap := "uncapped" if Engine.max_fps == 0 else "cap %d" % Engine.max_fps
+	var text := "%d FPS  ·  %s\n" % [Engine.get_frames_per_second(), cap]
+	if recorder:
+		var encoded := recorder.gif_maker.encoded_frame_count() if recorder.gif_maker else 0
+		text += "GIF encoded  %d/%d\n" % [encoded, recorder.frames.size()]
+	text += "\n~   Toggle Debug UI"
+	text += "\nF1   " + ("Exit fly mode" if _flying else "Fly camera")
+	if _flying:
+		text += "\nWASD   Move\nQ / E   Down / up\nShift   Faster\nArrows or RMB   Look"
+	text += "\nF2   Game over\nF3   Hold to drop\nF4   Cycle FPS cap"
+	text += "\n1–9, 0   Fruit 1–10\nShift+0   Fruit 11"
+	if _hud.text != text:
+		_hud.text = text
+		_fit_hud()
+
+func _fit_hud():
+	# Leave space for the merge counter above and the help button below.
+	var height := get_viewport().get_visible_rect().size.y
+	_hud.reset_size()
+	var zoom := clampf((height - 216.0) / _hud.size.y, 0.55, 1.0)
+	_hud.scale = Vector2.ONE * zoom
+	_hud.position = Vector2(16, roundf((height - _hud.size.y * zoom) * 0.5 + 28))
 
 ## Caught before anything else, so no other key handling in the game (such as
 ## the drop key) also sees F1 through F4 or the number keys.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_QUOTELEFT:
+				_hud.visible = not _hud.visible
+				_update_hud()
+				get_viewport().set_input_as_handled()
 			KEY_F1:
 				_set_flying(not _flying)
 				get_viewport().set_input_as_handled()
@@ -73,6 +129,7 @@ func _cycle_fps_cap():
 		_:
 			Engine.max_fps = 15
 	print("Debug FPS cap: ", str(Engine.max_fps) if Engine.max_fps else "uncapped")
+	_update_hud()
 
 ## Shift+0 selects the eleventh fruit because the keys after 0 control zoom.
 func _drop_numbered(digit: int, shifted: bool):
@@ -100,6 +157,7 @@ func _set_flying(on: bool):
 	if on == _flying or camera == null:
 		return
 	_flying = on
+	_update_hud()
 	set_process(on)
 	# The orbit camera stops steering while we fly; turned back on, it puts
 	# the camera back where it was orbiting.

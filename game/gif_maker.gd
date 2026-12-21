@@ -83,15 +83,25 @@ func prepare(pictures: Array[GifEncoder.Picture], thinned: bool):
 		if _active and not pictures.has(_active):
 			_encoder.cancelled = true
 
+func encoded_frame_count() -> int:
+	if _group != -1:
+		return _completed + WorkerThreadPool.get_group_processed_element_count(_group)
+	if _finishing:
+		return _completed # Assembly clears each picture's blocks.
+	# During play the recorder may have dropped previously encoded pictures.
+	var count := 0
+	for picture in _pictures:
+		if not picture.blocks.is_empty():
+			count += 1
+	return count
+
 func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String):
 	if pictures.is_empty() or _finishing or _cancelled:
 		return
-	_finishing = true
 	_hold = hold
 	_pictures = pictures
-	for picture in pictures:
-		if not picture.blocks.is_empty():
-			_completed += 1
+	_completed = encoded_frame_count()
+	_finishing = true
 	progress = float(_completed) / pictures.size()
 	var frame := await _draw_frame(pictures[0].size, caption_text)
 	if _cancelled:
@@ -136,8 +146,7 @@ func _process(delta: float):
 		budget = FINISH_USEC
 	if _group != -1:
 		if not WorkerThreadPool.is_group_task_completed(_group):
-			var done := WorkerThreadPool.get_group_processed_element_count(_group)
-			progress = float(_completed + done) / _pictures.size()
+			progress = float(encoded_frame_count()) / _pictures.size()
 			return
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1

@@ -102,6 +102,7 @@ func _exercise(threaded: bool) -> PackedByteArray:
 	assert(not maker._encoder)
 	maker._resume_at = 0
 	_drive(maker, true)
+	assert(maker.encoded_frame_count() == 99)
 	assert(not recorder.frames[99].blocks.is_empty())
 	assert(recorder.frames[0].blocks.is_empty())
 	recorder._add(image, 100, true)
@@ -109,6 +110,7 @@ func _exercise(threaded: bool) -> PackedByteArray:
 	assert(maker.progress > 0.95 and maker.progress < 1.0)
 	_drive(maker, false)
 	assert(maker.progress == 1.0)
+	assert(maker.encoded_frame_count() == 101)
 	var result := maker.gif
 	_check(result, 101, 100)
 	for picture in recorder.frames:

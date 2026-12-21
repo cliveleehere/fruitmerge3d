@@ -80,8 +80,9 @@ recorder = NodePath("../RecapRecorder")
 script = ExtResource("12_sounds")
 cursor = NodePath("../Cursor")
 
-[node name="DebugTools" type="Node" parent="." unique_id=641645631 node_paths=PackedStringArray("camera", "cursor", "detector")]
+[node name="DebugTools" type="Node" parent="." unique_id=641645631 node_paths=PackedStringArray("camera", "cursor", "detector", "recorder")]
 script = ExtResource("13_debug")
+recorder = NodePath("../RecapRecorder")
 camera = NodePath("../Camera3D")
 cursor = NodePath("../Cursor")
 detector = NodePath("../OverflowDetector")
