@@ -67,8 +67,9 @@ cursor = NodePath("../Cursor")
 script = ExtResource("16_help")
 detector = NodePath("../OverflowDetector")
 
-[node name="GameOver" type="CanvasLayer" parent="." unique_id=1030404319 node_paths=PackedStringArray("detector", "counter", "cursor", "camera", "recorder")]
+[node name="GameOver" type="CanvasLayer" parent="." unique_id=1030404319 node_paths=PackedStringArray("detector", "counter", "cursor", "camera", "fullscreen_button", "recorder")]
 script = ExtResource("6_game_over")
+fullscreen_button = NodePath("../FullscreenButton")
 detector = NodePath("../OverflowDetector")
 counter = NodePath("../MergeCounter")
 cursor = NodePath("../Cursor")

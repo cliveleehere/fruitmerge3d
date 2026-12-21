@@ -38,13 +38,28 @@ func _initialize():
 			# Force a backlog that outlasts the normal restart delay on either
 			# scheduling path, including on fast desktops.
 			var image := recorder.frames[0].decode()
-			for index in range(1, 128):
+			for index in range(1, 256):
 				recorder._add(image, index)
-			recorder._events = 128
+			recorder._events = 256
 		game.get_node("OverflowDetector").force_overflow()
+		for frame in 60:
+			await process_frame
+		assert(not over._card.visible and not over.is_processing())
+		assert(maker._finishing and maker._completed > 0)
+		var encoded_during_orbit := maker._completed
 		while over._play_again.disabled:
 			await process_frame
+		assert(over._photo.is_visible_in_tree() and over.is_processing())
+		assert(maker._priority)
+		var progress_at_reveal := maker.progress
+		var camera := game.get_node("Camera3D") as Camera3D
+		var final_view := camera.transform
+		for frame in 4:
+			await process_frame
+		assert(camera.transform == final_view)
 		if i < 4:
+			assert(maker._completed > encoded_during_orbit)
+			assert(maker.progress > progress_at_reveal)
 			assert(maker._finishing and maker.gif.is_empty())
 			assert(maker.progress > 0.0 and maker.progress < 1.0)
 		else:
@@ -53,7 +68,7 @@ func _initialize():
 			assert(maker.gif.slice(0, 6).get_string_from_ascii() == "GIF89a")
 		var picture: WeakRef = weakref(recorder.frames[0])
 		over._play_again.pressed.emit()
-		assert(maker._task == -1 and maker._encoder == null and not maker.is_processing())
+		assert(maker._task == -1 and maker._group == -1 and maker._encoder == null and not maker.is_processing())
 		assert(recorder.frames.is_empty() and picture.get_ref() == null)
 		over._play_again.pressed.emit() # A second tap cannot queue another reload.
 		await scene_changed

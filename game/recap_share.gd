@@ -35,9 +35,6 @@ const SITES := [
 const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
 const CREATING_LABEL := "Creating replay..."
-const STATUS_SIZE := 15
-## Lines kept for the status message: keep every message within them.
-const STATUS_LINES := 2
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
 ## The Share and site buttons, about square, so up to three fit beside
 ## Download replay, which gets the rest of the row.
@@ -69,7 +66,7 @@ window.fruitmergeShareGif = function (base64, name, text, url) {
 
 var _maker: GifMaker
 var _message := ""
-var _status: RichTextLabel
+var _status: Label
 var _save_button: Button
 var _save_label: String
 var _save_progress: ProgressBar
@@ -137,10 +134,7 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	for button in small:
 		button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
 		row.add_child(button)
-	_status = FruityText.make("Share your replay!", STATUS_SIZE)
-	# Room for the longest message from the start, so what is under this
-	# doesn't move when a message comes or goes.
-	_status.custom_minimum_size.y = FruityText.font().get_height(STATUS_SIZE) * STATUS_LINES
+	_status = FruityText.make_plain_label("Share your replay!")
 	add_child(_status)
 
 func _build_save_progress(save: Button):
@@ -180,7 +174,7 @@ func _set_ready(available: bool):
 func _on_save():
 	if is_web():
 		_web_download()
-		FruityText.set_text(_status, "Downloaded!")
+		_status.text = "Downloaded!"
 		return
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -191,7 +185,7 @@ func _on_save():
 	dialog.current_file = _file_name()
 	dialog.file_selected.connect(func(path: String):
 		if _write(path):
-			FruityText.set_text(_status, "Saved!"))
+			_status.text = "Saved!")
 	add_child(dialog)
 	dialog.popup_centered_ratio(0.6)
 
@@ -210,7 +204,7 @@ func _on_share(site: Dictionary):
 		return  # Still copying for the last click.
 	# Copy the GIF before opening the page, so it is ready to paste there. On a
 	# thread: starting PowerShell takes most of a second.
-	FruityText.set_text(_status, "Copying GIF...")
+	_status.text = "Copying GIF..."
 	_copy_thread = Thread.new()
 	_copy_thread.start(_copy_file_to_clipboard.bind(_shared_path))
 	while _copy_thread.is_alive():
@@ -218,10 +212,10 @@ func _on_share(site: Dictionary):
 	var copied: bool = _copy_thread.wait_to_finish()
 	_copy_thread = null
 	if copied:
-		FruityText.set_text(_status, "GIF copied: paste it into\nyour post with Ctrl+V!")
+		_status.text = "Paste GIF with Ctrl+V."
 	else:
 		OS.shell_show_in_file_manager(_shared_path)
-		FruityText.set_text(_status, "GIF saved in Pictures:\nattach it to your post!")
+		_status.text = "Attach GIF from Pictures."
 	OS.shell_open(_site_link(site))
 
 ## Straight from the click, without waiting a frame: browsers only open the
@@ -232,16 +226,16 @@ func _on_web_share():
 	# Untyped: the function is the page's, unknown to Godot.
 	var window = JavaScriptBridge.get_interface("window")
 	if window and window.fruitmergeShareGif(_web_gif_base64, _file_name(), _message, GAME_URL):
-		FruityText.set_text(_status, "Pick where to share it!")
+		_status.text = "Pick where to share it!"
 		return
 	_web_download()
-	FruityText.set_text(_status, "Couldn't open sharing:\nthe GIF is downloaded instead.")
+	_status.text = "GIF downloaded instead."
 
 ## Downloads every time, even if the player already did: the browser then shows
 ## the file in its downloads pop-up, ready to drag into the post.
 func _open_site_on_web(site: Dictionary):
 	_web_download()
-	FruityText.set_text(_status, "GIF downloaded! Opening %s...\nDrag it into your post." % site.name)
+	_status.text = "Drag GIF from Downloads."
 	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
 	OS.shell_open(_site_link(site))
 
@@ -273,7 +267,7 @@ func _copy_file_to_clipboard(path: String) -> bool:
 func _write(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		FruityText.set_text(_status, "Couldn't save the GIF")
+		_status.text = "Couldn't save the GIF"
 		push_warning("RecapShare: can't write %s: %s" % [path, error_string(FileAccess.get_open_error())])
 		return false
 	file.store_buffer(_maker.gif)

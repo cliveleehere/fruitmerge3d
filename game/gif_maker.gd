@@ -33,7 +33,8 @@ static func add_footer(parent: Control, text: String, font_size: int) -> RichTex
 ## On a single-threaded browser use short slices only after several smooth
 ## frames. At game over sharing can use a larger share of the frame.
 const PLAY_USEC := 1000
-const FINISH_USEC := 8000
+const ORBIT_USEC := 20000
+const FINISH_USEC := 30000
 const REST_USEC := 150000
 
 var use_thread := not OS.has_feature("web") or OS.has_feature("threads")
@@ -54,6 +55,20 @@ var _full_size := Vector2i.ZERO
 var _hold := 0.0
 var _footer: Image
 var _completed := 0
+var _priority := false
+var _group := -1
+var _remaining: Array[GifEncoder.Picture] = []
+
+func prioritize_finish():
+	_priority = true
+
+func _encode_picture(index: int):
+	if _cancelled:
+		return
+	var picture := _remaining[index]
+	var encoder := GifEncoder.new(picture.decode())
+	encoder.advance()
+	picture.blocks = encoder.blocks
 
 ## Avoid starting new work during a burst of drops or merges.
 func rest():
@@ -116,7 +131,18 @@ func _play_budget(now: int, delta: float) -> int:
 
 func _process(delta: float):
 	var now := Time.get_ticks_usec()
-	var budget := FINISH_USEC if _finishing else _play_budget(now, delta)
+	var budget := ORBIT_USEC if _finishing else _play_budget(now, delta)
+	if _finishing and _priority:
+		budget = FINISH_USEC
+	if _group != -1:
+		if not WorkerThreadPool.is_group_task_completed(_group):
+			var done := WorkerThreadPool.get_group_processed_element_count(_group)
+			progress = float(_completed + done) / _pictures.size()
+			return
+		WorkerThreadPool.wait_for_group_task_completion(_group)
+		_group = -1
+		_completed += _remaining.size()
+		_remaining.clear()
 	if _task != -1:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
@@ -129,19 +155,35 @@ func _process(delta: float):
 		_complete_picture()
 	if not budget:
 		return
-	if not _encoder:
+	# Once the footer is encoded, every remaining picture is independent.
+	if _priority and _finishing and use_thread and not _encoder and not _footer:
 		while _next < _pictures.size():
+			if _pictures[_next].blocks.is_empty():
+				_remaining.append(_pictures[_next])
+			_next += 1
+		if not _remaining.is_empty():
+			_group = WorkerThreadPool.add_group_task(_encode_picture, _remaining.size(), -1, true)
+			return
+	# After game over, spend the remaining slice on the next picture too.
+	var deadline := now + budget
+	while true:
+		while not _encoder and _next < _pictures.size():
 			var picture := _pictures[_next]
 			_next += 1
 			if picture.blocks.is_empty():
 				_active = picture
 				_encoder = GifEncoder.new(_footer if _footer else picture.decode())
 				_footer = null
-				break
-	if _encoder and use_thread:
-		_task = WorkerThreadPool.add_task(_encoder.advance)
-	elif _encoder and _encoder.advance(now + budget):
+		if not _encoder:
+			break
+		if use_thread:
+			_task = WorkerThreadPool.add_task(_encoder.advance)
+			break
+		if not _encoder.advance(deadline):
+			break
 		_complete_picture()
+		if not _finishing or Time.get_ticks_usec() >= deadline:
+			break
 	if _finishing:
 		progress = float(_completed) / _pictures.size()
 		if not _encoder and _next == _pictures.size():
@@ -167,6 +209,10 @@ func cancel():
 		return
 	_cancelled = true
 	set_process(false)
+	if _group != -1:
+		WorkerThreadPool.wait_for_group_task_completion(_group)
+		_group = -1
+		_remaining.clear()
 	if _encoder:
 		_encoder.cancelled = true
 	if _task != -1:

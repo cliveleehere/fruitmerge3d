@@ -115,6 +115,7 @@ func _exercise(threaded: bool) -> PackedByteArray:
 		assert(picture.blocks.is_empty())
 	var cold := TestMaker.new()
 	cold.use_thread = threaded
+	cold.prioritize_finish()
 	cold.make(recorder.frames, 1.5, "test")
 	_drive(cold, false)
 	assert(result == cold.gif)

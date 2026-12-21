@@ -17,17 +17,14 @@ const MergeCounter = preload("res://game/merge_counter.gd")
 @export var detector: OverflowDetector
 @export var counter: MergeCounter
 @export var cursor: Node3D
-## Turning and zooming it stop once the game ends. Optional.
+## Orbits the cart once the game ends. Optional.
 @export var camera: Camera3D
+@export var fullscreen_button: CanvasLayer
 ## Records the pictures for the recap. Without one, there is no recap photo.
 @export var recorder: RecapRecorder
 ## Seconds the last picture stays up before the recap starts again.
 @export_range(0.0, 5.0, 0.1) var recap_hold := 1.5
-## Seconds after game over that the Play again button stays disabled (and
-## looks it), so a click that was already on its way (dropping a fruit)
-## doesn't restart straight away. It never takes keyboard focus, so Space and
-## Enter can't restart by accident either: the player may want to share first.
-@export_range(0.0, 3.0, 0.1) var restart_delay := 1.0
+const REVEAL_DELAY := 2.5
 ## Seconds the title and button take to pop out to full size.
 @export_range(0.05, 2.0, 0.05) var pop_time := 0.55
 ## Volume of the disappointed crowd at game over.
@@ -38,6 +35,7 @@ const MergeCounter = preload("res://game/merge_counter.gd")
 var _play_again: Button
 var _restarting := false
 var _dim: ColorRect
+var _intro_title: VBoxContainer
 var _card: Control
 var _column: VBoxContainer
 var _score_label: RichTextLabel
@@ -64,14 +62,24 @@ func _ready():
 
 func _build():
 	_dim = ColorRect.new()
+	_dim.hide()
 	_dim.color = Color(0, 0, 0, 0.6)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
 
+	_intro_title = VBoxContainer.new()
+	_intro_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_title.add_theme_constant_override("separation", 8)
+	add_child(_intro_title)
+	_intro_title.add_child(FruityText.make("Game Over!", 68))
+	_fit_title()
+	get_viewport().size_changed.connect(_fit_title)
+
 	# Not in a container, which would reset the scale and rotation the pop-in
 	# animates. Sized to the column when it pops in (_fit_card).
 	_card = Control.new()
+	_card.hide()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
 	get_viewport().size_changed.connect(_fit_card)
@@ -82,19 +90,11 @@ func _build():
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
-	column.add_child(FruityText.make("Game over!", 68, "wave amp=40 freq=3"))
 	if detector and detector.spilled_fruit:
 		# The pile can hide a small fruit falling over the far wall.
-		var reason := Label.new()
 		var fruit_name := detector.spilled_fruit.fruit_name
 		var a_or_an := "An" if fruit_name[0].to_lower() in ["a", "e", "i", "o", "u"] else "A"
-		reason.text = "%s %s fell out!" % [a_or_an, detector.spilled_fruit.fruit_name]
-		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		reason.add_theme_font_override("font", FruityText.font())
-		reason.add_theme_font_size_override("font_size", 22)
-		reason.add_theme_constant_override("outline_size", 4)
-		reason.add_theme_color_override("font_outline_color", FruityText.OUTLINE_COLOR)
-		column.add_child(reason)
+		column.add_child(FruityText.make_plain_label("%s %s fell out!" % [a_or_an, fruit_name]))
 	# Only shown when there is no recap photo, whose caption gives the score.
 	_score_label = FruityText.make("", 38)
 	_score_label.visible = recorder == null
@@ -116,6 +116,7 @@ func _build():
 	_play_again.custom_minimum_size.x = 190
 	_play_again.disabled = true
 	_play_again.pressed.connect(_restart)
+
 	column.add_child(_play_again)
 
 func _slot(slot_size: Vector2) -> Control:
@@ -160,8 +161,11 @@ func _on_overflowed():
 		_build()
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
-	if camera and camera.has_method("lock_controls"):
-		camera.lock_controls()
+	counter.hide()
+	if is_instance_valid(fullscreen_button):
+		fullscreen_button.hide()
+	if camera and camera.has_method("start_game_over_orbit"):
+		camera.start_game_over_orbit(REVEAL_DELAY)
 	var caption := GifMaker.caption(counter.merges)
 	FruityText.set_text(_score_label, caption)
 	if _photo_caption:
@@ -172,10 +176,35 @@ func _on_overflowed():
 	add_child(groan)
 	groan.play()
 	visible = true
-	_pop_in()
+	_intro_title.position.y = -_intro_title.size.y - MIN_SCREEN_MARGIN
+	create_tween().tween_property(_intro_title, "position:y", MIN_SCREEN_MARGIN, pop_time) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_start_recap()
-	await get_tree().create_timer(restart_delay).timeout
+	await get_tree().create_timer(REVEAL_DELAY).timeout
+	# Leave the scene tree running for replay, encoding and UI input.
+	get_tree().set_group(Fruit.GROUP, &"freeze", true)
+	if camera and camera.has_method("stop_game_over_orbit"):
+		camera.stop_game_over_orbit()
+	if recorder and recorder.gif_maker:
+		recorder.gif_maker.prioritize_finish()
+	if is_instance_valid(fullscreen_button):
+		fullscreen_button.show()
+	_dim.show()
+	_card.show()
+	_pop_in()
 	_play_again.disabled = false
+
+func _fit_title():
+	var screen := get_viewport().get_visible_rect().size
+	_intro_title.reset_size()
+	_intro_title.pivot_offset = Vector2(_intro_title.size.x * 0.5, 0)
+	_intro_title.position.x = (screen.x - _intro_title.size.x) * 0.5
+	var room := Vector2(screen.x - MIN_SCREEN_MARGIN * 2, screen.y * 0.18)
+	var fit := room / _intro_title.size
+	_intro_title.scale = Vector2.ONE * clampf(minf(fit.x, fit.y), 0.0, 1.0)
+
+func _title_space() -> float:
+	return _intro_title.size.y * _intro_title.scale.y + MIN_SCREEN_MARGIN
 
 func _start_recap():
 	if recorder == null:
@@ -190,13 +219,17 @@ func _start_recap():
 		_share.visible = false
 		_fit_card()
 		return
+	# Encode immediately, but begin playback on frame zero when the card opens.
+	_start_share()
+	if not _card.visible:
+		await _card.visibility_changed
 	_recap_index = 0
 	set_process(true)
 	_recap_texture = ImageTexture.create_from_image(_recap[0].decode())
 	_photo_image.texture = _recap_texture
 	_recap_wait = GifEncoder.delay_cs(_recap, 0, recap_hold) * 0.01
 	_photo.visible = true
-	_start_share()
+	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3)
 	_photo.scale = Vector2.ONE * 0.05
 	_photo.rotation = 0.4
 	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -205,6 +238,8 @@ func _start_recap():
 
 func _start_share():
 	var maker := recorder.gif_maker
+	if _card.visible: # The final capture took longer than the orbit.
+		maker.prioritize_finish()
 	maker.make(_recap, recap_hold, GifMaker.caption(counter.merges))
 
 	var message :=  "I merged %d fruits in Cartful! " % [counter.merges]
@@ -212,7 +247,6 @@ func _start_share():
 		message += "🍉"
 	
 	_share.setup(maker, message)
-	create_tween().tween_property(_share, "modulate:a", 1.0, 0.3).set_delay(pop_time)
 
 func _process(delta):
 	if _recap.is_empty():
@@ -240,12 +274,14 @@ func _fit_card():
 	var card_size := _column.get_combined_minimum_size()
 	_card.size = card_size
 	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	_card.position.y += _title_space() * 0.5
 	_card.pivot_offset = card_size * 0.5
 	if visible:
 		_card.scale = Vector2.ONE * _fit_scale()
 
 func _fit_scale() -> float:
 	var room := get_viewport().get_visible_rect().size - Vector2.ONE * MIN_SCREEN_MARGIN * 2.0
+	room.y -= _title_space()
 	var card_size := _column.get_combined_minimum_size()
 	return minf(1.0, minf(room.x / card_size.x, room.y / card_size.y))
 

@@ -77,6 +77,7 @@ func _process(delta: float):
 		_update_flight()
 
 func _stop():
+	hide()
 	set_process(false)
 	if _fly_left > 0.0:
 		_fly_left = 0.0

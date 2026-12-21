@@ -24,6 +24,17 @@ static func font() -> Font:
 		_font.font_weight = 800
 	return _font
 
+static func make_plain_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", font())
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_outline_color", OUTLINE_COLOR)
+	return label
+
 static func make(text: String, font_size: int, effect := "") -> RichTextLabel:
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true

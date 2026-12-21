@@ -62,6 +62,8 @@ static var _kept_yaw := 0.0
 static var _kept_pitch := 0.0
 static var _kept_zoom := 0.0
 var _locked := false
+var _orbit_time := 0.0
+var _orbit_duration: float
 ## One finger is reserved for aiming the drop line.
 var _touches := {}
 
@@ -178,10 +180,15 @@ func _notification(what: int):
 	if what == NOTIFICATION_UNPAUSED:
 		_touches.clear()
 
-## Dragging or using the wheel at game over should leave the background still.
-func lock_controls():
+func start_game_over_orbit(duration: float):
+	_orbit_duration = duration
 	_locked = true
 	_target_distance = _distance
+
+func stop_game_over_orbit():
+	_orbit_time = _orbit_duration
+	_update_transform()
+	set_process(false)
 
 func _zoom(notches: float):
 	_take_manual_zoom()
@@ -233,6 +240,8 @@ func _fit_pile():
 
 func _process(delta: float):
 	if _locked:
+		_orbit_time = minf(_orbit_time + delta, _orbit_duration)
+		_update_transform()
 		return
 	_handle_keys(delta)
 	if _distance == _target_distance and _extra_distance == _target_extra:
@@ -263,11 +272,16 @@ func _handle_keys(delta: float):
 
 func _update_transform():
 	var distance := minf(_max_distance, _distance + _extra_distance)
+	# Keep the player's view intact for Play again, even at maximum zoom.
+	var yaw := _yaw
+	if _locked:
+		yaw += deg_to_rad(5.0) * _orbit_time
+		distance *= 1.0 + 0.18 * smoothstep(0.0, _orbit_duration, _orbit_time)
 	var offset := Vector3(
-		cos(_pitch) * sin(_yaw),
+		cos(_pitch) * sin(yaw),
 		sin(_pitch),
-		cos(_pitch) * cos(_yaw)) * distance
+		cos(_pitch) * cos(yaw)) * distance
 	global_position = target + offset
 	look_at(target)
-	if _pile_height > 0.0:
+	if not _locked and _pile_height > 0.0:
 		_fit_pile()
