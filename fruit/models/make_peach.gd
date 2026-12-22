@@ -25,7 +25,6 @@ const LEAF_COLOR := Color(0.105, 0.60, 0.035)
 
 const BLUSH_DIR := Vector3(0.6, 0.35, 0.72)
 
-# One 512x256 atlas. Wrap the body into 16px gutters on either side.
 const BODY_RECT := Rect2i(16, 0, 432, 256)
 const LEAF_RECT := Rect2i(464, 0, 48, 256)
 const STEM_UV := Vector2(488.0 / 512.0, 0.95)
@@ -44,6 +43,7 @@ func _init():
 	image.resize(BODY_RECT.size.x, BODY_RECT.size.y, Image.INTERPOLATE_LANCZOS)
 	var atlas := Image.create(512, 256, false, Image.FORMAT_RGB8)
 	atlas.blit_rect(image, Rect2i(Vector2i.ZERO, BODY_RECT.size), BODY_RECT.position)
+	# Wrap the peel into the gutters to prevent seams when the atlas is filtered.
 	atlas.blit_rect(image, Rect2i(416, 0, 16, 256), Vector2i.ZERO)
 	atlas.blit_rect(image, Rect2i(0, 0, 16, 256), Vector2i(448, 0))
 	_paint_leaves(atlas)
@@ -85,7 +85,6 @@ func _body_color(phi: float, theta: float) -> Color:
 	color = color.lerp(BLUSH_DEEP, smoothstep(0.6, 1.05, sun + mottle * 0.7) * 0.7)
 	color = color.lerp(GOLD_PALE, 0.45 * smoothstep(0.0, 1.0, 1.0 - phi / (STEM_ANGLE * 1.6)))
 
-	# Broad pink mottling, then the small red cheek and tinted fuzz.
 	var wash := _detail.get_noise_3dv(dir * 3.7)
 	var patches := _detail.get_noise_3dv(dir * 12.0) + 0.52 * _detail.get_noise_3dv(dir * 28.0)
 	var coverage := smoothstep(-1.08, 0.04, sun + 0.48 * wash + 0.21 * patches)
@@ -112,7 +111,6 @@ func _paint_leaves(atlas: Image):
 		for x in 128:
 			var u := absf(x - 63.5) / 59.0
 			var vein := 1.0 - smoothstep(0.012, 0.066 - 0.03 * t, u)
-			# Three pairs of branches on the large leaf, two on the small one.
 			var spacing := 0.34 if small else 0.245
 			var branch := (t - u * (0.21 + 0.08 * u) + (0.025 if x < 64 else 0.0) - 0.18) / spacing
 			var d := absf(branch - clampf(roundf(branch), 0, 1 if small else 2)) * spacing

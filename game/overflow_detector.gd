@@ -52,7 +52,6 @@ func _fell_out(fruit: Fruit, rim: float) -> bool:
 func has_overflowed() -> bool:
 	return _overflowed
 
-## For the debug shortcut that shows the game-over screen.
 func force_overflow():
 	if _overflowed:
 		return

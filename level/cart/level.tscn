@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://nvvir7gici0m"]
+
+[ext_resource type="Script" uid="uid://cqvfu7mw58e4q" path="res://level/cart/play_field.gd" id="2_field"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_box"]
+friction = 0.3
+bounce = 0.3
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_rim"]
+friction = 0.0
+bounce = 0.2
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_rim"]
+radius = 0.1
+height = 2.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(1.9, 0.2, 1.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_x"]
+size = Vector3(0.2, 2, 1.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_z"]
+size = Vector3(1.9, 2, 0.2)
+
+[node name="Level" type="StaticBody3D" unique_id=1381617005]
+physics_material_override = SubResource("PhysicsMaterial_box")
+script = ExtResource("2_field")
+half_width = 0.8
+bottom_half_width = 0.75
+height = 2.0
+
+[node name="FloorCollision" type="CollisionShape3D" parent="." unique_id=718467433]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0975, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="WallCollisionPosX" type="CollisionShape3D" parent="." unique_id=1520394871]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 1, 0)
+shape = SubResource("BoxShape3D_wall_x")
+
+[node name="WallCollisionNegX" type="CollisionShape3D" parent="." unique_id=884213590]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 1, 0)
+shape = SubResource("BoxShape3D_wall_x")
+
+[node name="WallCollisionPosZ" type="CollisionShape3D" parent="." unique_id=1309857246]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.85)
+shape = SubResource("BoxShape3D_wall_z")
+
+[node name="WallCollisionNegZ" type="CollisionShape3D" parent="." unique_id=467182935]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.85)
+shape = SubResource("BoxShape3D_wall_z")
+
+[node name="Rim" type="StaticBody3D" parent="."]
+physics_material_override = SubResource("PhysicsMaterial_rim")
+
+[node name="RimCollisionPosX" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionNegX" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionPosZ" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")
+
+[node name="RimCollisionNegZ" type="CollisionShape3D" parent="Rim"]
+shape = SubResource("CapsuleShape3D_rim")

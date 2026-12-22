@@ -8,7 +8,7 @@ func _initialize():
 	view.size = Vector2i(844, 390)
 	root.add_child(view)
 	current_scene = view
-	var field := preload("res://level.tscn").instantiate() as PlayField
+	var field := preload("res://level/cart/level.tscn").instantiate() as PlayField
 	view.add_child(field)
 	var camera = preload("res://camera/orbit_camera.gd").new()
 	camera.position = Vector3(2, 5.47, 2)
@@ -29,7 +29,7 @@ func _initialize():
 	falling.free()
 
 	var top := preload("res://fruit/Fruit.tscn").instantiate() as Fruit
-	top.data = preload("res://fruit/pineapple.tres")
+	top.data = preload("res://fruit/data/pineapple.tres")
 	top.freeze = true
 	top.position = Vector3(0, rim - 0.1, 0)
 	top.basis = Fruit.drop_basis_for(top.data)

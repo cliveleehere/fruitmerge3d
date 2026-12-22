@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FruitData" format=3 uid="uid://daaxa0qkisf3"]
+
+[ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/data/fruit_data.gd" id="1_eewlj"]
+[ext_resource type="ArrayMesh" path="res://fruit/models/coconut.tres" id="2_model"]
+[ext_resource type="ConvexPolygonShape3D" path="res://fruit/models/coconut_hull.tres" id="3_hull"]
+
+[resource]
+script = ExtResource("1_eewlj")
+fruit_name = "coconut"
+color = Color(0.4, 0.25, 0.13, 1)
+size = 30.0140542
+mass = 2.63
+mesh = ExtResource("2_model")
+hull = ExtResource("3_hull")
+metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

@@ -5,7 +5,7 @@ func _initialize():
 	assert(not DirAccess.dir_exists_absolute("res://fruit/high_poly"))
 	await process_frame
 	root.get_node("Music").stop()
-	var scene := (load("res://game.tscn") as PackedScene).instantiate()
+	var scene := (load("res://game/game.tscn") as PackedScene).instantiate()
 	# Inspect before _ready so a runtime rebuild cannot mask missing baked data.
 	var field := scene.get_node("level-scene") as PlayField
 	var cart := field.get_node("Cart")
@@ -18,8 +18,8 @@ func _initialize():
 	assert(field.baked_fades.sides.size() == 4)
 	for side in field.baked_fades.sides:
 		assert(side.fabric in materials and side.rim in materials and side.wires in materials)
-		assert(side.fabric.shader.resource_path == "res://level/cart_side.gdshader")
-		assert(side.rim.shader.resource_path == "res://level/cart_frame.gdshader")
+		assert(side.fabric.shader.resource_path == "res://level/cart/cart_side.gdshader")
+		assert(side.rim.shader.resource_path == "res://level/cart/cart_frame.gdshader")
 		assert(side.fabric.get_shader_parameter("wire_shadow_strength") > 0.0)
 	for entry in field._expected_layout():
 		var value = field.get_node(entry[0]).get_indexed(entry[1])

@@ -2,7 +2,7 @@ extends RefCounted
 ## Offline only. Use the same angular coordinates for skin shading, printing
 ## and geometry, so the texture resolution is independent of the silhouette.
 const PRINT_RADIUS := 0.043
-const ART := "res://fruit/cartful_sticker.png"
+const ART := "res://fruit/skins/cartful_sticker.png"
 
 static func texture(key: String, paint: Callable, point: Callable, anchor: Vector2, width: int) -> Image:
 	var image := Image.create(width, width / 2, false, Image.FORMAT_RGB8)
@@ -21,7 +21,7 @@ static func texture(key: String, paint: Callable, point: Callable, anchor: Vecto
 	return image
 
 static func _stamp(image: Image, key: String, point: Callable, anchor: Vector2):
-	var data: FruitData = load("res://fruit/%s.tres" % key)
+	var data: FruitData = load("res://fruit/data/%s.tres" % key)
 	var radius := PRINT_RADIUS / Fruit.diameter_for(data)
 	var center: Vector3 = point.call(anchor.x, anchor.y)
 	var u: Vector3 = point.call(anchor.x, anchor.y + 0.006) - point.call(anchor.x, anchor.y - 0.006)

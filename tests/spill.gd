@@ -10,7 +10,7 @@ func _fruit(at: Vector3) -> Fruit:
 
 func _initialize():
 	await process_frame
-	change_scene_to_file("res://game.tscn")
+	change_scene_to_file("res://game/game.tscn")
 	await scene_changed
 	var field := PlayField.find(self)
 	var rim := field.world_floor_y() + field.height
@@ -33,7 +33,7 @@ func _initialize():
 	var camera = current_scene.get_node("Camera3D")
 	var initial: Vector3 = camera.position - camera.target
 	var title_position: Vector2
-	for frame in 165:
+	for frame in ceili(game_over.REVEAL_DELAY * 60.0) + 15:
 		await physics_frame
 		if frame == 5:
 			assert(game_over._intro_title.position.y < 0)

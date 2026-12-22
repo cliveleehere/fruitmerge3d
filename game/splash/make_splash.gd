@@ -34,14 +34,14 @@ func _initialize():
 	fill.light_energy = 0.35
 	view.add_child(fill)
 
-	var cart: PlayField = preload("res://level.tscn").instantiate()
+	var cart: PlayField = preload("res://level/cart/level.tscn").instantiate()
 	view.add_child(cart)
 	# Freeze halfway through the near sides' fade to keep just the wires.
 	cart.start_hold_time = 0.0
 	cart.set_process(false)
 	cart._process(cart.side_fade_time * 0.5)
 
-	var store := preload("res://level/supermarket.gd").new()
+	var store := preload("res://level/store/supermarket.gd").new()
 	store.inner_ring = 6.0
 	store.show_department_signs = false
 	# Face the fruit aisle while keeping the cart and spill framed together.
@@ -68,8 +68,8 @@ func _initialize():
 	quit()
 
 func _stock_cart(cart: PlayField):
-	var berry_size := Fruit.diameter_for(preload("res://fruit/strawberry.tres"))
-	var melon_size := Fruit.diameter_for(preload("res://fruit/honeydew.tres"))
+	var berry_size := Fruit.diameter_for(preload("res://fruit/data/strawberry.tres"))
+	var melon_size := Fruit.diameter_for(preload("res://fruit/data/honeydew.tres"))
 	_fruit(cart, "honeydew", Vector3(-0.18, 0.57, 0.18), melon_size, 0.35)
 	_fruit(cart, "apple", Vector3(-0.46, 0.31, -0.48), 0.61, -0.45)
 	_fruit(cart, "orange", Vector3(0.35, 0.37, -0.38), 0.74, 0.6)
@@ -96,7 +96,7 @@ func _stock_cart(cart: PlayField):
 	_fruit(cart, "blueberry", Vector3(-2.13, floor_y + 0.16, 1.83), 0.32, 1.4)
 
 func _fruit(cart: PlayField, kind: String, pos: Vector3, diameter: float, tilt: float):
-	var data: FruitData = load("res://fruit/%s.tres" % kind)
+	var data: FruitData = load("res://fruit/data/%s.tres" % kind)
 	var model := MeshInstance3D.new()
 	model.mesh = _meshes[kind]
 	model.position = pos

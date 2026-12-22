@@ -21,11 +21,11 @@ config/icon="res://icon.svg"
 [autoload]
 
 DisplayScale="*uid://bekc6q3jrnweg"
-Music="*res://game/music.gd"
+Music="*res://game/sounds/music.gd"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/web_music/plugin.cfg")
+enabled=PackedStringArray("res://addons/cartful_export/plugin.cfg")
 
 [input]
 

@@ -6,7 +6,7 @@ func _initialize():
 	for platform in ["web_mobile", "web_desktop", "native_mobile", "native_desktop"]:
 		var mobile: bool = platform.ends_with("mobile")
 		var icons: bool = platform != "native_desktop"
-		var game := preload("res://game.tscn").instantiate()
+		var game := preload("res://game/game.tscn").instantiate()
 		var panel = game.get_node("NextFruitPanel")
 		panel._horizontal = mobile
 		panel._web = platform.begins_with("web")
@@ -136,8 +136,8 @@ func _initialize():
 
 func _check_custom_shadows(cursor):
 	var material: ShaderMaterial = cursor._shadow.material_override
-	var fruits := [preload("res://fruit/lemon.tres"), preload("res://fruit/peach.tres"),
-		preload("res://fruit/dragonfruit.tres"), preload("res://fruit/blueberry.tres")]
+	var fruits := [preload("res://fruit/data/lemon.tres"), preload("res://fruit/data/peach.tres"),
+		preload("res://fruit/data/dragonfruit.tres"), preload("res://fruit/data/blueberry.tres")]
 	for fruit: FruitData in fruits:
 		cursor.next_fruit = fruit
 		cursor._update_ghost()

@@ -4,7 +4,7 @@ extends SceneTree
 func _initialize():
 	await process_frame
 	root.get_node("Music").stop()
-	var field := preload("res://level.tscn").instantiate() as PlayField
+	var field := preload("res://level/cart/level.tscn").instantiate() as PlayField
 	root.add_child(field)
 	var detector := OverflowDetector.new()
 	root.add_child(detector)

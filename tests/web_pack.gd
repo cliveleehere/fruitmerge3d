@@ -4,7 +4,7 @@ extends SceneTree
 
 func _initialize():
 	assert(not DirAccess.dir_exists_absolute("res://fruit/high_poly"))
-	for path in ["res://level", "res://cursor"]:
+	for path in ["res://level/cart", "res://level/store", "res://cursor"]:
 		for file in DirAccess.get_files_at(path):
 			if file.get_extension() in ["gdshader", "gdshaderinc"]:
 				assert(file in ["dashes.gdshaderinc", "store_room.gdshader", "store_floor.gdshader",
@@ -12,7 +12,7 @@ func _initialize():
 	for shader in ["solid", "ghost", "cart", "drop_shadow"]:
 		assert(load("res://web/render/%s.gdshader" % shader) is Shader)
 	assert(not FileAccess.file_exists("res://web/render/wire_mask.png"))
-	var game := load("res://game.tscn") as PackedScene
+	var game := load("res://game/game.tscn") as PackedScene
 	var state := game.get_state()
 	for i in state.get_node_count():
 		assert(state.get_node_type(i) != &"DirectionalLight3D")
@@ -48,10 +48,10 @@ func _initialize():
 			if mat.shader.resource_path == "res://web/render/solid.gdshader":
 				assert(child.layers == 1 << (RecapRecorder.SHELF_LAYER - 1))
 				shelf_mask = mat.get_shader_parameter("wire_mask")
-			elif mat.shader.resource_path == "res://level/store_floor.gdshader":
+			elif mat.shader.resource_path == "res://level/store/store_floor.gdshader":
 				room_parts.floor = mat
 				assert(child.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null)
-			elif mat.shader.resource_path == "res://level/store_room.gdshader":
+			elif mat.shader.resource_path == "res://level/store/store_room.gdshader":
 				room_parts[mat.get_shader_parameter("part")] = mat
 		if child is MultiMeshInstance3D:
 			assert(child.layers == 1 << (RecapRecorder.SHELF_LAYER - 1))
@@ -71,7 +71,7 @@ func _initialize():
 	print("Baked cart batches: ", parts.size(), ", store instances: ", products)
 	assert(scene.get_node("RecapRecorder").gif_maker == null)
 	scene.free()
-	var catalog = load("res://fruit/fruit_catalog.tres")
+	var catalog = load("res://fruit/data/fruit_catalog.tres")
 	assert(not catalog.fruits.is_empty())
 	var total := 0
 	for fruit in catalog.fruits:
@@ -86,7 +86,7 @@ func _initialize():
 		for surface in fruit.mesh.get_surface_count():
 			var material = fruit.mesh.surface_get_material(surface)
 			assert(material is ShaderMaterial)
-			if surface == 0:
+			if surface == 0 or (fruit.fruit_name == "peach" and surface == 1):
 				assert(material.shader.resource_path == "res://web/render/skin.gdshader")
 				assert(ghosts[surface].shader.resource_path == "res://web/render/skin_ghost.gdshader")
 				var skin: Texture2D = material.get_shader_parameter("skin")
@@ -98,6 +98,8 @@ func _initialize():
 					assert(FileAccess.file_exists(path), skin.resource_path + " missing " + format)
 				assert(skin.get_width() >= 256 and skin.get_image().has_mipmaps())
 				assert(ghosts[surface].get_shader_parameter("skin") == skin)
+				if surface == 1:
+					assert(skin == fruit.mesh.surface_get_material(0).get_shader_parameter("skin"))
 				continue
 			assert(material.shader.resource_path == "res://web/render/solid.gdshader")
 			assert(ghosts[surface].shader.resource_path == "res://web/render/ghost.gdshader")

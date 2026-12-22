@@ -1,9 +1,9 @@
 extends RefCounted
 const RADIUS := 0.043
-const ART := "res://fruit/cartful_sticker.png"
+const ART := "res://fruit/skins/cartful_sticker.png"
 
 static func add(mesh: ArrayMesh, key: String, skin: Callable, anchor: Vector2):
-	var data: FruitData = load("res://fruit/%s.tres" % key)
+	var data: FruitData = load("res://fruit/data/%s.tres" % key)
 	var radius := RADIUS / Fruit.diameter_for(data)
 	var center: Vector3 = skin.call(anchor.x, anchor.y)
 	var u: Vector3 = (skin.call(anchor.x, anchor.y + 0.006) - skin.call(anchor.x, anchor.y - 0.006)) / 0.012

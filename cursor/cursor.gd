@@ -95,7 +95,6 @@ var _mouse_moved := false
 ## Touch: a finger aims the line and lifting it drops, so the player can see
 ## where the fruit will go first (a tap still drops where it lands). A second
 ## finger means a camera gesture (OrbitCamera), so it cancels the drop.
-## Fingers down on the game (not on the UI), by touch index.
 var _touches := {}
 var _aim_touch := -1
 ## When a finger last touched or lifted, to ignore the mouse events browsers
@@ -313,7 +312,7 @@ func _update_ghost():
 	_ghost.visible = next_fruit != null
 	if next_fruit == null:
 		return
-	# Model and sphere are both 1 unit across, so the same scale applies.
+	# Both the mesh and fallback sphere are one unit across, so the same scale fits either.
 	if next_fruit.mesh:
 		_ghost.mesh = next_fruit.mesh
 		_ghost.material_override = null
@@ -425,7 +424,6 @@ func _update_reach(delta: float):
 
 func _process(delta):
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-	# A camera gesture cancels aim until the last finger lifts.
 	if _touches.is_empty() or _aim_touch != -1:
 		_dash_time += delta
 		_dashes.set_shader_parameter("dash_time", _dash_time)

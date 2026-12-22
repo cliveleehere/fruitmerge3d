@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FruitData" format=3 uid="uid://oaqcqye28h0q"]
+
+[ext_resource type="Script" uid="uid://bhhml2qmmhiyr" path="res://fruit/data/fruit_data.gd" id="1_nr48g"]
+[ext_resource type="ArrayMesh" path="res://fruit/models/pineapple.tres" id="2_model"]
+[ext_resource type="ConvexPolygonShape3D" path="res://fruit/models/pineapple_hull.tres" id="3_hull"]
+
+[resource]
+script = ExtResource("1_nr48g")
+fruit_name = "pineapple"
+color = Color(0.86, 0.62, 0.18, 1)
+size = 82.8738125
+mass = 3.63
+drop_upright = true
+mesh = ExtResource("2_model")
+hull = ExtResource("3_hull")
+metadata/_custom_type_script = "uid://bhhml2qmmhiyr"

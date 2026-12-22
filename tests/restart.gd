@@ -15,7 +15,7 @@ func _initialize():
 		await process_frame
 	assert(playback.get_loop_count() > loops)
 	print("Native loop position ", music.get_playback_position(), " of ", length)
-	change_scene_to_file("res://game.tscn")
+	change_scene_to_file("res://game/game.tscn")
 	await scene_changed
 	var warmup := current_scene.get_node("ModelWarmup")
 	assert(warmup.get_child_count() == FruitPicker.BAGS[0].size() * 2)
@@ -58,6 +58,10 @@ func _initialize():
 			await process_frame
 		assert(camera.transform == final_view)
 		if i < 4:
+			# Worker threads finish according to wall time, independent of simulation frames.
+			var progress_deadline := Time.get_ticks_msec() + 5000
+			while maker.progress <= progress_at_reveal and Time.get_ticks_msec() < progress_deadline:
+				await process_frame
 			assert(maker._completed > encoded_during_orbit)
 			assert(maker.progress > progress_at_reveal)
 			assert(maker._finishing and maker.gif.is_empty())

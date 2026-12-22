@@ -24,7 +24,7 @@ func _initialize():
 	var view := SubViewport.new()
 	view.size = Vector2i(390, 844)
 	root.add_child(view)
-	view.add_child(preload("res://level.tscn").instantiate())
+	view.add_child(preload("res://level/cart/level.tscn").instantiate())
 	camera = preload("res://camera/orbit_camera.gd").new()
 	camera.position = Vector3(2, 5.47, 2)
 	view.add_child(camera)

@@ -100,7 +100,7 @@ func _add_button(mesh: ArrayMesh):
 	st.commit(mesh)
 
 func _surface_y(r: float) -> float:
-	# Search the profile for the angle at that radius (monotonic near the end).
+	# The profile is monotonic near the nub, so binary search is safe.
 	var lo := 0.0
 	var hi := PI * 0.5
 	for i in 24:

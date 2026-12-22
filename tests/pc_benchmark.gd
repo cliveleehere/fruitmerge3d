@@ -8,7 +8,7 @@ func _initialize():
 	root.get_node("Music").stop()
 	seed(12345)
 	var start := Time.get_ticks_usec()
-	var game := (load("res://game.tscn") as PackedScene).instantiate()
+	var game := (load("res://game/game.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	current_scene = game
 	print("Scene load and setup (us): ", Time.get_ticks_usec() - start,

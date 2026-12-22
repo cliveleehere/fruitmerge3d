@@ -3,7 +3,7 @@ func _initialize():
 	call_deferred("show_peaches")
 
 func show_peaches():
-	var peach := preload("res://fruit/peach.tres")
+	var peach := preload("res://fruit/data/peach.tres")
 	var m := peach.mesh
 	assert(m.get_surface_count()==2 and m.get_faces().size()==5952)
 	var body := ArrayMesh.new()

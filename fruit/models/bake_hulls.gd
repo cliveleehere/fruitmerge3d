@@ -7,7 +7,7 @@ extends SceneTree
 ## rebaking only rewrites the files.
 
 func _init():
-	var catalog: FruitCatalog = load("res://fruit/fruit_catalog.tres")
+	var catalog: FruitCatalog = load("res://fruit/data/fruit_catalog.tres")
 	for data in catalog.fruits:
 		if data.mesh == null:
 			continue

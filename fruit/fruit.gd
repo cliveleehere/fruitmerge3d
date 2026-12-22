@@ -2,11 +2,10 @@ class_name Fruit extends RigidBody3D
 
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 
-## Diameter of a blueberry (size 1.0) in world units.
 const BASE_DIAMETER := 0.2298928297
 const PREVIEW_CAMERA_POSITION := Vector3(0, 0.9, 2.4)
 const ICON_TURN := 0.6
-const CATALOG: FruitCatalog = preload("res://fruit/fruit_catalog.tres")
+const CATALOG: FruitCatalog = preload("res://fruit/data/fruit_catalog.tres")
 const GROUP := &"fruits"
 ## FruitBounceLight illuminates both layers. The replay camera skips the ghost.
 const BOUNCE_LAYER := 2
@@ -140,7 +139,6 @@ func _merge_with(other: Fruit):
 	other.queue_free()
 	merged.emit(result)
 
-## Align the model's long axis (+X) with the two sources, crown toward the top.
 static func merge_basis(first: Vector3, second: Vector3) -> Basis:
 	var direction := second - first
 	if direction.is_zero_approx():
@@ -185,7 +183,6 @@ func apply_fruit_data():
 		mesh.material_override = null
 		var hull := hull_for(data)
 		collision_shape.shape = hull
-		# The cursor and merge logic set the body's orientation.
 		var to_body := Basis.IDENTITY.scaled(s)
 		_hull_points.clear()
 		for p in hull.points:
@@ -351,7 +348,6 @@ static func icon_basis_for(fruit_data: FruitData) -> Basis:
 		pose = Basis(Vector3.RIGHT, 0.75) * pose
 	return pose
 
-## The sideways reach determines how much clearance the fruit needs from the walls.
 static func drop_half_width_for(fruit_data: FruitData) -> float:
 	var d := diameter_for(fruit_data)
 	var hull := hull_for(fruit_data)

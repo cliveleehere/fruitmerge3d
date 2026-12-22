@@ -7,7 +7,7 @@ const FRUITS := ["lemon", "peach", "dragonfruit"]
 func _initialize():
 	var image := Image.create(SAMPLES, FRUITS.size(), false, Image.FORMAT_L8)
 	for row in FRUITS.size():
-		var data: FruitData = load("res://fruit/%s.tres" % FRUITS[row])
+		var data: FruitData = load("res://fruit/data/%s.tres" % FRUITS[row])
 		var pose := Fruit.drop_basis_for(data)
 		var profile := PackedFloat32Array()
 		profile.resize(SAMPLES)

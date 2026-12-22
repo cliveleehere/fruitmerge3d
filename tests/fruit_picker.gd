@@ -1,11 +1,11 @@
 extends SceneTree
 ## Run with Godot --headless -s res://tests/fruit_picker.gd
 
-const END_DROPS := [10, 20, 32, 50, 75, 110, 140, 170, 200]
+const END_DROPS := [4, 8, 17, 33, 56, 86, 117, 149, 181]
 
 func _initialize():
 	await process_frame
-	root.add_child(preload("res://level.tscn").instantiate())
+	root.add_child(preload("res://level/cart/level.tscn").instantiate())
 	for previews in [1, 3, 5]:
 		var cursor = preload("res://cursor/cursor.tscn").instantiate()
 		cursor.upcoming_count = previews

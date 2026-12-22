@@ -197,7 +197,6 @@ func _zoom(notches: float):
 	_target_distance = clampf(_target_distance * pow(1.0 + zoom_step, notches),
 		_min_distance, _max_distance)
 
-## Start a deliberate zoom from the view the player actually sees.
 func _take_manual_zoom():
 	# Repeated samples of the same pile must not restart the interrupted zoom.
 	_manual_pile_height = _pile_height
@@ -221,7 +220,6 @@ func _fit_pile():
 	_manual_pile_height = 0.0
 	if _pile_height == 0.0 or _radius == 0.0:
 		return
-	# Measure the distance required by the ghost at this aim and orbit angle.
 	# The projection diagonal converts camera-space offsets to screen extents.
 	var projection := get_camera_projection()
 	var offset := global_basis.transposed() * (_ghost_center - target)
@@ -232,7 +230,7 @@ func _fit_pile():
 	var top := offset.y * upper + offset.z
 	side += _ghost_margin * sqrt(1.0 + projection.x.x ** 2)
 	top += _ghost_margin * sqrt(1.0 + upper ** 2)
-	# At steep angles a ghost near the front rim can reach the lower edge.
+	# At steep orbit angles the near rim can push the ghost below the screen.
 	var bottom := offset.z - offset.y * vertical + _ghost_margin * sqrt(1.0 + vertical ** 2)
 	# Keep the orbit center fixed even when the ghost exceeds the zoom limit.
 	var fitted := minf(_max_distance, maxf(side, maxf(top, bottom)))

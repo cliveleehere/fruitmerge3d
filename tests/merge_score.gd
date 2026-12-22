@@ -3,7 +3,7 @@ extends SceneTree
 
 func _initialize():
 	await process_frame
-	change_scene_to_file("res://game.tscn")
+	change_scene_to_file("res://game/game.tscn")
 	await scene_changed
 	var cursor = current_scene.get_node("Cursor")
 	var counter = current_scene.get_node("MergeCounter")

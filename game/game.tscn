@@ -1,0 +1,94 @@
+[gd_scene format=3 uid="uid://clk52ugrnumw2"]
+
+[ext_resource type="PackedScene" uid="uid://nvvir7gici0m" path="res://level/cart/level.tscn" id="1_80nbo"]
+[ext_resource type="PackedScene" uid="uid://cgsybu5k65260" path="res://cursor/cursor.tscn" id="2_e2o6t"]
+[ext_resource type="Script" uid="uid://cxeh26or5eqgn" path="res://camera/orbit_camera.gd" id="3_orbit"]
+[ext_resource type="Script" uid="uid://fvj7q5ogc6vn" path="res://fruit/model_warmup.gd" id="4_warmup"]
+[ext_resource type="Script" uid="uid://bb03q61frpkrj" path="res://game/overflow_detector.gd" id="5_overflow"]
+[ext_resource type="Script" uid="uid://mnfq670wvu40" path="res://game/ui/game_over.gd" id="6_game_over"]
+[ext_resource type="Script" uid="uid://ltskgb7tcpub" path="res://game/ui/next_fruit_panel.gd" id="8_next_panel"]
+[ext_resource type="Script" uid="uid://bf8vavyr4ml8g" path="res://game/ui/merge_counter.gd" id="9_merge_counter"]
+[ext_resource type="Script" uid="uid://bf24p6v74brfw" path="res://game/replay/recap_recorder.gd" id="10_recap"]
+[ext_resource type="Script" uid="uid://qks56r0x0wog" path="res://level/store/supermarket.gd" id="11_supermarket"]
+[ext_resource type="Script" uid="uid://ch6u2326tws5n" path="res://game/sounds/fruit_sounds.gd" id="12_sounds"]
+[ext_resource type="Script" uid="uid://bih8dqdqoq5" path="res://game/debug_tools.gd" id="13_debug"]
+[ext_resource type="Script" uid="uid://dwqj6e4n18ief" path="res://game/confetti.gd" id="15_confetti"]
+[ext_resource type="Script" uid="uid://cp7f64oum0x6s" path="res://game/ui/help_screen.gd" id="16_help"]
+[ext_resource type="Script" uid="uid://dp4k2xr1qmo2g" path="res://game/ui/fullscreen_button.gd" id="17_fullscreen"]
+
+[node name="Game" type="Node3D" unique_id=600718130]
+
+[node name="level-scene" parent="." unique_id=1381617005 instance=ExtResource("1_80nbo")]
+process_priority = 100
+
+[node name="Supermarket" type="Node3D" parent="." unique_id=2114005631]
+script = ExtResource("11_supermarket")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=102226614]
+transform = Transform3D(0.74337834, -0.47296336, 0.47296336, 0, 0.7071068, 0.7071068, -0.66887116, -0.5256479, 0.5256479, 0, 5.267394, 0)
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=734502618]
+transform = Transform3D(-0.7433783, 0.47296342, -0.47296342, 0, 0.7071068, 0.7071068, 0.6688712, 0.5256478, -0.5256478, 0, 5.267394, 0)
+light_energy = 0.35
+
+[node name="FruitBounceLight" type="DirectionalLight3D" parent="." unique_id=81740910]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+light_energy = 0.15
+light_specular = 0.0
+light_cull_mask = 6
+sky_mode = 1
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1508149565]
+transform = Transform3D(0.6612656, -0.58628076, 0.4679772, 0.0062360205, 0.62811804, 0.7780931, -0.75012594, -0.51160794, 0.41900888, 2, 5.472282, 2)
+script = ExtResource("3_orbit")
+
+[node name="Cursor" parent="." unique_id=2018493337 instance=ExtResource("2_e2o6t")]
+
+[node name="ModelWarmup" type="Node3D" parent="." unique_id=1873402561]
+script = ExtResource("4_warmup")
+
+[node name="OverflowDetector" type="Node" parent="." unique_id=990763133]
+script = ExtResource("5_overflow")
+
+[node name="NextFruitPanel" type="CanvasLayer" parent="." unique_id=1273011352 node_paths=PackedStringArray("cursor", "detector")]
+script = ExtResource("8_next_panel")
+cursor = NodePath("../Cursor")
+detector = NodePath("../OverflowDetector")
+
+[node name="MergeCounter" type="CanvasLayer" parent="." unique_id=1097568423 node_paths=PackedStringArray("detector")]
+script = ExtResource("9_merge_counter")
+detector = NodePath("../OverflowDetector")
+
+[node name="RecapRecorder" type="Node" parent="." unique_id=1227340392 node_paths=PackedStringArray("cursor")]
+script = ExtResource("10_recap")
+cursor = NodePath("../Cursor")
+
+[node name="HelpScreen" type="CanvasLayer" parent="." unique_id=702198720 node_paths=PackedStringArray("detector")]
+script = ExtResource("16_help")
+detector = NodePath("../OverflowDetector")
+
+[node name="GameOver" type="CanvasLayer" parent="." unique_id=1030404319 node_paths=PackedStringArray("detector", "counter", "cursor", "camera", "fullscreen_button", "recorder")]
+script = ExtResource("6_game_over")
+fullscreen_button = NodePath("../FullscreenButton")
+detector = NodePath("../OverflowDetector")
+counter = NodePath("../MergeCounter")
+cursor = NodePath("../Cursor")
+camera = NodePath("../Camera3D")
+recorder = NodePath("../RecapRecorder")
+
+[node name="FruitSounds" type="Node" parent="." unique_id=2020184443 node_paths=PackedStringArray("cursor")]
+script = ExtResource("12_sounds")
+cursor = NodePath("../Cursor")
+
+[node name="DebugTools" type="Node" parent="." unique_id=641645631 node_paths=PackedStringArray("camera", "cursor", "detector", "recorder")]
+script = ExtResource("13_debug")
+recorder = NodePath("../RecapRecorder")
+camera = NodePath("../Camera3D")
+cursor = NodePath("../Cursor")
+detector = NodePath("../OverflowDetector")
+
+[node name="Confetti" type="Node3D" parent="." unique_id=864958137]
+script = ExtResource("15_confetti")
+
+[node name="FullscreenButton" type="CanvasLayer" parent="." unique_id=118359031]
+script = ExtResource("17_fullscreen")
