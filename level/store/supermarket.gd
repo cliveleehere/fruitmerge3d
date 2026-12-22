@@ -17,7 +17,6 @@ var _web := false
 @export var inner_ring := 4.2
 ## Changes the layout of the products.
 @export var layout_seed := 7
-@export var show_department_signs := true
 
 ## Everything in the shop is big and chunky, with few parts: seen from the play
 ## field, small parts and thin edges are only a pixel or two across and shimmer
@@ -32,12 +31,7 @@ const BACK_COLOR := Color(0.78, 0.8, 0.82)
 const KICK_COLOR := Color(0.25, 0.27, 0.3)
 const PRICE_COLORS := [Color(1.0, 0.85, 0.15), Color(0.95, 0.25, 0.25)]
 
-const DEPARTMENTS := [
-	{sign = "FRUITS", color = Color(0.9, 0.3, 0.2), stock = "fruit"},
-	{sign = "BAKERY", color = Color(0.85, 0.5, 0.15), stock = "bakery"},
-	{sign = "VEGETABLES", color = Color(0.2, 0.62, 0.25), stock = "vegetables"},
-	{sign = "DRINKS", color = Color(0.6, 0.3, 0.8), stock = "drinks"},
-]
+const DEPARTMENTS := ["fruit", "bakery", "vegetables", "drinks"]
 
 const PACKAGING := [
 	Color(0.9, 0.15, 0.15), Color(1.0, 0.55, 0.05), Color(1.0, 0.85, 0.1),
@@ -102,12 +96,10 @@ func build_store(web: bool, bake: bool, cart_half_width: float):
 		var offsets: Array = []
 		for u in UNITS_PER_SIDE:
 			offsets.append((u - (UNITS_PER_SIDE - 1) * 0.5) * UNIT.x)
-		_build_side(side, inner_ring, offsets, DEPARTMENTS[side].stock)
+		_build_side(side, inner_ring, offsets, DEPARTMENTS[side])
 		var normal := _side_normal(side)
 		var center := normal * (inner_ring + UNIT.z * 0.5) + Vector3.UP * UNIT.y * 0.5
 		_add_box(fixtures, Vector3(UNIT.x * UNITS_PER_SIDE, UNIT.y, UNIT.z + 0.06), center, Basis.looking_at(normal))
-		if show_department_signs:
-			_hang_sign(side, DEPARTMENTS[side])
 	_shelves.atlas.convert(Image.FORMAT_L8)
 	var mask := ImageTexture.create_from_image(_shelves.atlas)
 	var fixture: Material = _materials.solid.duplicate()
@@ -257,6 +249,8 @@ func _build_room(cart_half_width: float):
 	var wall_material := ShaderMaterial.new()
 	wall_material.shader = room_shader
 	wall_material.set_shader_parameter("part", 0)
+	wall_material.set_shader_parameter("wall_width", size)
+	wall_material.set_shader_parameter("wall_logo", preload("res://level/store/cartful-logo.svg"))
 	var wall_mesh := QuadMesh.new()
 	wall_mesh.size = Vector2(size, room_height)
 	for side in 4:
@@ -496,37 +490,6 @@ func _product_color(stock: String) -> Color:
 				palette = VEGETABLE_COLORS[stock]
 	var c: Color = palette[_rng.randi() % palette.size()]
 	return c.lightened(_rng.randf_range(-0.1, 0.1))
-
-func _hang_sign(side: int, department: Dictionary):
-	var outward := _side_normal(side)
-	var center := outward * (inner_ring + UNIT.z * 0.5) + Vector3.UP * 3.0
-	var turn := Basis.looking_at(outward)
-	var frame := Transform3D(turn, center)
-	# Wide enough for the text with a good margin either side, so long names
-	# (VEGETABLES) don't look cramped; never narrower than 2.4.
-	const FONT_SIZE := 96
-	const PIXEL_SIZE := 0.0035
-	const OUTLINE := 18
-	var text_width := (FruityText.font().get_string_size(department.sign, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + OUTLINE) * PIXEL_SIZE
-	var board := Vector3(maxf(2.4, text_width + 0.9), 0.55, 0.1)
-	_part(frame, "cube", Vector3.ZERO, board, department.color)
-	# Thick enough to stay a solid line from afar, not a dotted one.
-	for x in [-board.x * 0.4, board.x * 0.4]:
-		var wire_height := room_height - center.y - board.y * 0.5
-		_part(frame, "cube", Vector3(x, board.y * 0.5 + wire_height * 0.5, 0), Vector3(0.05, wire_height, 0.05), Color(0.3, 0.3, 0.3))
-	for facing in [1.0, -1.0]:
-		var label := Label3D.new()
-		label.text = department.sign
-		label.font = FruityText.font()
-		label.font_size = FONT_SIZE
-		label.pixel_size = PIXEL_SIZE
-		label.outline_size = OUTLINE
-		label.modulate = Color.WHITE
-		label.outline_modulate = department.color.darkened(0.45)
-		label.double_sided = false
-		label.shaded = false
-		label.transform = frame * Transform3D(Basis(Vector3.UP, 0.0 if facing > 0 else PI), Vector3(0, 0, board.z * 0.5 * facing + 0.004 * facing))
-		add_child(label)
 
 func _build_fridges(side: int):
 	var outward := _side_normal(side)

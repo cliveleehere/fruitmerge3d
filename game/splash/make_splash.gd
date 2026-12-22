@@ -43,7 +43,6 @@ func _initialize():
 
 	var store := preload("res://level/store/supermarket.gd").new()
 	store.inner_ring = 6.0
-	store.show_department_signs = false
 	# Face the fruit aisle while keeping the cart and spill framed together.
 	store.rotation.y = PI / 2
 	view.add_child(store)

@@ -12,6 +12,10 @@ uniform vec3 light_color : source_color = vec3(1.0, 1.0, 0.97);
 uniform float skirting = 0.3;
 uniform float band_bottom = 3.4;
 uniform float band_top = 4.2;
+uniform sampler2D wall_logo : source_color, filter_linear_mipmap, repeat_disable;
+uniform float wall_width = 22.0;
+// Centered on the stripe in world space so the logo follows its height.
+uniform float logo_size = 2.4;
 // Kept big, so the grid and panels don't shimmer from afar.
 uniform float ceiling_tile = 1.5;
 
@@ -40,6 +44,10 @@ void fragment() {
 		float half_band = (band_top - band_bottom) * 0.5;
 		col = mix(col, trim_color, 1.0 - smoothstep(half_band - aa, half_band + aa, dist));
 		col = mix(col, stripe_color, 1.0 - smoothstep(0.12 - aa, 0.12 + aa, dist));
+		vec2 logo_uv = vec2((UV.x - 0.5) * wall_width, mid - y) / logo_size + 0.5;
+		vec4 logo = texture(wall_logo, logo_uv);
+		float inside_logo = step(0.0, logo_uv.x) * step(logo_uv.x, 1.0) * step(0.0, logo_uv.y) * step(logo_uv.y, 1.0);
+		col = mix(col, logo.rgb, logo.a * inside_logo);
 		ALBEDO = col;
 	} else {
 		vec2 p = world_pos.xz;
