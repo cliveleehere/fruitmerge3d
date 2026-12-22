@@ -20,7 +20,7 @@ func _init(size: Vector3, thickness: float, heights: Array, bays: int):
 	board = thickness
 	levels = heights
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	atlas = Image.create(WIDTH, PANELS + bays * levels.size() * STRIP, false, Image.FORMAT_RGB8)
+	atlas = Image.create_empty(WIDTH, PANELS + bays * levels.size() * STRIP, false, Image.FORMAT_RGB8)
 	atlas.fill(Color.WHITE)
 	for y in PANELS:
 		var height := unit.y * y / (PANELS - 1)
