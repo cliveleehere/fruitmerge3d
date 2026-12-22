@@ -125,11 +125,12 @@ func _merge_with(other: Fruit):
 	result.data = next
 	result.landed = true
 	get_parent().add_child(result)
+	result.global_basis = merge_basis(global_position, other.global_position)
 
 	var mid := (global_position + other.global_position) * 0.5
 	if _field:
+		mid.y = maxf(mid.y, _field.world_floor_y() + rest_height_for(next, result.global_basis))
 		mid = _field.clamp_inside(mid, result.get_radius())
-		mid.y = maxf(mid.y, _field.world_floor_y() + rest_height_for(next))
 	result.global_position = mid
 	result.linear_velocity = (linear_velocity + other.linear_velocity) * 0.5
 	# The larger hull can reach sleeping fruits that neither original touched.
@@ -138,6 +139,20 @@ func _merge_with(other: Fruit):
 	queue_free()
 	other.queue_free()
 	merged.emit(result)
+
+## Align the model's long axis (+X) with the two sources, crown toward the top.
+static func merge_basis(first: Vector3, second: Vector3) -> Basis:
+	var direction := second - first
+	if direction.is_zero_approx():
+		return Basis(Vector3.UP, randf() * TAU)
+	var x := direction.normalized()
+	if x.y < 0.0:
+		x = -x
+	var z := x.cross(Vector3.UP)
+	if z.is_zero_approx():
+		z = x.cross(Vector3.BACK)
+	z = z.normalized()
+	return Basis(x, z.cross(x), z)
 
 ## Fruits asleep on this one would stay put once it is gone, hanging in the
 ## air (seen with coconuts left on two watermelons that merged away): the
@@ -170,12 +185,8 @@ func apply_fruit_data():
 		mesh.material_override = null
 		var hull := hull_for(data)
 		collision_shape.shape = hull
-		# The cursor sets the body's rotation to match the preview.
-		# Only merge results start landed and get a random facing.
-		var turn := randf() * TAU if landed else 0.0
-		mesh.rotation.y = turn
-		collision_shape.rotation.y = turn
-		var to_body := Basis(Vector3.UP, turn).scaled(s)
+		# The cursor and merge logic set the body's orientation.
+		var to_body := Basis.IDENTITY.scaled(s)
 		_hull_points.clear()
 		for p in hull.points:
 			_hull_points.append(to_body * p)
