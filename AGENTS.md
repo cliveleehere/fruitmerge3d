@@ -93,6 +93,23 @@ Run `pc_benchmark.gd` with the desktop pack, a windowed renderer,
 `--fixed-fps 60 --disable-vsync --resolution 960x540` and an absolute screenshot
 prefix after `--` if screenshots are wanted.
 
+For Android Chrome, install an Android SDK with platform-tools and an emulator
+image containing Chrome. Complete Chrome's first-run setup once on the test AVD.
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File tests/android_web.ps1`
+from the project root. The runner uses a connected emulator, a dedicated
+workspace `Cartful_Test` AVD when present, or the only installed AVD. Pass
+`-Avd <name>` or `-Serial emulator-5554` to select
+one explicitly, and `-ShowEmulator -KeepEmulator` when setting up a new AVD.
+It exports the `Android Web Tests` preset, serves it over an ADB-reversed
+localhost port, and drives Chrome touch events over DevTools. The test-only
+probe checks mobile layout, help, aiming, drops, orbit, pinch zoom, merging,
+replay encoding, music and restart. It places matching fruits together and
+one physical fruit outside the cart to exercise collisions and overflow
+without depending on a random drop sequence. Regular Web exports
+exclude the probe, which the Web pack test also checks. Reports and screenshots
+are under `.export/android-web/runs/`. Use `-SkipExport` for retries against
+the existing test export.
+
 To check visuals, run windowed with a throwaway
 `SceneTree` script that loads `res://game/game.tscn`, waits some frames, optionally
 moves the camera, and saves `root.get_viewport().get_texture().get_image()`

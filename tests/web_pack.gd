@@ -17,6 +17,9 @@ func _initialize():
 	for i in state.get_node_count():
 		assert(state.get_node_type(i) != &"DirectionalLight3D")
 	var scene := game.instantiate()
+	assert(scene.get_node_or_null("AndroidWebProbe") == null)
+	for file in DirAccess.get_files_at("res://addons/cartful_export"):
+		assert(not file.begins_with("android_web_probe"))
 	var line := scene.get_node("Cursor/MeshInstance3D") as MeshInstance3D
 	var dashes := line.get_active_material(0) as ShaderMaterial
 	assert(dashes.shader.resource_path == "res://web/render/cursor.gdshader")

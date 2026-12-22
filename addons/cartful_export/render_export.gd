@@ -2,6 +2,7 @@
 extends EditorExportPlugin
 const GhostMaterials = preload("res://fruit/ghost_materials.gd")
 const WEB := "res://web/render/"
+const ANDROID_TEST_PROBE := "res://addons/cartful_export/android_web_probe.gd"
 const DESKTOP_SHADERS := [
 	"res://cursor/cursor.gdshader", "res://cursor/drop_shadow.gdshader",
 	"res://level/cart/cart_side.gdshader", "res://level/cart/cart_frame.gdshader",
@@ -10,12 +11,14 @@ const DESKTOP_SHADERS := [
 ]
 
 var _web := false
+var _android_web_tests := false
 
 func _get_name() -> String:
 	return "CartfulRendering"
 
 func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _flags: int):
 	_web = features.has("web")
+	_android_web_tests = _web and features.has("android_web_tests")
 
 func _begin_customize_scenes(_platform: EditorExportPlatform, features: PackedStringArray) -> bool:
 	return _web or features.has("pc")
@@ -26,6 +29,8 @@ func _begin_customize_resources(_platform: EditorExportPlatform, features: Packe
 func _get_customization_configuration_hash() -> int:
 	# Godot caches customized scenes even when a builder's source changes.
 	var inputs := "web" if _web else "desktop"
+	if _android_web_tests:
+		inputs += "android_web_tests" + FileAccess.get_md5(ANDROID_TEST_PROBE)
 	for path in [get_script().resource_path, "res://level/cart/play_field.gd", "res://level/cart/level.tscn",
 			"res://level/store/supermarket.gd", "res://level/store/shelf_shadows.gd", "res://game/ui/fruity_text.gd",
 			"res://game/confetti.gd", "res://cursor/cursor.gd", "res://fruit/ghost_materials.gd"]:
@@ -75,6 +80,12 @@ func _customize_scene(scene: Node, path: String) -> Node:
 	var particles: Dictionary = confetti.get_script().particle_resources()
 	particles.card = _bake_shape(particles.card, {})
 	confetti.set_meta(&"particles", particles)
+	if _android_web_tests:
+		var probe := Node.new()
+		probe.name = "AndroidWebProbe"
+		probe.set_script(load(ANDROID_TEST_PROBE))
+		scene.add_child(probe)
+		probe.owner = scene
 	return scene
 
 ## Combine the tubes, joints and spokes in cart space. A separate draw per
@@ -148,6 +159,9 @@ func _customize_resource(resource: Resource, path: String) -> Resource:
 	return model
 
 func _export_file(path: String, _type: String, features: PackedStringArray):
+	if path == ANDROID_TEST_PROBE and not _android_web_tests:
+		skip()
+		return
 	# Only the finished icon and splash PNGs belong in the game.
 	if path.begins_with("res://fruit/high_poly/") or path in [
 			"res://fruit/icons/make_icons.gd", "res://game/splash/make_splash.gd"]:

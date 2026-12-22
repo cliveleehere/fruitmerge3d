@@ -1,9 +1,13 @@
-param([switch]$NoBrowser, [int]$Port = 0)
+param([switch]$NoBrowser, [int]$Port = 0, [string]$ArchivePath)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $folder = Join-Path $PSScriptRoot '..\.export'
-$file = Get-ChildItem -LiteralPath $folder -File -Filter 'Cartful-itch-web*.zip' |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$file = if ($ArchivePath) {
+    Get-Item -LiteralPath $ArchivePath
+} else {
+    Get-ChildItem -LiteralPath $folder -File -Filter 'Cartful-itch-web*.zip' |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
 if (!$file) { throw "No Cartful-itch-web*.zip found in $folder" }
 # Keep this session consistent and let the next export replace the ZIP.
 $path = $file.FullName
