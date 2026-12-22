@@ -87,6 +87,20 @@ func _initialize():
 		camera.frame_drop(0.0, Vector3.ZERO, 0.0)
 		camera.frame_drop(1.8, ghost, 0.3)
 		assert(camera._target_extra > 0.0)
+	for degrees in [20.0, 60.0, 80.0]:
+		var player_pitch := deg_to_rad(degrees)
+		camera._pitch = player_pitch
+		camera._orbit_time = 0.0
+		camera.start_game_over_orbit(3.5)
+		camera._process(1.75)
+		var halfway: Vector3 = camera.global_position - camera.target
+		camera.stop_game_over_orbit()
+		var final_offset: Vector3 = camera.global_position - camera.target
+		assert(is_equal_approx(halfway.normalized().y, sin(deg_to_rad((degrees + 60.0) / 2.0))))
+		assert(is_equal_approx(final_offset.normalized().y, sin(deg_to_rad(60.0))))
+		assert(is_equal_approx(atan2(final_offset.x, final_offset.z), camera._yaw + deg_to_rad(42.0)))
+		assert(final_offset.length() > halfway.length())
+		assert(camera._pitch == player_pitch)
 	view.free()
 	print("Portrait, landscape and resize zoom checks passed")
 	quit()

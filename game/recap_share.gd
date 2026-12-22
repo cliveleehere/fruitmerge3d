@@ -34,7 +34,8 @@ const SITES := [
 ]
 const SHARE_ICON := preload("res://game/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
-const CREATING_LABEL := "Creating GIF… %d%%"
+const CREATING_LABEL := "Creating GIF..."
+const DOT_INTERVAL := 0.5
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
 ## The Share and site buttons, about square, so up to three fit beside
 ## Download replay, which gets the rest of the row.
@@ -69,7 +70,11 @@ var _message := ""
 var _status: Label
 var _save_button: Button
 var _save_label: String
-var _displayed_percent := 0
+var _progress: ProgressBar
+var _creating: Label
+var _percent: Label
+var _dot_time := 0.0
+var _dots := 1
 var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
 var _shared_path := ""
@@ -109,19 +114,12 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_save_label = "Download replay" if web else "Save GIF"
-	_save_button = _make_button(CREATING_LABEL % 100, SAVE_COLOR)
+	_save_button = _make_button(_save_label, SAVE_COLOR)
 	_save_button.add_theme_font_size_override("font_size", 19)
 	_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_button.pressed.connect(_on_save)
 	row.add_child(_save_button)
-	_save_button.add_theme_color_override("font_disabled_color", Color.WHITE)
-	var background := _save_button.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
-	background.bg_color = Color("#302639")
-	_save_button.add_theme_stylebox_override("disabled", background)
-	# Reserve the full percentage so the share icons stay put.
-	var loading_size := _save_button.get_minimum_size()
-	_save_button.text = _save_label
-	_save_button.custom_minimum_size = loading_size.max(_save_button.get_minimum_size())
+	_build_progress()
 	var small: Array[Button] = []
 	if web and can_share_files:
 		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
@@ -141,19 +139,61 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	_status = FruityText.make_plain_label("Share your replay!")
 	add_child(_status)
 
-func _process(_delta):
-	if _maker and _maker.gif.is_empty():
-		var percent := mini(99, roundi(_maker.progress * 100.0))
-		if _displayed_percent != percent:
-			_displayed_percent = percent
-			_save_button.text = CREATING_LABEL % percent
+func _build_progress():
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_save_button.add_child(_progress)
+	var background := _save_button.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
+	background.bg_color = Color("#302639")
+	_save_button.add_theme_stylebox_override("disabled", background)
+	_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,
+		Control.PRESET_MODE_MINSIZE, background.border_width_left)
+	_progress.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	var fill := StyleBoxFlat.new()
+	fill.set_corner_radius_all(background.corner_radius_top_left - background.border_width_left)
+	fill.bg_color = SAVE_COLOR.darkened(0.18)
+	_progress.add_theme_stylebox_override("fill", fill)
+
+	var labels := HBoxContainer.new()
+	labels.alignment = BoxContainer.ALIGNMENT_CENTER
+	_progress.add_child(labels)
+	labels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_creating = FruityText.make_plain_label(CREATING_LABEL)
+	_percent = FruityText.make_plain_label("100%")
+	for label in [_creating, _percent]:
+		label.add_theme_font_size_override("font_size", 19)
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		labels.add_child(label)
+	# Reserve space for every dot and digit so the row stays still.
+	_percent.custom_minimum_size = _percent.get_minimum_size()
+	_save_button.custom_minimum_size = _save_button.get_minimum_size().max(
+		labels.get_minimum_size() + background.get_minimum_size())
+
+func _process(delta: float):
+	var percent := mini(99, roundi(_maker.progress * 100.0))
+	if _progress.value != percent:
+		_progress.value = percent
+		_percent.text = "%d%%" % percent
+	_dot_time += delta
+	if _dot_time >= DOT_INTERVAL:
+		_dot_time = fmod(_dot_time, DOT_INTERVAL)
+		_dots = _dots % 3 + 1
+		_creating.visible_characters = CREATING_LABEL.length() - 3 + _dots
 
 func _set_ready(available: bool):
 	for button in _buttons:
 		button.disabled = not available
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
-	_save_button.text = _save_label if available else CREATING_LABEL % 0
-	_displayed_percent = 0
+	_save_button.text = _save_label if available else ""
+	_progress.visible = not available
+	set_process(not available and _maker != null)
+	if not available:
+		_progress.value = 0
+		_percent.text = "0%"
+		_dots = 1
+		_creating.visible_characters = CREATING_LABEL.length() - 2
+		_dot_time = 0.0
 
 func _on_save():
 	if is_web():

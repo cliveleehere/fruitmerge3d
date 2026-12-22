@@ -274,13 +274,16 @@ func _update_transform():
 	var distance := minf(_max_distance, _distance + _extra_distance)
 	# Keep the player's view intact for Play again, even at maximum zoom.
 	var yaw := _yaw
+	var pitch := _pitch
 	if _locked:
-		yaw += deg_to_rad(5.0) * _orbit_time
-		distance *= 1.0 + 0.18 * smoothstep(0.0, _orbit_duration, _orbit_time)
+		var progress := smoothstep(0.0, _orbit_duration, _orbit_time)
+		yaw += deg_to_rad(12.0) * _orbit_time
+		pitch = lerpf(_pitch, deg_to_rad(60.0), progress)
+		distance *= 1.0 + 0.18 * progress
 	var offset := Vector3(
-		cos(_pitch) * sin(yaw),
-		sin(_pitch),
-		cos(_pitch) * cos(yaw)) * distance
+		cos(pitch) * sin(yaw),
+		sin(pitch),
+		cos(pitch) * cos(yaw)) * distance
 	global_position = target + offset
 	look_at(target)
 	if not _locked and _pile_height > 0.0:

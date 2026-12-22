@@ -24,7 +24,7 @@ const MergeCounter = preload("res://game/merge_counter.gd")
 @export var recorder: RecapRecorder
 ## Seconds the last picture stays up before the recap starts again.
 @export_range(0.0, 5.0, 0.1) var recap_hold := 1.5
-const REVEAL_DELAY := 2.5
+const REVEAL_DELAY := 3.5
 ## Seconds the title and button take to pop out to full size.
 @export_range(0.05, 2.0, 0.05) var pop_time := 0.55
 ## Volume of the disappointed crowd at game over.
