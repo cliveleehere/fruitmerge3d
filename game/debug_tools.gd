@@ -5,6 +5,8 @@ extends Node
 ## The keys are read as raw physical keys rather than input actions, so they
 ## stay out of the game's input map.
 
+const FPS_CAPS := [0, 15, 20, 25, 30, 40, 45, 50, 55, 60, 90, 120]
+
 ## The orbit camera, taken over while flying.
 @export var camera: Camera3D
 ## Paused while flying.
@@ -67,6 +69,11 @@ func _update_hud():
 		return
 	var cap := "uncapped" if Engine.max_fps == 0 else "cap %d" % Engine.max_fps
 	var text := "%d FPS  ·  %s\n" % [Engine.get_frames_per_second(), cap]
+	text += "3D render %.0f%%\n" % (get_tree().root.scaling_3d_scale * 100.0)
+	if DisplayScale.is_processing():
+		text += "Target %d FPS, quality %.0f%%\n" % [DisplayScale.get_target_fps(), DisplayScale.get_quality() * 100.0]
+	if DisplayScale.debug_fps_cap > 0:
+		text += "Test cap %d FPS\n" % DisplayScale.debug_fps_cap
 	if recorder:
 		var encoded := recorder.gif_maker.encoded_frame_count() if recorder.gif_maker else 0
 		text += "GIF encoded  %d/%d\n" % [encoded, recorder.frames.size()]
@@ -74,7 +81,7 @@ func _update_hud():
 	text += "\nF1   " + ("Exit fly mode" if _flying else "Fly camera")
 	if _flying:
 		text += "\nWASD   Move\nQ / E   Down / up\nShift   Faster\nArrows or RMB   Look"
-	text += "\nF2   Game over\nF3   Hold to drop\nF4   Cycle FPS cap"
+	text += "\nF2   Game over\nF3   Hold to drop\nF4 / Shift+F4   FPS cap"
 	text += "\n1–9, 0   Fruit 1–10\nShift+0   Fruit 11"
 	if _hud.text != text:
 		_hud.text = text
@@ -110,7 +117,7 @@ func _input(event: InputEvent):
 				get_viewport().set_input_as_handled()
 			KEY_F4:
 				if not event.alt_pressed:
-					_cycle_fps_cap()
+					_cycle_fps_cap(event.shift_pressed)
 					get_viewport().set_input_as_handled()
 			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				_drop_numbered(event.physical_keycode - KEY_0, event.shift_pressed)
@@ -120,15 +127,12 @@ func _input(event: InputEvent):
 		_look(-event.relative.x * mouse_sensitivity, -event.relative.y * mouse_sensitivity)
 		get_viewport().set_input_as_handled()
 
-func _cycle_fps_cap():
-	match Engine.max_fps:
-		15:
-			Engine.max_fps = 30
-		30:
-			Engine.max_fps = 0
-		_:
-			Engine.max_fps = 15
-	print("Debug FPS cap: ", str(Engine.max_fps) if Engine.max_fps else "uncapped")
+func _cycle_fps_cap(backwards := false):
+	var index := FPS_CAPS.find(DisplayScale.debug_fps_cap)
+	index = posmod(index + (-1 if backwards else 1), FPS_CAPS.size())
+	var cap: int = FPS_CAPS[index]
+	DisplayScale.set_debug_fps_cap(cap)
+	print("Debug FPS cap: ", str(cap) if cap else "automatic")
 	_update_hud()
 
 ## Shift+0 selects the eleventh fruit because the keys after 0 control zoom.

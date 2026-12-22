@@ -5,7 +5,8 @@ param(
     [string]$Godot = 'C:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe',
     [switch]$SkipExport,
     [switch]$KeepEmulator,
-    [switch]$ShowEmulator
+    [switch]$ShowEmulator,
+    [switch]$AdaptiveScaling
 )
 
 $ErrorActionPreference = 'Stop'
@@ -247,6 +248,36 @@ HTMLMediaElement.prototype.play = function (...args) {
     Assert-Check ($ready -and $state.android -and $state.touch -and $state.viewport[0] -lt $state.viewport[1]) 'Android Chrome boots in portrait with touch available'
     Assert-Check ($state.horizontal_queue -and $state.icon_queue -and $state.upcoming -gt 0) 'Mobile queue uses horizontal fruit icons'
     Save-Screenshot '01-start'
+
+    if ($AdaptiveScaling) {
+        # Keep DevTools idle during measurements. The in-game probe stores
+        # frame timestamps and quality changes in memory until the end.
+        $null = Invoke-JavaScript 'window.cartfulTestFixture("scale_trace_start"); true'
+        Write-Host 'Measuring 15 seconds of uncapped adaptive gameplay...'
+        Start-Sleep -Seconds 15
+        $null = Invoke-JavaScript 'window.cartfulTestFixture("scale_trace_cap_25"); true'
+        Write-Host 'Measuring 38 seconds with a simulated 25 FPS limit...'
+        Start-Sleep -Seconds 38
+        $null = Invoke-JavaScript 'window.cartfulTestFixture("scale_trace_release"); true'
+        Write-Host 'Measuring 55 seconds of adaptive recovery after releasing the limit...'
+        Start-Sleep -Seconds 55
+        $null = Invoke-JavaScript 'window.cartfulTestFixture("scale_trace_stop"); true'
+        $trace = Invoke-JavaScript 'window.cartfulScaleTrace'
+        $trace | Set-Content -LiteralPath (Join-Path $output 'scale-trace.json') -Encoding UTF8
+        $data = $trace | ConvertFrom-Json
+        Assert-Check ($data.frames.Count -gt 600) 'Recorded adaptive rendering frame timings'
+        $emergencyFloor = $false
+        $retry60 = $false
+        for ($i = 0; $i -lt $data.frames.Count; $i += 6) {
+            if ($data.frames[$i+5] -eq 1 -and $data.frames[$i+3] -eq 30 -and $data.frames[$i+1] -le 0.5001) { $emergencyFloor = $true }
+            if ($data.frames[$i+5] -eq 2 -and $data.frames[$i+3] -eq 60 -and $data.frames[$i+1] -ge 0.6499) { $retry60 = $true }
+        }
+        Assert-Check $emergencyFloor 'Sustained low FPS reaches the 30 FPS target and 50% emergency quality floor'
+        Assert-Check $retry60 'Removing the test limit lets quality recover and retries the 60 FPS target'
+        Save-Screenshot '02-adaptive-scale'
+        Assert-Check ($browserErrors.Count -eq 0) "No browser or Godot script errors ($($browserErrors.Count))"
+        return
+    }
 
     Tap $state.help_button
     $state = Wait-GameState 'help opening' { param($s) $s.help_open -and $s.paused }

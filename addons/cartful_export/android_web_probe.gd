@@ -3,8 +3,12 @@ extends Node
 var _window: JavaScriptObject
 var _snapshot_callback: JavaScriptObject
 var _fixture_callback: JavaScriptObject
+var _scale_frames := PackedFloat64Array()
+var _scale_trace_start := 0
+var _scale_phase := 0
 
 func _ready():
+	set_process(false)
 	_window = JavaScriptBridge.get_interface("window")
 	# Retain the callbacks for the lifetime of this round, including while help pauses the game.
 	_snapshot_callback = JavaScriptBridge.create_callback(_snapshot)
@@ -16,6 +20,17 @@ func _exit_tree():
 	_window.cartfulTestSnapshot = null
 	_window.cartfulTestFixture = null
 	_window.cartfulTestState = null
+	_window.cartfulScaleTrace = null
+
+func _process(_delta: float):
+	# Record after the controller has run, before the frame is rendered. Keep
+	# samples in WASM memory so DevTools traffic cannot disturb frame pacing.
+	_scale_frames.append(Time.get_ticks_usec() - _scale_trace_start)
+	_scale_frames.append(DisplayScale.get_quality())
+	_scale_frames.append(get_tree().root.scaling_3d_scale)
+	_scale_frames.append(DisplayScale.get_target_fps())
+	_scale_frames.append(Engine.max_fps)
+	_scale_frames.append(_scale_phase)
 
 func _button_point(button: Control, viewport_size: Vector2) -> Variant:
 	if not is_instance_valid(button) or not button.is_visible_in_tree():
@@ -77,6 +92,32 @@ func _fixture(args: Array):
 			_spawn_pair.call_deferred()
 		"spill":
 			_spawn_spill.call_deferred()
+		"scale_trace_start":
+			_scale_frames.clear()
+			_scale_phase = 0
+			_scale_trace_start = Time.get_ticks_usec()
+			_reset_scale_test(0)
+			set_process(true)
+		"scale_trace_cap_25":
+			_scale_phase = 1
+			_reset_scale_test(25)
+		"scale_trace_release":
+			_scale_phase = 2
+			DisplayScale.set_debug_fps_cap(0)
+		"scale_trace_stop":
+			set_process(false)
+			_window.cartfulScaleTrace = JSON.stringify({
+				"columns": ["time_usec", "quality", "scale", "target_fps", "cap_fps", "phase"],
+				"frames": Array(_scale_frames),
+			})
+
+func _reset_scale_test(cap: int):
+	# Start both measurement periods at the same density-adjusted resolution.
+	DisplayScale._quality = 1.0
+	get_tree().root.scaling_3d_scale = DisplayScale._max_scale
+	DisplayScale._probing = false
+	DisplayScale._set_target(DisplayScale.TARGET_FPS)
+	DisplayScale.set_debug_fps_cap(cap)
 
 func _spawn_pair():
 	var field := PlayField.find(get_tree())
