@@ -20,7 +20,7 @@ func _initialize():
 
 	var camera := Camera3D.new()
 	var target := Vector3(-1.78, 1.14, 1.56)
-	camera.look_at_from_position(target + Vector3(4.62, 2.1, 5.28), target)
+	camera.look_at_from_position(target + Vector3(5.48, 0.5, 4.38), target)
 	camera.fov = 38
 	camera.near = 4.2
 	view.add_child(camera)
@@ -43,10 +43,33 @@ func _initialize():
 
 	var store := preload("res://level/store/supermarket.gd").new()
 	store.inner_ring = 6.0
+	# Neutral shelf edges leave the title's fruit colors more prominent.
+	store.price_colors = [Color(0.84, 0.84, 0.82)]
 	# Face the fruit aisle while keeping the cart and spill framed together.
 	store.rotation.y = PI / 2
 	view.add_child(store)
 	_stock_cart(cart)
+
+	# Render the store separately so softening it cannot blur the cart or spill.
+	cart.hide()
+	await RenderingServer.frame_post_draw
+	var backdrop := _soften_store(view.get_texture().get_image())
+	store.hide()
+	cart.show()
+	# Fill the camera's view behind the cart, preserving its normal transparency.
+	var picture := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	var distance := 30.0
+	var height := 2.0 * distance * tan(deg_to_rad(camera.fov * 0.5))
+	quad.size = Vector2(height * float(SIZE.x) / SIZE.y, height)
+	picture.mesh = quad
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_texture = ImageTexture.create_from_image(backdrop)
+	picture.material_override = material
+	picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	camera.add_child(picture)
+	picture.position.z = -distance
 
 	var column := VBoxContainer.new()
 	column.position.y = -12
@@ -65,6 +88,18 @@ func _initialize():
 	else:
 		print("make_splash: wrote ", OUT)
 	quit()
+
+func _soften_store(image: Image) -> Image:
+	var soft := image.duplicate() as Image
+	soft.resize(SIZE.x / 3, SIZE.y / 3, Image.INTERPOLATE_LANCZOS)
+	soft.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_CUBIC)
+	# Keep the wall logo crisp, and ease into the softer shelves and floor.
+	for y in range(110, SIZE.y):
+		var amount := smoothstep(110.0, 150.0, float(y))
+		for x in SIZE.x:
+			var color := soft.get_pixel(x, y).lerp(Color(0.96, 0.93, 0.84), 0.10)
+			image.set_pixel(x, y, image.get_pixel(x, y).lerp(color, amount))
+	return image
 
 func _stock_cart(cart: PlayField):
 	var berry_size := Fruit.diameter_for(preload("res://fruit/data/strawberry.tres"))

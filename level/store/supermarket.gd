@@ -18,6 +18,8 @@ var _web := false
 ## Changes the layout of the products.
 @export var layout_seed := 7
 
+var price_colors: Array[Color] = [Color(1.0, 0.85, 0.15), Color(0.95, 0.25, 0.25)]
+
 ## Everything in the shop is big and chunky, with few parts: seen from the play
 ## field, small parts and thin edges are only a pixel or two across and shimmer
 ## (aliasing).
@@ -29,7 +31,6 @@ const BOARD := 0.08
 const SHELF_COLOR := Color(0.9, 0.91, 0.92)
 const BACK_COLOR := Color(0.78, 0.8, 0.82)
 const KICK_COLOR := Color(0.25, 0.27, 0.3)
-const PRICE_COLORS := [Color(1.0, 0.85, 0.15), Color(0.95, 0.25, 0.25)]
 
 const DEPARTMENTS := ["fruit", "bakery", "vegetables", "drinks"]
 
@@ -297,7 +298,7 @@ func _shelf_unit(frame: Transform3D, stock: String, row_x: float):
 	_shelves.panel(frame, Vector3(0, h * 0.5, (BOARD - d) * 0.5), Vector3(span, h, BOARD), BACK_COLOR)
 	for x in [-w * 0.5, w * 0.5]:
 		_shelves.panel(frame, Vector3(x, h * 0.5, 0), Vector3(BOARD, h, d), SHELF_COLOR)
-	var price_color: Color = PRICE_COLORS[_rng.randi() % PRICE_COLORS.size()]
+	var price_color: Color = price_colors[_rng.randi() % price_colors.size()]
 	for i in SHELVES.size():
 		var y: float = SHELVES[i]
 		if i == 0:
