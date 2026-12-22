@@ -53,15 +53,15 @@ func _initialize():
 		var slot = panel._slots[0]
 		var start: Vector2 = slot.view.get_global_rect().get_center()
 		var pixels: float = slot.fill * panel.slot_size
-		var pose := Fruit.icon_basis_for(cursor.upcoming[0]) if icons else (slot.model as Node3D).basis.orthonormalized()
+		var yaw: float = Fruit.ICON_TURN if icons else slot.model.rotation.y
 		cursor.spawn_fruit(true)
 		var ghost: MeshInstance3D = cursor._ghost
 		_check_ghost(cursor)
 		assert(camera.unproject_position(ghost.global_position).distance_to(start) < 0.01)
 		var edge := ghost.global_position + camera.global_basis.x * ghost.scale.x
 		assert(absf(camera.unproject_position(edge).distance_to(start) - pixels) < 0.01)
-		var expected := Basis.looking_at(-Fruit.PREVIEW_CAMERA_POSITION).inverse() * pose
-		var actual := camera.global_basis.inverse() * ghost.global_basis.orthonormalized()
+		var expected := Basis(Vector3.UP, camera.global_rotation.y + yaw) * Fruit.drop_basis_for(cursor.next_fruit)
+		var actual := ghost.global_basis.orthonormalized()
 		assert(actual.is_equal_approx(expected))
 		if icons:
 			assert(panel._slots[0].view.position == panel._slot_position(1))
@@ -193,6 +193,9 @@ func _check_custom_shadows(cursor):
 
 func _check_ghost(cursor):
 	assert(cursor._ghost.visible)
+	var pose: Basis = cursor._ghost.global_basis.orthonormalized()
+	var up := pose * Fruit.drop_basis_for(cursor.next_fruit).inverse() * Vector3.UP
+	assert(up.is_equal_approx(Vector3.UP))
 	for material in cursor._ghost_current:
 		assert(is_equal_approx(material.albedo_color.a, cursor.ghost_alpha))
 

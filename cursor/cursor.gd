@@ -73,10 +73,6 @@ var _target_lift := 0.0
 ## Shows the fruit's own model and colours, so fruits are easy to tell apart.
 var _ghost: MeshInstance3D
 var _ghost_rest_position := Vector3.ZERO
-var _preview_pose := Basis.IDENTITY
-var _preview_yaw := 0.0
-var _preview_elapsed := 0.0
-const PREVIEW_SETTLE_TIME := 0.5
 var _ghost_current: Array = []
 var _ghost_sphere_material: StandardMaterial3D
 
@@ -336,29 +332,15 @@ func _update_ghost():
 		else:
 			material.albedo_color.a = ghost_alpha
 	_ghost.rotation = Vector3(0, 0, Fruit.drop_tilt_for(next_fruit))
-	_preview_elapsed = PREVIEW_SETTLE_TIME
 	_ghost.scale = Vector3.ONE * Fruit.diameter_for(next_fruit)
 	_ghost_radius = Fruit.radius_for(next_fruit)
 	_ghost_rest_position = Vector3(0, _top_y() + Fruit.rest_height_for(next_fruit, Fruit.drop_basis_for(next_fruit)), 0)
 	_ghost.position = _ghost_rest_position
 
-func match_preview(pose: Basis, yaw: float):
-	# Keep the same orientation on screen even after the player orbits the cart.
-	var preview_camera := Basis.looking_at(-Fruit.PREVIEW_CAMERA_POSITION)
-	_preview_pose = camera.global_basis * preview_camera.inverse() * pose
-	_preview_yaw = camera.global_rotation.y + yaw
-	_preview_elapsed = 0.0
-	_ghost.basis = _preview_pose.scaled(Vector3.ONE * Fruit.diameter_for(next_fruit))
-
-func _spin_ghost(delta: float):
-	if _preview_elapsed >= PREVIEW_SETTLE_TIME:
-		_ghost.rotation.y += GHOST_SPIN_SPEED * delta
-		return
-	_preview_elapsed += delta
-	var target := Basis(Vector3.UP, _preview_yaw) * Fruit.drop_basis_for(next_fruit)
-	var pose := _preview_pose.slerp(target, smoothstep(0.0, PREVIEW_SETTLE_TIME, _preview_elapsed))
-	pose = pose.rotated(Vector3.UP, GHOST_SPIN_SPEED * _preview_elapsed)
-	_ghost.basis = pose.scaled(_ghost.scale)
+func match_preview(yaw: float):
+	# Match the preview's heading while keeping the fruit in its drop pose
+	# throughout the flight, regardless of the game's camera pitch.
+	_ghost.rotation = Vector3(0, camera.global_rotation.y + yaw, Fruit.drop_tilt_for(next_fruit))
 
 func _clamp_aim(pos: Vector3, radius: float) -> Vector3:
 	pos.y = _field.world_floor_y() + _field.height + radius
@@ -428,7 +410,7 @@ func _process(delta):
 		_dash_time += delta
 		_dashes.set_shader_parameter("dash_time", _dash_time)
 		if _ghost.visible:
-			_spin_ghost(delta)
+			_ghost.rotation.y += GHOST_SPIN_SPEED * delta
 
 	if _mouse_moved:
 		_mouse_moved = false
@@ -536,7 +518,7 @@ func spawn_fruit(ignore_cooldown := false):
 	if _cooldown_left > 0.0 and not ignore_cooldown:
 		return
 	_update_line_length(0.0, true)
-	# Keep markings and the shadow aligned at release without the preview tilt.
+	# Keep markings and the shadow aligned at release.
 	var yaw := -_shadow_heading(next_fruit, _ghost.global_basis).angle()
 	drop(next_fruit, yaw)
 	_cooldown_left = spawn_cooldown

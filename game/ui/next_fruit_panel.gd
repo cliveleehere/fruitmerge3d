@@ -106,9 +106,9 @@ func _update_flight():
 
 func _match_ghost(slot: Slot):
 	if slot.icon:
-		cursor.match_preview(Fruit.icon_basis_for(cursor.next_fruit), Fruit.ICON_TURN)
+		cursor.match_preview(Fruit.ICON_TURN)
 	else:
-		cursor.match_preview(slot.model.basis.orthonormalized(), slot.model.rotation.y)
+		cursor.match_preview(slot.model.rotation.y)
 
 func _slot_position(i: int) -> Vector2:
 	var along := i * (slot_size + slot_gap)
