@@ -84,15 +84,15 @@ func _ready():
 	var field := PlayField.find(get_tree())
 	if field:
 		global_position = Vector3(field.global_position.x, field.world_ground_y(), field.global_position.z)
-	build_store(false, false)
+	build_store(false, false, field.half_width if field else 0.8)
 
-func build_store(web: bool, bake: bool):
+func build_store(web: bool, bake: bool, cart_half_width: float):
 	_web = web
 	baked = bake
 	_rng.seed = layout_seed
 	_make_shapes()
 	_shelves = ShelfShadows.new(UNIT, BOARD, SHELVES, 4 * UNITS_PER_SIDE)
-	_build_room()
+	_build_room(cart_half_width)
 	var first_fixture := get_child_count()
 	var fixtures := StaticBody3D.new()
 	add_child(fixtures)
@@ -239,7 +239,7 @@ func _pack_stock(entry: Dictionary) -> PackedFloat32Array:
 			c.r, c.g, c.b, c.a]))
 	return stock
 
-func _build_room():
+func _build_room(cart_half_width: float):
 	var size := room_half_size * 2.0
 	var center := global_position if is_inside_tree() else position
 	var room_center := Vector2(center.x, center.z)
@@ -249,6 +249,7 @@ func _build_room():
 	floor_material.set_shader_parameter("room_center", room_center)
 	floor_material.set_shader_parameter("room_half_size", room_half_size)
 	floor_material.set_shader_parameter("ceiling_y", center.y + room_height)
+	floor_material.set_shader_parameter("cart_shadow_half_width", cart_half_width)
 	var floor_mesh := ShelfShadows.floor_mesh(room_half_size, inner_ring, UNIT.x * UNITS_PER_SIDE, UNIT.z)
 	# Just under the cart's wheels, so the two never flicker against each other.
 	_add_mesh(floor_mesh, floor_material, Transform3D(Basis.IDENTITY, Vector3(0, -0.005, 0)))

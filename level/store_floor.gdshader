@@ -27,6 +27,7 @@ uniform float reflection_strength : hint_range(0.0, 1.0) = 0.75;
 uniform float gloss_blur = 0.35;
 // Below 1, so the reflections, at full brightness, stand out on the pale tiles.
 uniform float tile_brightness = 0.88;
+uniform float cart_shadow_half_width = 0.8;
 
 varying vec3 world_pos;
 
@@ -54,5 +55,9 @@ void fragment() {
 	float shine = ceiling_light(seen, soft) * reflection_strength * (1.0 - 0.7 * grout);
 	// The replay camera excludes shelf layer 4, including its baked shadows.
 	float shelf_shade = (CAMERA_VISIBLE_LAYERS & 8u) != 0u ? COLOR.r : 1.0;
-	ALBEDO = mix(tiles, reflection_color, shine) * shelf_shade;
+	// A soft contact shadow under the cart, including the padded wheel footprint.
+	vec2 cart_delta = abs(world_pos.xz - room_center);
+	vec2 outside_cart = max(cart_delta - vec2(cart_shadow_half_width * 0.65), vec2(0.0));
+	float cart_shade = 1.0 - 0.38 * (1.0 - smoothstep(0.0, 0.55, length(outside_cart)));
+	ALBEDO = mix(tiles, reflection_color, shine) * shelf_shade * cart_shade;
 }

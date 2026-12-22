@@ -67,7 +67,7 @@ func _customize_scene(scene: Node, path: String) -> Node:
 	var level := scene.get_node("level-scene") as PlayField
 	var store := scene.get_node("Supermarket") as Node3D
 	store.position = level.position + Vector3.UP * (level.floor_y - level.ground_clearance)
-	store.build_store(_web, true)
+	store.build_store(_web, true, level.half_width)
 	_pack_store(store, scene, {})
 	if not _web:
 		return scene
