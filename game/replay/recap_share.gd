@@ -32,12 +32,11 @@ const SITES := [
 			url = "https://www.reddit.com/submit?title={text}&url={url}"},
 ]
 const SHARE_ICON := preload("res://game/ui/icons/share.svg")
-const SAVE_COLOR := Color(0.36, 0.72, 0.16)
+const SAVE_COLOR := Color(0.28, 0.24, 0.32)
 const CREATING_LABEL := "Creating replay..."
 const DOT_INTERVAL := 0.5
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
-## The Share and site buttons, about square, so up to three fit beside
-## Download replay, which gets the rest of the row.
+## Keep the site shortcuts compact beside the browser's native Share action.
 const SMALL_BUTTON_WIDTH := 44.0
 ## Seconds the "downloaded" message shows before the site's tab opens over the
 ## game. Browsers only open a tab soon after a click (Safari allows about a
@@ -67,12 +66,15 @@ var _maker: GifMaker
 var _message := ""
 var _status: Label
 var _save_button: Button
-var _save_label: String
 var _progress: ProgressBar
 var _creating: Label
 var _percent: Label
 var _dot_time := 0.0
 var _dots := 1
+var _feedback_slot: Control
+var _toast: PanelContainer
+var _toast_tween: Tween
+var _available := false
 var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
 var _shared_path := ""
@@ -85,8 +87,7 @@ static func is_web() -> bool:
 static func is_phone() -> bool:
 	return OS.has_feature("web_android") or OS.has_feature("web_ios")
 
-## Built straight away, buttons disabled, so a layout can hold its place
-## before there is a replay; setup() hands it one.
+## Build the layout before the final capture finishes so it holds its place.
 func _ready():
 	var can_share_files := false
 	if is_web():
@@ -106,67 +107,126 @@ func setup(maker: GifMaker, message: String):
 func _build(web: bool, can_share_files: bool, phone: bool):
 	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_progress()
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	_save_label = "Download replay" if web else "Save replay"
-	_save_button = _make_button(_save_label, SAVE_COLOR)
-	_save_button.add_theme_font_size_override("font_size", 19)
-	_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_save_button.pressed.connect(_on_save)
-	row.add_child(_save_button)
-	_build_progress()
-	var small: Array[Button] = []
 	if web and can_share_files:
-		var share := _make_icon_button(SHARE_ICON, SHARE_COLOR, "Share")
+		var share := _make_button("Share replay", SHARE_COLOR, 24)
+		share.icon = SHARE_ICON
+		share.add_theme_constant_override("icon_max_width", 24)
+		share.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		share.pressed.connect(_on_web_share)
-		small.append(share)
+		row.add_child(share)
 	if not (web and can_share_files and phone):
 		for site in SITES:
 			if web and not site.get("web", true):
 				continue
-			var button := _make_icon_button(site.icon, site.color, site.name) if site.has("icon") \
-					else _make_button(site.name, site.color)
+			var button: Button
+			if web and can_share_files:
+				button = _make_icon_button(site.icon, site.color, site.name) if site.has("icon") \
+					else _make_button(site.name, site.color, 20)
+				button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
+			else:
+				button = _make_button(site.name, site.color, 20)
+				if site.has("icon"):
+					button.icon = site.icon
+					button.add_theme_constant_override("icon_max_width", 20)
+				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.tooltip_text = "Share on %s" % site.name
 			button.pressed.connect(_on_share.bind(site))
-			small.append(button)
-	for button in small:
-		button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
-		row.add_child(button)
-	_status = FruityText.make_plain_label("Share your replay!")
-	add_child(_status)
+			row.add_child(button)
+
+	_save_button = FruityText.make_button("Download replay" if web else "Save replay", SAVE_COLOR, 16)
+	_save_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_save_button.pressed.connect(_on_save)
+	add_child(_save_button)
 
 func _build_progress():
+	# The status replaces the progress bar in its fixed slot at completion.
+	# This keeps the share and restart buttons in place during encoding.
+	_feedback_slot = Control.new()
+	_feedback_slot.custom_minimum_size.y = 32
+	_feedback_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_feedback_slot)
 	_progress = ProgressBar.new()
 	_progress.show_percentage = false
 	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_save_button.add_child(_progress)
-	var background := _save_button.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
+	_feedback_slot.add_child(_progress)
+	_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := StyleBoxFlat.new()
 	background.bg_color = Color("#302639")
-	_save_button.add_theme_stylebox_override("disabled", background)
-	_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,
-		Control.PRESET_MODE_MINSIZE, background.border_width_left)
-	_progress.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	background.border_color = FruityText.OUTLINE_COLOR
+	background.set_border_width_all(2)
+	background.set_corner_radius_all(10)
+	_progress.add_theme_stylebox_override("background", background)
 	var fill := StyleBoxFlat.new()
-	fill.set_corner_radius_all(background.corner_radius_top_left - background.border_width_left)
-	fill.bg_color = SAVE_COLOR.darkened(0.18)
+	fill.set_corner_radius_all(8)
+	fill.bg_color = SHARE_COLOR
 	_progress.add_theme_stylebox_override("fill", fill)
 
 	var labels := HBoxContainer.new()
 	labels.alignment = BoxContainer.ALIGNMENT_CENTER
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_progress.add_child(labels)
 	labels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_creating = FruityText.make_plain_label(CREATING_LABEL)
 	_percent = FruityText.make_plain_label("100%")
 	for label in [_creating, _percent]:
-		label.add_theme_font_size_override("font_size", 19)
+		label.add_theme_font_size_override("font_size", 17)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		labels.add_child(label)
-	# Reserve space for every dot and digit so the row stays still.
 	_percent.custom_minimum_size = _percent.get_minimum_size()
-	_save_button.custom_minimum_size = _save_button.get_minimum_size().max(
-		labels.get_minimum_size() + background.get_minimum_size())
+	_feedback_slot.custom_minimum_size = _feedback_slot.custom_minimum_size.max(labels.get_minimum_size() + Vector2(12, 6))
+	_status = FruityText.make_plain_label("Replay ready!")
+	_status.add_theme_font_size_override("font_size", 17)
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feedback_slot.add_child(_status)
+	_status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# A short, non-modal pop-up keeps the progress visible and lets players
+	# retry the share action as soon as the browser can open its share sheet.
+	_toast = PanelContainer.new()
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.z_index = 10
+	var style := StyleBoxFlat.new()
+	style.bg_color = SHARE_COLOR
+	style.border_color = FruityText.OUTLINE_COLOR
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 5
+	_toast.add_theme_stylebox_override("panel", style)
+	var notice := FruityText.make_plain_label("Almost finished!")
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.add_child(notice)
+	_feedback_slot.add_child(_toast)
+	_toast.hide()
+
+func _can_share() -> bool:
+	if _available:
+		return true
+	if _maker:
+		_show_wait_notice()
+	return false
+
+func _show_wait_notice():
+	if _toast_tween and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast.show()
+	_toast.modulate.a = 1.0
+	_toast.reset_size()
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
+	_toast.position.y = -_toast.size.y - 6
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(1.2)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.25)
+	_toast_tween.tween_callback(_toast.hide)
 
 func _process(delta: float):
 	var percent := maxi(int(_progress.value), mini(99, roundi(_maker.replay_progress() * 100.0)))
@@ -180,13 +240,20 @@ func _process(delta: float):
 		_creating.visible_characters = _creating.text.length() - 3 + _dots
 
 func _set_ready(available: bool):
+	_available = available
 	for button in _buttons:
-		button.disabled = not available
-		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
-	_save_button.text = _save_label if available else ""
+		button.disabled = _maker == null
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _maker else Control.CURSOR_ARROW
+	_save_button.disabled = not available
+	_save_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
 	_progress.visible = not available
+	_status.visible = available
 	set_process(not available and _maker != null)
-	if not available:
+	if available:
+		if _toast_tween and _toast_tween.is_valid():
+			_toast_tween.kill()
+		_toast.hide()
+	else:
 		_progress.value = 0
 		_percent.text = "0%"
 		_dots = 1
@@ -194,6 +261,8 @@ func _set_ready(available: bool):
 		_dot_time = 0.0
 
 func _on_save():
+	if not _available:
+		return
 	if is_web():
 		_web_download()
 		_status.text = "Downloaded!"
@@ -212,6 +281,8 @@ func _on_save():
 	dialog.popup_centered_ratio(0.6)
 
 func _on_share(site: Dictionary):
+	if not _can_share():
+		return
 	if is_web():
 		_open_site_on_web(site)
 		return
@@ -243,6 +314,8 @@ func _on_share(site: Dictionary):
 ## Straight from the click, without waiting a frame: browsers only open the
 ## share sheet right after the player's click.
 func _on_web_share():
+	if not _can_share():
+		return
 	if _web_replay_base64 == "":
 		_web_replay_base64 = Marshalls.raw_to_base64(_maker.replay_bytes())
 	# Untyped: the function is the page's, unknown to Godot.
@@ -306,8 +379,8 @@ func _file_name() -> String:
 	var t := Time.get_datetime_dict_from_system()
 	return "%s-%04d%02d%02d-%02d%02d%02d.%s" % [_game_name(), t.year, t.month, t.day, t.hour, t.minute, t.second, _maker.replay_extension()]
 
-func _make_button(text: String, color: Color) -> Button:
-	var button := FruityText.make_button(text, color)
+func _make_button(text: String, color: Color, font_size := 17) -> Button:
+	var button := FruityText.make_button(text, color, font_size)
 	_buttons.append(button)
 	return button
 

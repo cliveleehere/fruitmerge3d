@@ -6,13 +6,15 @@ const PHOTO_SIZE := Vector2(244, 304)
 ## it stands apart from the title and the button.
 const PHOTO_MARGIN_TOP := 8.0
 const PHOTO_MARGIN_BOTTOM := 14.0
-## Room for the web build's row: Download replay, Share, X and Bluesky.
+## Room for the primary Share button and desktop site shortcuts.
 const SHARE_WIDTH := 320.0
 const MIN_SCREEN_MARGIN := 16.0
 const PHOTO_CAPTION_SIZE := 20
 const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
 
 const MergeCounter = preload("res://game/ui/merge_counter.gd")
+const HighScore = preload("res://game/ui/high_score.gd")
+static var _high_score: HighScore
 
 @export var detector: OverflowDetector
 @export var counter: MergeCounter
@@ -39,6 +41,7 @@ var _intro_title: VBoxContainer
 var _card: Control
 var _column: VBoxContainer
 var _score_label: RichTextLabel
+var _record_label: Control
 
 ## Placeholder in the column for the photo: a plain Control rather than a
 ## container, so the photo can pop in with scale and rotation.
@@ -60,7 +63,7 @@ func _ready():
 	else:
 		push_warning("GameOver: no OverflowDetector set; the game can't end.")
 
-func _build():
+func _build(new_high_score: bool):
 	_dim = ColorRect.new()
 	_dim.hide()
 	_dim.color = Color(0, 0, 0, 0.6)
@@ -98,11 +101,17 @@ func _build():
 	_score_label = FruityText.make("", 38)
 	_score_label.visible = recorder == null
 	column.add_child(_score_label)
+	if new_high_score:
+		_record_label = FruityText.make("New High score!", 30)
+	else:
+		_record_label = FruityText.make_plain_label("High score: %d" % _high_score.best)
+	_record_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_record_label)
 	if recorder:
 		_photo_slot = _slot(PHOTO_SIZE + Vector2(0, PHOTO_MARGIN_TOP + PHOTO_MARGIN_BOTTOM))
 		column.add_child(_photo_slot)
 		_build_photo()
-		# In place from the start (invisible, buttons disabled), so the column
+		# In place from the start, so the column
 		# doesn't move when it fades in.
 		_share = RecapShare.new()
 		_share.custom_minimum_size.x = SHARE_WIDTH
@@ -156,7 +165,9 @@ func _build_photo():
 
 func _on_overflowed():
 	if not _card:
-		_build()
+		if _high_score == null:
+			_high_score = HighScore.new()
+		_build(_high_score.record(counter.merges))
 	if cursor and cursor.has_method("stop"):
 		cursor.stop()
 	counter.hide()

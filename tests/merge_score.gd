@@ -2,6 +2,7 @@ extends SceneTree
 ## Run with Godot --headless -s res://tests/merge_score.gd
 
 func _initialize():
+	preload("res://game/ui/game_over.gd")._high_score = preload("res://game/ui/high_score.gd").new("")
 	await process_frame
 	change_scene_to_file("res://game/game.tscn")
 	await scene_changed

@@ -349,6 +349,8 @@ HTMLMediaElement.prototype.play = function (...args) {
     $state = Wait-GameState 'overflow and game-over reveal' { param($s) $s.overflowed -and $s.restart_button } 60
     $state = Wait-GameState 'Replay encoding and settled game-over card' { param($s) $s.replay_ready -and $s.download_ready -and $s.game_over_ready } 180
     Assert-Check ($state.replay_frames -ge 2 -and $state.score_caption -eq "$($state.score) fruits merged!") 'A real spill reveals game over and produces a scored replay'
+    Assert-Check ($state.share_ready -and $state.saved_high_score -ge $state.score -and $state.record_text -in @('New High score!', "High score: $($state.saved_high_score)")) 'Game-over sharing is available and the high score is saved on the device'
+    $highScore = $state.saved_high_score
     Write-Host "Game-over replay: $($state.replay_format), $($state.replay_bytes) bytes"
     Save-Screenshot '04-game-over'
     if ($BenchmarkReplay) {
@@ -364,6 +366,9 @@ HTMLMediaElement.prototype.play = function (...args) {
     Assert-Check ($state.drops -eq 0 -and $state.score -eq 0 -and $state.horizontal_queue) 'Play again resets gameplay and restores the mobile queue'
     Assert-Check (Invoke-JavaScript 'window.cartfulTestOriginalMusic === window.cartfulTestMusic && !window.cartfulTestMusic.paused') 'Music continues across rounds'
     Save-Screenshot '05-restarted'
+    $null = Invoke-JavaScript 'window.cartfulTestFixture("spill"); true'
+    $state = Wait-GameState 'high score on a later round' { param($s) $s.overflowed -and $s.game_over_ready } 60
+    Assert-Check ($state.score -eq 0 -and $state.saved_high_score -eq $highScore -and $state.record_text -eq "High score: $highScore") 'A lower score keeps the previous high score across Play again'
     Assert-Check ($browserErrors.Count -eq 0) "No browser or Godot script errors ($($browserErrors.Count))"
     Write-Host "Android Chrome checks passed: $($checks.Count)"
 } catch {

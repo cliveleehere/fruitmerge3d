@@ -75,8 +75,19 @@ func _update_hud():
 	if DisplayScale.debug_fps_cap > 0:
 		text += "Test cap %d FPS\n" % DisplayScale.debug_fps_cap
 	if recorder:
-		var encoded := recorder.gif_maker.encoded_frame_count() if recorder.gif_maker else 0
-		text += "GIF encoded  %d/%d\n" % [encoded, recorder.frames.size()]
+		var maker := recorder.gif_maker
+		var count := recorder.frames.size()
+		if maker == null:
+			text += "Replay frames  %d\n" % count
+		elif maker._video:
+			text += "MP4 encoding  %d%%\n" % mini(99, roundi(maker.replay_progress() * 100.0))
+		elif maker.replay_extension() == "mp4":
+			text += "MP4 encoded  %d/%d\n" % [count, count]
+		elif not maker._finishing and maker.prefer_video and GifMaker.VideoEncoder.available():
+			# AVC encoding starts at game over, after the score and final picture are known.
+			text += "MP4 queued  %d frames\n" % count
+		else:
+			text += "GIF encoded  %d/%d\n" % [maker.encoded_frame_count(), count]
 	text += "\n~   Toggle Debug UI"
 	text += "\nF1   " + ("Exit fly mode" if _flying else "Fly camera")
 	if _flying:

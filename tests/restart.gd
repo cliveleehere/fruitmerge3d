@@ -2,6 +2,7 @@ extends SceneTree
 ## Run with Godot --fixed-fps 60 -s res://tests/restart.gd (requires rendering).
 
 func _initialize():
+	preload("res://game/ui/game_over.gd")._high_score = preload("res://game/ui/high_score.gd").new("")
 	await process_frame
 	var music := root.get_node("Music") as AudioStreamPlayer
 	assert(music.playing)

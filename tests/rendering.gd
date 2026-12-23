@@ -2,11 +2,12 @@ extends SceneTree
 ## Run with Godot --fixed-fps 60 -s res://tests/rendering.gd (requires rendering).
 
 func _initialize():
+	preload("res://game/ui/game_over.gd")._high_score = preload("res://game/ui/high_score.gd").new("")
 	await RenderingServer.frame_post_draw
 	for platform in ["web_mobile", "web_desktop", "native_mobile", "native_desktop"]:
 		var mobile: bool = platform.ends_with("mobile")
 		var icons: bool = platform != "native_desktop"
-		var game := preload("res://game/game.tscn").instantiate()
+		var game := (load("res://game/game.tscn") as PackedScene).instantiate()
 		var panel = game.get_node("NextFruitPanel")
 		panel._horizontal = mobile
 		panel._web = platform.begins_with("web")

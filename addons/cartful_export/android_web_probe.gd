@@ -53,6 +53,9 @@ func _snapshot(_args: Array):
 	var aim: Vector3 = cursor.global_position
 	var maker := recorder.gif_maker
 	var replay_ready := maker != null and not maker.replay_bytes().is_empty()
+	var record_text := ""
+	if is_instance_valid(over._record_label):
+		record_text = over._record_label.get_parsed_text() if over._record_label is RichTextLabel else over._record_label.text
 	_window.cartfulTestState = JSON.stringify({
 		"round": str(game.get_instance_id()),
 		"android": OS.has_feature("web_android"),
@@ -84,6 +87,9 @@ func _snapshot(_args: Array):
 			and over._photo.scale.is_equal_approx(Vector2.ONE) and is_zero_approx(over._card.rotation)
 			and not over._play_again.disabled,
 		"score_caption": over._photo_caption.get_parsed_text() if is_instance_valid(over._photo_caption) else "",
+		"record_text": record_text,
+		"share_ready": is_instance_valid(over._share) and not over._share._buttons[0].disabled,
+		"saved_high_score": preload("res://game/ui/high_score.gd").new().best if not record_text.is_empty() else 0,
 		"restart_button": _button_point(over._play_again, viewport_size),
 	})
 
