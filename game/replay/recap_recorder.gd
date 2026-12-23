@@ -102,6 +102,7 @@ func _take(index: int):
 		return
 	if not gif_maker:
 		gif_maker = GifMaker.new()
+		gif_maker.prefer_video = true
 		add_child(gif_maker)
 		gif_maker.rest()
 	if not _view:

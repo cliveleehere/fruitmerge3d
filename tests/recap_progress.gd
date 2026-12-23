@@ -15,7 +15,7 @@ func _initialize():
 	for count in [2, 3, 1]:
 		share._process(0.5)
 		await process_frame
-		assert(share._creating.visible_characters == "Creating GIF".length() + count)
+		assert(share._creating.visible_characters == "Creating replay".length() + count)
 		assert(share._progress.value == 42 and share._percent.text == "42%")
 		assert(share._save_button.size.x == width)
 		assert(share._save_button.get_rect().size.x > share._progress.size.x)
@@ -26,8 +26,8 @@ func _initialize():
 	share.set_process(true)
 	maker.finished.emit()
 	assert(not share.is_processing() and not share._progress.visible)
-	assert(not share._save_button.disabled and share._save_button.text == "Save GIF")
+	assert(not share._save_button.disabled and share._save_button.text == "Save replay")
 	share.free()
 	maker.free()
-	print("GIF progress checks passed")
+	print("Replay progress checks passed")
 	quit()

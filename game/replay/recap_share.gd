@@ -1,19 +1,19 @@
 class_name RecapShare
 extends VBoxContainer
 ## Social sites' share links only take text, not a file. So on desktop a share
-## button saves the GIF to the Pictures folder, copies it to the clipboard as a
+## button saves the replay to the Pictures folder, copies it to the clipboard as a
 ## file (on Windows; elsewhere it shows it in the file manager instead), and
 ## opens the site's new-post page with a message filled in, for the player to
-## paste or attach the GIF.
+## paste or attach the replay.
 ##
-## In a web build, Download replay downloads the GIF, and a Share button opens
-## the browser's share sheet with the GIF attached, the message and a link to
+## In a web build, Download replay downloads the replay, and a Share button opens
+## the browser's share sheet with the replay attached, the message and a link to
 ## the game, where the browser can share files. On phones that is all: their
 ## share sheet lists the X and Bluesky apps. On desktop the X and Bluesky
 ## buttons stay too, as there the share sheet lists installed apps rather than
-## sites: they download the GIF and open the site's new-post page with the
+## sites: they download the replay and open the site's new-post page with the
 ## message and link, for the player to drag the download in. Browsers only let
-## a page copy text and PNG pictures, not GIFs, so the desktop's paste trick
+## a page copy text and PNG pictures, not video files or GIFs, so the desktop's paste trick
 ## can't work on the web.
 
 const GAME_URL := "https://shoohoo.itch.io/cartful"
@@ -21,7 +21,7 @@ const GAME_URL := "https://shoohoo.itch.io/cartful"
 ## Share links: {text} is the message, {url} the link to the game (both
 ## URL-encoded). A site
 ## with an icon shows its logo instead of its name ("X" already reads as one).
-## web = false leaves a site out of the web build: there the GIF can't be
+## web = false leaves a site out of the web build: there the replay can't be
 ## pasted, and a Reddit post with just the message and a link reads as
 ## self-promotion in most subreddits.
 const SITES := [
@@ -33,7 +33,7 @@ const SITES := [
 ]
 const SHARE_ICON := preload("res://game/ui/icons/share.svg")
 const SAVE_COLOR := Color(0.36, 0.72, 0.16)
-const CREATING_LABEL := "Creating GIF..."
+const CREATING_LABEL := "Creating replay..."
 const DOT_INTERVAL := 0.5
 const SHARE_COLOR := Color(0.55, 0.3, 0.85)
 ## The Share and site buttons, about square, so up to three fit beside
@@ -44,18 +44,18 @@ const SMALL_BUTTON_WIDTH := 44.0
 ## second), so keep it short.
 const SITE_OPEN_DELAY := 0.5
 
-## Helpers for the browser's share sheet, defined on the page once. The GIF
+## Helpers for the browser's share sheet, defined on the page once. The replay
 ## comes in as base64, the simplest way to hand bytes to JavaScript.
 const WEB_SHARE_JS := """
 window.fruitmergeCanShareFiles = function () {
 	if (!navigator.canShare) return false;
 	const file = new File([new Uint8Array([71, 73, 70])], "test.gif", { type: "image/gif" });
-	return navigator.canShare({ files: [file] });
+	return navigator.canShare({ files: [file] }) || navigator.canShare({files: [new File([new Uint8Array(8)], "test.mp4", {type: "video/mp4"})]});
 };
-window.fruitmergeShareGif = function (base64, name, text, url) {
+window.fruitmergeShareReplay = function (base64, name, text, url, mime) {
 	if (!navigator.canShare) return false;
 	const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-	const data = { files: [new File([bytes], name, { type: "image/gif" })], text: text, url: url };
+	const data = { files: [new File([bytes], name, { type: mime })], text: text, url: url };
 	if (!navigator.canShare(data)) return false;
 	// Rejects when the player closes the sheet without sharing: nothing to do.
 	navigator.share(data).catch(() => {});
@@ -77,7 +77,7 @@ var _buttons: Array[Button] = []
 ## Kept so sharing again doesn't save again.
 var _shared_path := ""
 var _copy_thread: Thread
-var _web_gif_base64 := ""
+var _web_replay_base64 := ""
 
 static func is_web() -> bool:
 	return OS.has_feature("web")
@@ -86,7 +86,7 @@ static func is_phone() -> bool:
 	return OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 ## Built straight away, buttons disabled, so a layout can hold its place
-## before there is a GIF; setup() hands it one.
+## before there is a replay; setup() hands it one.
 func _ready():
 	var can_share_files := false
 	if is_web():
@@ -99,7 +99,7 @@ func _ready():
 func setup(maker: GifMaker, message: String):
 	_maker = maker
 	_message = message
-	_set_ready(not maker.gif.is_empty())
+	_set_ready(not maker.replay_bytes().is_empty())
 	maker.finished.connect(_set_ready.bind(true))
 
 ## On phones the share sheet already lists the social apps.
@@ -111,7 +111,7 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
-	_save_label = "Download replay" if web else "Save GIF"
+	_save_label = "Download replay" if web else "Save replay"
 	_save_button = _make_button(_save_label, SAVE_COLOR)
 	_save_button.add_theme_font_size_override("font_size", 19)
 	_save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -169,7 +169,7 @@ func _build_progress():
 		labels.get_minimum_size() + background.get_minimum_size())
 
 func _process(delta: float):
-	var percent := mini(99, roundi(_maker.progress * 100.0))
+	var percent := maxi(int(_progress.value), mini(99, roundi(_maker.replay_progress() * 100.0)))
 	if _progress.value != percent:
 		_progress.value = percent
 		_percent.text = "%d%%" % percent
@@ -177,7 +177,7 @@ func _process(delta: float):
 	if _dot_time >= DOT_INTERVAL:
 		_dot_time = fmod(_dot_time, DOT_INTERVAL)
 		_dots = _dots % 3 + 1
-		_creating.visible_characters = CREATING_LABEL.length() - 3 + _dots
+		_creating.visible_characters = _creating.text.length() - 3 + _dots
 
 func _set_ready(available: bool):
 	for button in _buttons:
@@ -190,7 +190,7 @@ func _set_ready(available: bool):
 		_progress.value = 0
 		_percent.text = "0%"
 		_dots = 1
-		_creating.visible_characters = CREATING_LABEL.length() - 2
+		_creating.visible_characters = _creating.text.length() - 2
 		_dot_time = 0.0
 
 func _on_save():
@@ -202,7 +202,7 @@ func _on_save():
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray(["*.gif ; GIF images"])
+	dialog.filters = PackedStringArray(["*.mp4 ; MP4 video" if _maker.replay_extension() == "mp4" else "*.gif ; GIF images"])
 	dialog.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
 	dialog.current_file = _file_name()
 	dialog.file_selected.connect(func(path: String):
@@ -224,9 +224,9 @@ func _on_share(site: Dictionary):
 		_shared_path = path
 	if _copy_thread:
 		return  # Still copying for the last click.
-	# Copy the GIF before opening the page, so it is ready to paste there. On a
+	# Copy the replay before opening the page, so it is ready to paste there. On a
 	# thread: starting PowerShell takes most of a second.
-	_status.text = "Copying GIF..."
+	_status.text = "Copying replay..."
 	_copy_thread = Thread.new()
 	_copy_thread.start(_copy_file_to_clipboard.bind(_shared_path))
 	while _copy_thread.is_alive():
@@ -234,35 +234,35 @@ func _on_share(site: Dictionary):
 	var copied: bool = _copy_thread.wait_to_finish()
 	_copy_thread = null
 	if copied:
-		_status.text = "Paste GIF with Ctrl+V."
+		_status.text = "Paste replay with Ctrl+V."
 	else:
 		OS.shell_show_in_file_manager(_shared_path)
-		_status.text = "Attach GIF from Pictures."
+		_status.text = "Attach replay from Pictures."
 	OS.shell_open(_site_link(site))
 
 ## Straight from the click, without waiting a frame: browsers only open the
 ## share sheet right after the player's click.
 func _on_web_share():
-	if _web_gif_base64 == "":
-		_web_gif_base64 = Marshalls.raw_to_base64(_maker.gif)
+	if _web_replay_base64 == "":
+		_web_replay_base64 = Marshalls.raw_to_base64(_maker.replay_bytes())
 	# Untyped: the function is the page's, unknown to Godot.
 	var window = JavaScriptBridge.get_interface("window")
-	if window and window.fruitmergeShareGif(_web_gif_base64, _file_name(), _message, GAME_URL):
+	if window and window.fruitmergeShareReplay(_web_replay_base64, _file_name(), _message, GAME_URL, _mime_type()):
 		_status.text = "Pick where to share it!"
 		return
 	_web_download()
-	_status.text = "GIF downloaded instead."
+	_status.text = "Replay downloaded instead."
 
 ## Downloads every time, even if the player already did: the browser then shows
 ## the file in its downloads pop-up, ready to drag into the post.
 func _open_site_on_web(site: Dictionary):
 	_web_download()
-	_status.text = "Drag GIF from Downloads."
+	_status.text = "Drag replay from Downloads."
 	await get_tree().create_timer(SITE_OPEN_DELAY).timeout
 	OS.shell_open(_site_link(site))
 
 func _web_download():
-	JavaScriptBridge.download_buffer(_maker.gif, _file_name(), "image/gif")
+	JavaScriptBridge.download_buffer(_maker.replay_bytes(), _file_name(), _mime_type())
 
 func _site_link(site: Dictionary) -> String:
 	var link: String = site.url
@@ -289,19 +289,22 @@ func _copy_file_to_clipboard(path: String) -> bool:
 func _write(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		_status.text = "Couldn't save the GIF"
+		_status.text = "Couldn't save the replay"
 		push_warning("RecapShare: can't write %s: %s" % [path, error_string(FileAccess.get_open_error())])
 		return false
-	file.store_buffer(_maker.gif)
+	file.store_buffer(_maker.replay_bytes())
 	file.close()
 	return true
 
 func _game_name() -> String:
 	return ProjectSettings.get_setting("application/config/name", "game")
 
+func _mime_type() -> String:
+	return "video/mp4" if _maker.replay_extension() == "mp4" else "image/gif"
+
 func _file_name() -> String:
 	var t := Time.get_datetime_dict_from_system()
-	return "%s-%04d%02d%02d-%02d%02d%02d.gif" % [_game_name(), t.year, t.month, t.day, t.hour, t.minute, t.second]
+	return "%s-%04d%02d%02d-%02d%02d%02d.%s" % [_game_name(), t.year, t.month, t.day, t.hour, t.minute, t.second, _maker.replay_extension()]
 
 func _make_button(text: String, color: Color) -> Button:
 	var button := FruityText.make_button(text, color)

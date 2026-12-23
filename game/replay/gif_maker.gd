@@ -38,6 +38,10 @@ const FINISH_USEC := 30000
 const REST_USEC := 150000
 
 var use_thread := not OS.has_feature("web") or OS.has_feature("threads")
+const VideoEncoder = preload("res://game/replay/video_encoder.gd")
+var prefer_video := false
+var mp4 := PackedByteArray()
+var _video: VideoEncoder
 var gif := PackedByteArray()
 var progress := 0.0
 
@@ -58,6 +62,15 @@ var _completed := 0
 var _priority := false
 var _group := -1
 var _remaining: Array[GifEncoder.Picture] = []
+
+func replay_bytes() -> PackedByteArray:
+	return mp4 if not mp4.is_empty() else gif
+
+func replay_extension() -> String:
+	return "mp4" if not mp4.is_empty() else "gif"
+
+func replay_progress() -> float:
+	return _video.progress if _video else progress
 
 func prioritize_finish():
 	_priority = true
@@ -103,9 +116,23 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 	_completed = encoded_frame_count()
 	_finishing = true
 	progress = float(_completed) / pictures.size()
+	if prefer_video and VideoEncoder.available():
+		_video = VideoEncoder.new()
 	var frame := await _draw_frame(pictures[0].size, caption_text)
 	if _cancelled:
 		return
+	if _video:
+		var video := _video
+		var result := await video.encode(get_tree(), pictures, frame, hold)
+		if _cancelled:
+			return
+		_video = null
+		if not result.is_empty():
+			mp4 = result
+			progress = 1.0
+			set_process(false)
+			finished.emit()
+			return
 	frame.blit_rect(pictures[0].decode(), Rect2i(Vector2i.ZERO, pictures[0].size), Vector2i(BORDER, BORDER))
 	_round_corners(frame)
 	_full_size = frame.get_size()
@@ -158,7 +185,7 @@ func _process(delta: float):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_complete_picture()
-	if _finishing and _full_size == Vector2i.ZERO:
+	if _video or (_finishing and _full_size == Vector2i.ZERO):
 		return # Still drawing the footer.
 	if _encoder and _encoder.cancelled:
 		_complete_picture()
@@ -216,6 +243,9 @@ func cancel():
 	if _cancelled:
 		return
 	_cancelled = true
+	if _video:
+		_video.cancel()
+		_video = null
 	set_process(false)
 	if _group != -1:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
@@ -231,6 +261,7 @@ func cancel():
 	_footer = null
 	_pictures = []
 	gif = PackedByteArray()
+	mp4 = PackedByteArray()
 
 func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)

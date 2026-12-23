@@ -34,6 +34,7 @@ func _initialize():
 		var maker := recorder.gif_maker
 		assert(maker != null and recorder._view != null)
 		maker.use_thread = i % 2 == 0
+		maker.prefer_video = false
 		if i < 4:
 			# Force a backlog that outlasts the normal restart delay on either
 			# scheduling path, including on fast desktops.

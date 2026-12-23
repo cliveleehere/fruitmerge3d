@@ -6,7 +6,9 @@ param(
     [switch]$SkipExport,
     [switch]$KeepEmulator,
     [switch]$ShowEmulator,
-    [switch]$AdaptiveScaling
+    [switch]$AdaptiveScaling,
+    [int]$CdpTimeoutSeconds = 30,
+    [switch]$BenchmarkReplay
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,7 +64,7 @@ function Invoke-Cdp([string]$Method, [hashtable]$Parameters = @{}) {
     $id = ++$script:commandId
     $json = @{ id = $id; method = $Method; params = $Parameters } | ConvertTo-Json -Depth 20 -Compress
     $bytes = [Text.Encoding]::UTF8.GetBytes($json)
-    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds(30))
+    $timeout = [Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds($CdpTimeoutSeconds))
     try {
         [void]$socket.SendAsync([ArraySegment[byte]]::new($bytes), [Net.WebSockets.WebSocketMessageType]::Text, $true, $timeout.Token).GetAwaiter().GetResult()
         $buffer = New-Object byte[] 65536
@@ -345,9 +347,16 @@ HTMLMediaElement.prototype.play = function (...args) {
 
     $null = Invoke-JavaScript 'window.cartfulTestFixture("spill"); true'
     $state = Wait-GameState 'overflow and game-over reveal' { param($s) $s.overflowed -and $s.restart_button } 60
-    $state = Wait-GameState 'GIF encoding and settled game-over card' { param($s) $s.gif_ready -and $s.download_ready -and $s.game_over_ready } 180
-    Assert-Check ($state.replay_frames -ge 2 -and $state.score_caption -eq "$($state.score) fruits merged!") 'A real spill reveals game over and produces a scored GIF replay'
+    $state = Wait-GameState 'Replay encoding and settled game-over card' { param($s) $s.replay_ready -and $s.download_ready -and $s.game_over_ready } 180
+    Assert-Check ($state.replay_frames -ge 2 -and $state.score_caption -eq "$($state.score) fruits merged!") 'A real spill reveals game over and produces a scored replay'
+    Write-Host "Game-over replay: $($state.replay_format), $($state.replay_bytes) bytes"
     Save-Screenshot '04-game-over'
+    if ($BenchmarkReplay) {
+        $null = Invoke-JavaScript 'window.cartfulTestFixture("benchmark_replay"); true'
+        $benchmark = Wait-For 'replay encoding benchmark' { Invoke-JavaScript 'window.cartfulReplayBenchmark' } 180
+        $benchmark | Set-Content -LiteralPath (Join-Path $output 'replay-benchmark.json') -Encoding UTF8
+        Write-Host $benchmark
+    }
 
     $round = $state.round
     Tap $state.restart_button

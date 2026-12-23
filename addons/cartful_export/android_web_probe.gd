@@ -21,6 +21,7 @@ func _exit_tree():
 	_window.cartfulTestFixture = null
 	_window.cartfulTestState = null
 	_window.cartfulScaleTrace = null
+	_window.cartfulReplayBenchmark = null
 
 func _process(_delta: float):
 	# Record after the controller has run, before the frame is rendered. Keep
@@ -51,7 +52,7 @@ func _snapshot(_args: Array):
 	var camera_offset: Vector3 = camera.position - camera.get("target")
 	var aim: Vector3 = cursor.global_position
 	var maker := recorder.gif_maker
-	var gif_ready := maker != null and maker.gif.size() > 6 and maker.gif.slice(0, 6).get_string_from_ascii() == "GIF89a"
+	var replay_ready := maker != null and not maker.replay_bytes().is_empty()
 	_window.cartfulTestState = JSON.stringify({
 		"round": str(game.get_instance_id()),
 		"android": OS.has_feature("web_android"),
@@ -75,7 +76,9 @@ func _snapshot(_args: Array):
 		"close_help_button": _button_point(help._close_button, viewport_size),
 		"overflowed": game.get_node("OverflowDetector").has_overflowed(),
 		"replay_frames": recorder.frames.size(),
-		"gif_ready": gif_ready,
+		"replay_ready": replay_ready,
+		"replay_format": maker.replay_extension() if replay_ready else "",
+		"replay_bytes": maker.replay_bytes().size() if replay_ready else 0,
 		"download_ready": is_instance_valid(over._share) and not over._share._save_button.disabled,
 		"game_over_ready": is_instance_valid(over._photo) and over._photo.is_visible_in_tree()
 			and over._photo.scale.is_equal_approx(Vector2.ONE) and is_zero_approx(over._card.rotation)
@@ -92,6 +95,8 @@ func _fixture(args: Array):
 			_spawn_pair.call_deferred()
 		"spill":
 			_spawn_spill.call_deferred()
+		"benchmark_replay":
+			_benchmark_replay.call_deferred()
 		"scale_trace_start":
 			_scale_frames.clear()
 			_scale_phase = 0
@@ -135,3 +140,24 @@ func _spawn_berry(at: Vector3):
 	fruit.data = Fruit.CATALOG.fruits[0]
 	fruit.position = at
 	get_parent().add_child(fruit)
+
+func _benchmark_replay():
+	var recorder := get_parent().get_node("RecapRecorder") as RecapRecorder
+	var results: Array[Dictionary] = []
+	for video: bool in [false, true]:
+		var pictures: Array[GifEncoder.Picture] = []
+		for picture in recorder.frames:
+			pictures.append(GifEncoder.Picture.new(picture.decode(), picture.event))
+		var maker := GifMaker.new()
+		maker.prefer_video = video
+		add_child(maker)
+		maker.prioritize_finish()
+		var start := Time.get_ticks_usec()
+		maker.make(pictures, 1.5, "Replay benchmark")
+		await maker.finished
+		results.append({"requested": "mp4" if video else "gif", "format": maker.replay_extension(),
+			"frames": pictures.size(), "bytes": maker.replay_bytes().size(),
+			"milliseconds": (Time.get_ticks_usec() - start) / 1000.0})
+		maker.queue_free()
+		await get_tree().process_frame
+	_window.cartfulReplayBenchmark = JSON.stringify(results)
