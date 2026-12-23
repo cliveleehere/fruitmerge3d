@@ -1,7 +1,5 @@
-<!-- The usual share icon: three dots joined by two lines. White with the UI's dark outline. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-2 -2 28 28">
-<path d="M6 12 18 5M6 12 18 19" stroke="#3d0d2b" stroke-width="5" stroke-linecap="round"/>
-<g fill="#3d0d2b"><circle cx="18" cy="5" r="4.5"/><circle cx="6" cy="12" r="4.5"/><circle cx="18" cy="19" r="4.5"/></g>
-<path d="M6 12 18 5M6 12 18 19" stroke="#fff" stroke-width="2"/>
-<g fill="#fff"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></g>
+﻿<!-- The familiar Android share symbol, drawn in Cartful's dark plum. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<path d="M6 12 18 5M6 12 18 19" fill="none" stroke="#3d0d2b" stroke-width="2.5" stroke-linecap="round"/>
+<g fill="#3d0d2b"><circle cx="18" cy="5" r="3.3"/><circle cx="6" cy="12" r="3.3"/><circle cx="18" cy="19" r="3.3"/></g>
 </svg>

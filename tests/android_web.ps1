@@ -350,6 +350,10 @@ HTMLMediaElement.prototype.play = function (...args) {
     $state = Wait-GameState 'Replay encoding and settled game-over card' { param($s) $s.replay_ready -and $s.download_ready -and $s.game_over_ready } 180
     Assert-Check ($state.replay_frames -ge 2 -and $state.score_caption -eq "$($state.score) fruits merged!") 'A real spill reveals game over and produces a scored replay'
     Assert-Check ($state.share_ready -and $state.saved_high_score -ge $state.score -and $state.record_text -in @('New High score!', "High score: $($state.saved_high_score)")) 'Game-over sharing is available and the high score is saved on the device'
+    Assert-Check ($state.share_button[1] -gt 0.65 -and $state.encoding_status[1] -lt $state.download_button[1] -and $state.download_button[1] -lt $state.share_button[1] -and $state.share_button[1] -lt $state.restart_button[1]) 'Download is above Share and Play again, with the main actions in the lower thumb zone'
+    Assert-Check ($state.share_height -ge 48 -and $state.restart_height -ge 44 -and $state.download_height -ge 44) 'Game-over actions retain comfortable touch targets'
+    Assert-Check ([Math]::Abs($state.share_width - $state.restart_width) -lt 1 -and [Math]::Abs($state.share_height - $state.restart_height) -lt 1) 'Share and Play again have aligned touch targets'
+    Assert-Check $state.fullscreen_clear 'The main action targets are clear of the fullscreen button'
     $highScore = $state.saved_high_score
     Write-Host "Game-over replay: $($state.replay_format), $($state.replay_bytes) bytes"
     Save-Screenshot '04-game-over'

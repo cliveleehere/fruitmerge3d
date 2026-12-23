@@ -9,8 +9,10 @@ const PHOTO_MARGIN_BOTTOM := 14.0
 ## Room for the primary Share button and desktop site shortcuts.
 const SHARE_WIDTH := 320.0
 const MIN_SCREEN_MARGIN := 16.0
+const PORTRAIT_BOTTOM_MARGIN := 24.0
+const MIN_PHOTO_SCALE := 0.45
 const PHOTO_CAPTION_SIZE := 20
-const PLAY_AGAIN_COLOR := Color(0.3, 0.72, 0.25)
+const PLAY_AGAIN_COLOR := Color("#70d33b")
 
 const MergeCounter = preload("res://game/ui/merge_counter.gd")
 const HighScore = preload("res://game/ui/high_score.gd")
@@ -39,13 +41,17 @@ var _restarting := false
 var _dim: ColorRect
 var _intro_title: VBoxContainer
 var _card: Control
-var _column: VBoxContainer
+var _column: BoxContainer
+var _result_column: VBoxContainer
+var _actions: VBoxContainer
+var _download: Button
 var _score_label: RichTextLabel
 var _record_label: Control
 
 ## Placeholder in the column for the photo: a plain Control rather than a
 ## container, so the photo can pop in with scale and rotation.
 var _photo_slot: Control
+var _photo_fit: Control
 var _photo: Control
 var _photo_image: TextureRect
 var _photo_caption: RichTextLabel
@@ -87,44 +93,63 @@ func _build(new_high_score: bool):
 	add_child(_card)
 	get_viewport().size_changed.connect(_fit_card)
 
-	_column = VBoxContainer.new()
+	_column = BoxContainer.new()
+	_column.vertical = true
+	_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	var column := _column
 	column.add_theme_constant_override("separation", 14)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(column)
+	_result_column = VBoxContainer.new()
+	_result_column.add_theme_constant_override("separation", 14)
+	_result_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_result_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	column.add_child(_result_column)
 	if detector and detector.spilled_fruit:
 		# The pile can hide a small fruit falling over the far wall.
 		var fruit_name := detector.spilled_fruit.fruit_name
 		var a_or_an := "An" if fruit_name[0].to_lower() in ["a", "e", "i", "o", "u"] else "A"
-		column.add_child(FruityText.make_plain_label("%s %s fell out!" % [a_or_an, fruit_name]))
+		_result_column.add_child(FruityText.make_plain_label("%s %s fell out!" % [a_or_an, fruit_name]))
 	_score_label = FruityText.make("", 38)
 	_score_label.visible = recorder == null
-	column.add_child(_score_label)
+	_result_column.add_child(_score_label)
 	if new_high_score:
 		_record_label = FruityText.make("New High score!", 30)
 	else:
 		_record_label = FruityText.make_plain_label("High score: %d" % _high_score.best)
 	_record_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(_record_label)
+	_result_column.add_child(_record_label)
 	if recorder:
 		_photo_slot = _slot(PHOTO_SIZE + Vector2(0, PHOTO_MARGIN_TOP + PHOTO_MARGIN_BOTTOM))
-		column.add_child(_photo_slot)
+		_result_column.add_child(_photo_slot)
 		_build_photo()
-		# In place from the start, so the column
-		# doesn't move when it fades in.
+
+	_actions = VBoxContainer.new()
+	_actions.add_theme_constant_override("separation", 8)
+	_actions.custom_minimum_size.x = SHARE_WIDTH
+	_actions.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_actions)
+	if recorder:
+		# Reserve the action row before the last capture so it never jumps as encoding finishes.
 		_share = RecapShare.new()
-		_share.custom_minimum_size.x = SHARE_WIDTH
-		_share.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_share.size_flags_horizontal = Control.SIZE_FILL
 		_share.modulate.a = 0.0
-		column.add_child(_share)
-	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 26)
-	_play_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_play_again.custom_minimum_size.x = 190
+		_actions.add_child(_share)
+	_play_again = FruityText.make_button("Play again", PLAY_AGAIN_COLOR, 24)
+	_play_again.size_flags_horizontal = Control.SIZE_FILL
+	_play_again.custom_minimum_size.y = RecapShare.SHARE_HEIGHT
+	_play_again.add_theme_constant_override("outline_size", 0)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_play_again.add_theme_color_override(state, FruityText.OUTLINE_COLOR)
+	_play_again.add_theme_color_override("font_disabled_color", FruityText.OUTLINE_COLOR * Color(1, 1, 1, 0.55))
 	_play_again.disabled = true
 	_play_again.pressed.connect(_restart)
-
-	column.add_child(_play_again)
+	_actions.add_child(_play_again)
+	if _share:
+		_download = _share.download_button()
 
 func _slot(slot_size: Vector2) -> Control:
 	var slot := Control.new()
@@ -134,6 +159,10 @@ func _slot(slot_size: Vector2) -> Control:
 	return slot
 
 func _build_photo():
+	# Fit the photo independently from the buttons while leaving its pop-in animation intact.
+	_photo_fit = Control.new()
+	_photo_fit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_photo_slot.add_child(_photo_fit)
 	_photo = PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = GifMaker.PAPER_COLOR
@@ -149,7 +178,7 @@ func _build_photo():
 	_photo.position.y = PHOTO_MARGIN_TOP
 	_photo.pivot_offset = PHOTO_SIZE * 0.5
 	_photo.visible = false
-	_photo_slot.add_child(_photo)
+	_photo_fit.add_child(_photo)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
@@ -278,18 +307,76 @@ func _pop_in():
 	tween.tween_property(_card, "rotation", 0.0, pop_time) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+func _thumb_layout(screen: Vector2) -> bool:
+	# The narrow portrait layout also helps a resized desktop browser emulate a phone.
+	return screen.y > screen.x and (screen.x <= 560.0 or RecapShare.is_phone() or OS.has_feature("mobile"))
+
 func _fit_card():
+	var screen := get_viewport().get_visible_rect().size
+	var room := _card_room()
+	var side_by_side := _photo_slot != null and _photo_slot.visible and screen.x > screen.y \
+		and room.y < 460.0 and room.x >= 460.0
+	_column.vertical = not side_by_side
+	_column.add_theme_constant_override("separation", 22 if side_by_side else 14)
+	var action_width := minf(SHARE_WIDTH, room.x * 0.53 if side_by_side else room.x)
+	_actions.custom_minimum_size.x = action_width
+	_result_column.custom_minimum_size.x = minf(270.0, room.x - action_width - 22.0) if side_by_side else 0.0
+	_result_column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if side_by_side else Control.SIZE_FILL
+	if _photo_slot and _photo_slot.visible:
+		var base_size := PHOTO_SIZE + Vector2(0, PHOTO_MARGIN_TOP + PHOTO_MARGIN_BOTTOM)
+		var header_height := _result_column.get_combined_minimum_size().y - _photo_slot.custom_minimum_size.y
+		var photo_scale := 1.0
+		if side_by_side:
+			# A short landscape screen puts the actions beside the photo, within reach of the right thumb.
+			var photo_room := Vector2(room.x - _actions.get_combined_minimum_size().x - 22.0, room.y - header_height)
+			photo_scale = clampf(minf(photo_room.x / base_size.x, photo_room.y / base_size.y), MIN_PHOTO_SCALE, 1.0)
+		elif _thumb_layout(screen):
+			# Spend tight vertical space on usable touch targets before scaling the entire card.
+			var other_height := header_height + _actions.get_combined_minimum_size().y + 14.0
+			photo_scale = clampf((room.y - other_height) / base_size.y, MIN_PHOTO_SCALE, 1.0)
+		_photo_slot.custom_minimum_size = base_size * photo_scale
+		_photo_fit.scale = Vector2.ONE * photo_scale
 	var card_size := _column.get_combined_minimum_size()
 	_card.size = card_size
 	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
-	_card.position.y += _title_space() * 0.5
+	_card.position.x -= (_right_margin(screen) - MIN_SCREEN_MARGIN) * 0.5
 	_card.pivot_offset = card_size * 0.5
+	var fit := _fit_scale()
+	if _thumb_layout(screen):
+		# Keep the full-width Share action near the lower thumb zone on tall phones.
+		_card.position.y = screen.y - _bottom_margin(screen) - card_size.y * (1.0 + fit) * 0.5
+	else:
+		_card.position.y += _title_space() * 0.5
 	if visible:
-		_card.scale = Vector2.ONE * _fit_scale()
+		_card.scale = Vector2.ONE * fit
+
+func _fullscreen_clearance() -> float:
+	if is_instance_valid(fullscreen_button) and fullscreen_button is FullscreenButton:
+		return fullscreen_button.margin + fullscreen_button.button_size + 8.0
+	return MIN_SCREEN_MARGIN
+
+func _bottom_margin(screen: Vector2) -> float:
+	if not _thumb_layout(screen):
+		return MIN_SCREEN_MARGIN
+	# The full-width Play again button must clear the independent fullscreen control.
+	var action_width := minf(SHARE_WIDTH, screen.x - 2.0 * MIN_SCREEN_MARGIN)
+	if (screen.x - action_width) * 0.5 < _fullscreen_clearance():
+		return maxf(PORTRAIT_BOTTOM_MARGIN, _fullscreen_clearance())
+	return PORTRAIT_BOTTOM_MARGIN
+
+func _right_margin(screen: Vector2) -> float:
+	if screen.x > screen.y and screen.y < 460.0:
+		return _fullscreen_clearance()
+	return MIN_SCREEN_MARGIN
+
+func _card_room() -> Vector2:
+	var screen := get_viewport().get_visible_rect().size
+	var room := screen - Vector2(MIN_SCREEN_MARGIN + _right_margin(screen), MIN_SCREEN_MARGIN + _bottom_margin(screen))
+	room.y -= _title_space()
+	return room.max(Vector2.ONE)
 
 func _fit_scale() -> float:
-	var room := get_viewport().get_visible_rect().size - Vector2.ONE * MIN_SCREEN_MARGIN * 2.0
-	room.y -= _title_space()
+	var room := _card_room()
 	var card_size := _column.get_combined_minimum_size()
 	return minf(1.0, minf(room.x / card_size.x, room.y / card_size.y))
 

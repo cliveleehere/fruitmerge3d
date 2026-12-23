@@ -53,6 +53,9 @@ func _snapshot(_args: Array):
 	var aim: Vector3 = cursor.global_position
 	var maker := recorder.gif_maker
 	var replay_ready := maker != null and not maker.replay_bytes().is_empty()
+	var fullscreen_clear := true
+	if is_instance_valid(over._play_again) and is_instance_valid(over.fullscreen_button) and over.fullscreen_button._button.visible:
+		fullscreen_clear = not over._play_again.get_global_rect().intersects(over.fullscreen_button._button.get_global_rect())
 	var record_text := ""
 	if is_instance_valid(over._record_label):
 		record_text = over._record_label.get_parsed_text() if over._record_label is RichTextLabel else over._record_label.text
@@ -82,7 +85,7 @@ func _snapshot(_args: Array):
 		"replay_ready": replay_ready,
 		"replay_format": maker.replay_extension() if replay_ready else "",
 		"replay_bytes": maker.replay_bytes().size() if replay_ready else 0,
-		"download_ready": is_instance_valid(over._share) and not over._share._save_button.disabled,
+		"download_ready": is_instance_valid(over._share) and over._share._available,
 		"game_over_ready": is_instance_valid(over._photo) and over._photo.is_visible_in_tree()
 			and over._photo.scale.is_equal_approx(Vector2.ONE) and is_zero_approx(over._card.rotation)
 			and not over._play_again.disabled,
@@ -91,6 +94,15 @@ func _snapshot(_args: Array):
 		"share_ready": is_instance_valid(over._share) and not over._share._buttons[0].disabled,
 		"saved_high_score": preload("res://game/ui/high_score.gd").new().best if not record_text.is_empty() else 0,
 		"restart_button": _button_point(over._play_again, viewport_size),
+		"share_button": _button_point(over._share._buttons[0], viewport_size) if is_instance_valid(over._share) else null,
+		"encoding_status": _button_point(over._share._feedback_slot, viewport_size) if is_instance_valid(over._share) else null,
+		"share_width": over._share._buttons[0].get_parent().size.x * over._card.scale.x if is_instance_valid(over._share) else 0.0,
+		"restart_width": over._play_again.size.x * over._card.scale.x if is_instance_valid(over._play_again) else 0.0,
+		"download_button": _button_point(over._download, viewport_size),
+		"share_height": over._share._buttons[0].size.y * over._card.scale.y if is_instance_valid(over._share) else 0.0,
+		"restart_height": over._play_again.size.y * over._card.scale.y if is_instance_valid(over._play_again) else 0.0,
+		"download_height": over._download.size.y * over._card.scale.y if is_instance_valid(over._download) else 0.0,
+		"fullscreen_clear": fullscreen_clear,
 	})
 
 func _fixture(args: Array):

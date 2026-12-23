@@ -19,13 +19,20 @@ func _check_share(share: RecapShare):
 	var maker := GifMaker.new()
 	assert(not share.is_processing())
 	share.setup(maker, "test")
-	assert(share.is_processing() and share._save_button.disabled)
+	assert(share.is_processing() and not share._save_button.disabled)
 	assert(not share._buttons[0].disabled)
 	share.set_process(false)
 	await process_frame
 	var share_position := share._buttons[0].position
 	var save_position := share._save_button.position
 	assert(share._progress.get_parent() != share._save_button)
+	assert(is_equal_approx(share._progress.size.y, RecapShare.PROGRESS_HEIGHT))
+	var track_rect := share._progress.get_global_rect()
+	var action_rect: Rect2 = share._buttons[0].get_parent().get_global_rect()
+	assert(is_equal_approx(track_rect.position.x, action_rect.position.x))
+	assert(is_equal_approx(track_rect.size.x, action_rect.size.x))
+	assert(share._encoding_labels.position.y + share._encoding_labels.size.y < share._progress.position.y)
+	assert(share._encoding_labels.visible)
 	assert(share._save_button.size.y < share._buttons[0].size.y)
 	maker.progress = 0.42
 	for count in [2, 3, 1]:
@@ -36,7 +43,8 @@ func _check_share(share: RecapShare):
 		assert(share._progress.size.x >= share._creating.size.x + share._percent.size.x)
 	share._buttons[0].pressed.emit()
 	assert(share._toast.visible and share._toast.get_child(0).text == "Almost finished!")
-	share._buttons[0].pressed.emit()
+	share._toast.hide()
+	share._save_button.pressed.emit()
 	assert(share._toast.visible and share._progress.visible)
 	maker.progress = 1.0
 	share._process(0.01)
@@ -46,6 +54,7 @@ func _check_share(share: RecapShare):
 	maker.finished.emit()
 	await process_frame
 	assert(not share.is_processing() and not share._progress.visible and not share._toast.visible)
+	assert(not share._encoding_labels.visible)
 	assert(not share._save_button.disabled and not share._buttons[0].disabled)
 	assert(share._buttons[0].position == share_position and share._save_button.position == save_position)
 	share.free()
