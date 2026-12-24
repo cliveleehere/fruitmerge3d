@@ -349,8 +349,8 @@ HTMLMediaElement.prototype.play = function (...args) {
     $state = Wait-GameState 'overflow and game-over reveal' { param($s) $s.overflowed -and $s.restart_button } 60
     $state = Wait-GameState 'Replay encoding and settled game-over card' { param($s) $s.replay_ready -and $s.download_ready -and $s.game_over_ready } 180
     Assert-Check ($state.replay_frames -ge 2 -and $state.score_caption -eq "$($state.score) fruits merged!") 'A real spill reveals game over and produces a scored replay'
-    Assert-Check ($state.share_ready -and $state.saved_high_score -ge $state.score -and $state.record_text -in @("New High Score! $($state.score) Fruits Merged", "You merged $($state.score) fruits. High score is $($state.saved_high_score)")) 'Game-over sharing is available and the high score is saved on the device'
-    Assert-Check ($state.share_button[1] -gt 0.65 -and $state.encoding_status[1] -lt $state.download_button[1] -and $state.download_button[1] -lt $state.share_button[1] -and $state.share_button[1] -lt $state.restart_button[1]) 'Download is above Share and Play again, with the main actions in the lower thumb zone'
+    Assert-Check ($state.share_ready -and $state.saved_high_score -ge $state.score -and $state.record_text -eq "$($state.score) merged") 'Game-over sharing is available and the high score is saved on the device'
+    Assert-Check ([Math]::Abs($state.card_center - $state.available_center) -le 1 -and $state.encoding_status[1] -lt $state.download_button[1] -and $state.download_button[1] -lt $state.share_button[1] -and $state.share_button[1] -lt $state.restart_button[1]) 'Download is above Share and Play again, with the card centered below the title'
     Assert-Check ($state.share_height -ge 48 -and $state.restart_height -ge 44 -and $state.download_height -ge 44) 'Game-over actions retain comfortable touch targets'
     Assert-Check ([Math]::Abs($state.share_width - $state.restart_width) -lt 1 -and [Math]::Abs($state.share_height - $state.restart_height) -lt 1) 'Share and Play again have aligned touch targets'
     Assert-Check $state.fullscreen_clear 'The main action targets are clear of the fullscreen button'
@@ -372,7 +372,7 @@ HTMLMediaElement.prototype.play = function (...args) {
     Save-Screenshot '05-restarted'
     $null = Invoke-JavaScript 'window.cartfulTestFixture("spill"); true'
     $state = Wait-GameState 'high score on a later round' { param($s) $s.overflowed -and $s.game_over_ready } 60
-    Assert-Check ($state.score -eq 0 -and $state.saved_high_score -eq $highScore -and $state.record_text -eq "You merged 0 fruits. High score is $highScore") 'A lower score displays the round score and keeps the previous high score across Play again'
+    Assert-Check ($state.score -eq 0 -and $state.saved_high_score -eq $highScore -and $state.record_text -eq "0 merged" -and $state.record_detail -like "*$highScore away from best") 'A lower score displays the round score and keeps the previous high score across Play again'
     Assert-Check ($browserErrors.Count -eq 0) "No browser or Godot script errors ($($browserErrors.Count))"
     Write-Host "Android Chrome checks passed: $($checks.Count)"
 } catch {

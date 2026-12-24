@@ -4,8 +4,7 @@ const GROAN_SOUND := "res://game/sounds/crowd_disappointment.ogg"
 const PHOTO_SIZE := Vector2(244, 304)
 ## Extra room above and below the photo, on top of the column's spacing, so
 ## it stands apart from the title and the button.
-const PHOTO_MARGIN_TOP := 8.0
-const PHOTO_MARGIN_BOTTOM := 14.0
+const PHOTO_MARGIN := 22.0
 ## Room for the primary Share button and desktop site shortcuts.
 const SHARE_WIDTH := 320.0
 const MIN_SCREEN_MARGIN := 16.0
@@ -38,14 +37,13 @@ const REVEAL_DELAY := 3.5
 ## recap and share it without losing it.
 var _play_again: Button
 var _restarting := false
-var _dim: ColorRect
+var _dim: TextureRect
 var _intro_title: VBoxContainer
 var _card: Control
 var _column: BoxContainer
 var _result_column: VBoxContainer
 var _actions: VBoxContainer
 var _download: Button
-var _score_label: RichTextLabel
 var _record_label: Control
 
 ## Placeholder in the column for the photo: a plain Control rather than a
@@ -70,9 +68,16 @@ func _ready():
 		push_warning("GameOver: no OverflowDetector set; the game can't end.")
 
 func _build(new_high_score: bool):
-	_dim = ColorRect.new()
+	_dim = TextureRect.new()
 	_dim.hide()
-	_dim.color = Color(0, 0, 0, 0.6)
+	var scrim := GradientTexture2D.new()
+	scrim.fill = GradientTexture2D.FILL_RADIAL
+	scrim.fill_from = Vector2(0.5, 0.4)
+	scrim.fill_to = Vector2(0.5, 1.0)
+	scrim.gradient = Gradient.new()
+	scrim.gradient.colors = PackedColorArray([Color("#1c1028b0"), Color("#10091b70")])
+	_dim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dim.texture = scrim
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
@@ -106,22 +111,47 @@ func _build(new_high_score: bool):
 	_result_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_child(_result_column)
+	var panel := PanelContainer.new()
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("#30162cb8")
+	background.set_corner_radius_all(18)
+	background.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", background)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_result_column.add_child(panel)
+	var header := VBoxContainer.new()
+	header.add_theme_constant_override("separation", 2)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(header)
 	if detector and detector.spilled_fruit:
 		# The pile can hide a small fruit falling over the far wall.
 		var fruit_name := detector.spilled_fruit.fruit_name
 		var a_or_an := "An" if fruit_name[0].to_lower() in ["a", "e", "i", "o", "u"] else "A"
-		_result_column.add_child(FruityText.make_plain_label("%s %s fell out!" % [a_or_an, fruit_name]))
-	_score_label = FruityText.make("", 38)
-	_score_label.visible = recorder == null
-	_result_column.add_child(_score_label)
-	if new_high_score:
-		_record_label = FruityText.make("New High Score! %d Fruits Merged" % counter.merges, 30)
-	else:
-		_record_label = FruityText.make_plain_label("You merged %d fruits. High score is %d" % [counter.merges, _high_score.best])
+		var cause := FruityText.make_plain_label("%s %s fell out!" % [a_or_an, fruit_name])
+		cause.add_theme_font_size_override("font_size", 18)
+		header.add_child(cause)
+	_record_label = FruityText.make_plain_label("%d merged" % counter.merges)
+	_record_label.add_theme_font_size_override("font_size", 24)
 	_record_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_column.add_child(_record_label)
+	var record_row := HBoxContainer.new()
+	record_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	record_row.add_theme_constant_override("separation", 10)
+	record_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(record_row)
+	record_row.add_child(_record_label)
+	if new_high_score:
+		_record_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		record_row.add_child(RecordBadge.new())
+	else:
+		var gap := _high_score.best - counter.merges
+		var detail := "Tied best" if gap == 0 else "%d away from best" % gap
+		var delta := FruityText.make_plain_label("· " + detail)
+		delta.add_theme_font_size_override("font_size", 18)
+		delta.add_theme_color_override("font_color", Color("#ffdf91"))
+		record_row.add_child(delta)
 	if recorder:
-		_photo_slot = _slot(PHOTO_SIZE + Vector2(0, PHOTO_MARGIN_TOP + PHOTO_MARGIN_BOTTOM))
+		_photo_slot = _slot(PHOTO_SIZE + Vector2(0, PHOTO_MARGIN * 2))
 		_result_column.add_child(_photo_slot)
 		_build_photo()
 
@@ -169,16 +199,22 @@ func _build_photo():
 	style.set_corner_radius_all(GifMaker.PHOTO_RADIUS)
 	style.set_content_margin_all(12)
 	style.content_margin_bottom = GifMaker.PHOTO_BOTTOM_MARGIN
-	style.shadow_color = Color(0, 0, 0, 0.4)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(4, 6)
+	style.set_border_width_all(1)
+	style.border_color = Color("#e9d9c5")
+	style.shadow_color = Color("#190d20a6")
+	style.shadow_size = 16
+	style.shadow_offset = Vector2(1, 7)
 	_photo.add_theme_stylebox_override("panel", style)
 	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_photo.size = PHOTO_SIZE
-	_photo.position.y = PHOTO_MARGIN_TOP
+	_photo.position.y = PHOTO_MARGIN
 	_photo.pivot_offset = PHOTO_SIZE * 0.5
 	_photo.visible = false
 	_photo_fit.add_child(_photo)
+	var grain := GifMaker.paper_grain()
+	_photo.draw.connect(func():
+		_photo.draw_texture_rect(grain, Rect2(Vector2(2, 2), _photo.size - Vector2(4, 4)), true)
+	)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
@@ -214,7 +250,6 @@ func _on_overflowed():
 	if camera and camera.has_method("start_game_over_orbit"):
 		camera.start_game_over_orbit(REVEAL_DELAY)
 	var caption := GifMaker.caption(counter.merges)
-	FruityText.set_text(_score_label, caption)
 	if _photo_caption:
 		_photo_caption.text = "[center]%s[/center]" % caption
 	var groan := AudioStreamPlayer.new()
@@ -261,7 +296,6 @@ func _start_recap():
 		return
 	_recap = recorder.frames
 	if _recap.is_empty():
-		_score_label.visible = true
 		_photo_slot.visible = false
 		_share.visible = false
 		_fit_card()
@@ -290,7 +324,7 @@ func _start_share():
 
 	var message :=  "I merged %d fruits in Cartful! " % [counter.merges]
 	for i in range(counter.watermelons):
-		message += "🍉"
+		message += "ðŸ‰"
 	
 	_share.setup(maker, message)
 
@@ -332,7 +366,7 @@ func _fit_card():
 	_result_column.custom_minimum_size.x = minf(270.0, room.x - action_width - 22.0) if side_by_side else 0.0
 	_result_column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if side_by_side else Control.SIZE_FILL
 	if _photo_slot and _photo_slot.visible:
-		var base_size := PHOTO_SIZE + Vector2(0, PHOTO_MARGIN_TOP + PHOTO_MARGIN_BOTTOM)
+		var base_size := PHOTO_SIZE + Vector2(0, PHOTO_MARGIN * 2)
 		var header_height := _result_column.get_combined_minimum_size().y - _photo_slot.custom_minimum_size.y
 		var photo_scale := 1.0
 		if side_by_side:
@@ -351,11 +385,10 @@ func _fit_card():
 	_card.position.x -= (_right_margin(screen) - MIN_SCREEN_MARGIN) * 0.5
 	_card.pivot_offset = card_size * 0.5
 	var fit := _fit_scale()
-	if _thumb_layout(screen):
-		# Keep the full-width Share action near the lower thumb zone on tall phones.
-		_card.position.y = screen.y - _bottom_margin(screen) - card_size.y * (1.0 + fit) * 0.5
-	else:
-		_card.position.y += _title_space() * 0.5
+	## Only shift up when the centered buttons would overlap the fullscreen control.
+	var center_y := (_title_space() + screen.y) * 0.5
+	var lowest_center := screen.y - _bottom_margin(screen) - card_size.y * fit * 0.5
+	_card.position.y = minf(center_y, lowest_center) - _card.pivot_offset.y
 	if visible:
 		_card.scale = Vector2.ONE * fit
 
@@ -399,3 +432,45 @@ func _restart():
 		recorder.discard()
 	# Let the button signal and any other callbacks this frame finish first.
 	get_tree().reload_current_scene.call_deferred()
+
+class RecordBadge extends Control:
+	const INK := FruityText.OUTLINE_COLOR
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(100, 84)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center := Vector2(50, 34)
+		_shape(_burst(center, 16, 33, 29), Color("#ffda39"))
+		draw_circle(center, 25, Color("#ff941c"), true, -1, true)
+		draw_circle(center, 23, Color("#fff29a"), false, 2, true)
+		draw_texture_rect(preload("res://fruit/icons/watermelon.png"), Rect2(35, 11, 32, 32), false)
+		draw_texture_rect(preload("res://fruit/icons/strawberry.png"), Rect2(28, 26, 25, 25), false)
+		draw_texture_rect(preload("res://fruit/icons/blueberry.png"), Rect2(50, 31, 18, 18), false)
+
+		for side in [-1, 1]:
+			var tail := PackedVector2Array()
+			for point in [Vector2(30, 56), Vector2(49, 59), Vector2(43, 69),
+					Vector2(47, 81), Vector2(24, 76)]:
+				tail.append(Vector2(50 + side * point.x, point.y))
+			_shape(tail, Color("#cf2451"))
+		_shape(PackedVector2Array([Vector2(8, 50), Vector2(50, 46), Vector2(92, 50),
+				Vector2(90, 71), Vector2(50, 68), Vector2(10, 71)]), Color("#ff4160"))
+		var font := FruityText.font()
+		var title := "High Score!"
+		var pos := Vector2(50 - font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2, 63)
+		draw_string_outline(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, INK)
+		draw_string(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+	func _burst(center: Vector2, tips: int, outer: float, inner: float) -> PackedVector2Array:
+		var points := PackedVector2Array()
+		for i in tips * 2:
+			var radius := outer if i % 2 == 0 else inner
+			points.append(center + Vector2.UP.rotated(i * PI / tips) * radius)
+		return points
+
+	func _shape(points: PackedVector2Array, color: Color) -> void:
+		draw_colored_polygon(points, color)
+		points.append(points[0])
+		draw_polyline(points, INK, 2.5, true)

@@ -1,4 +1,5 @@
 extends SceneTree
+const Overlay = preload("res://game/ui/game_over.gd")
 ## Run with Godot --headless -s res://tests/merge_score.gd
 
 func _initialize():
@@ -25,16 +26,18 @@ func _initialize():
 	current_scene.get_node("OverflowDetector").force_overflow()
 	source.merged.emit(result)
 	assert(counter.merges == 3 and counter.watermelons == 1)
-	assert(over._score_label.get_parsed_text() == "3 fruits merged!")
 	assert(over._photo_caption.get_parsed_text() == "3 fruits merged!")
-	assert(over._record_label.get_parsed_text() == "New High Score! 3 Fruits Merged")
+	assert(over._record_label.text == "3 merged")
+	assert(over._record_label.get_parent().get_child(1) is Overlay.RecordBadge)
 	result.free()
 	reload_current_scene()
 	await scene_changed
 	assert(current_scene.get_node("MergeCounter").merges == 0)
 	current_scene.get_node("GameOver").recorder = null
 	current_scene.get_node("OverflowDetector").force_overflow()
-	assert(current_scene.get_node("GameOver")._record_label.text == "You merged 0 fruits. High score is 3")
+	var label = current_scene.get_node("GameOver")._record_label
+	assert(label.text == "0 merged")
+	assert(label.get_parent().get_child(1).text.ends_with("3 away from best"))
 	reload_current_scene()
 	await scene_changed
 	var f5 := InputEventKey.new()
@@ -43,6 +46,6 @@ func _initialize():
 	current_scene.get_node("DebugTools")._input(f5)
 	assert(current_scene.get_node("OverflowDetector").has_overflowed())
 	assert(current_scene.get_node("MergeCounter").merges == 4)
-	assert(current_scene.get_node("GameOver")._record_label.get_parsed_text() == "New High Score! 4 Fruits Merged")
+	assert(current_scene.get_node("GameOver")._record_label.text == "4 merged")
 	print("Merge score, clear, overflow, recap and restart checks passed")
 	quit()

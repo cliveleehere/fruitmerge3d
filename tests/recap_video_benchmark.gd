@@ -3,7 +3,7 @@ extends SceneTree
 ## The warm GIF measures only the remaining game-over work after gameplay encoding.
 
 class BenchMaker extends GifMaker:
-	func _draw_frame(_size: Vector2i, _caption: String) -> Image:
+	func _draw_frame(_size: Vector2i, _caption: String, _include_grain: bool) -> Image:
 		return Image.load_from_file("res://.godot/gif_samples/footer.png")
 
 func _initialize():

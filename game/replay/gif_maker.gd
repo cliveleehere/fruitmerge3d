@@ -13,6 +13,19 @@ const BAND := 73
 const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
 const PAPER_COLOR := Color(1.0, 0.98, 0.94)
+
+## A small repeating tile keeps the paper texture still as the replay advances.
+static func paper_grain(for_export := false) -> ImageTexture:
+	var tile := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	for y in tile.get_height():
+		for x in tile.get_width():
+			var sample := rng.randf()
+			var opacity := 0.075 * sample * sample if for_export else 0.03 * sample
+			tile.set_pixel(x, y, Color(0.32, 0.16, 0.1, opacity))
+	return ImageTexture.create_from_image(tile)
+
 static func caption(merges: int) -> String:
 	return "%d fruits merged!" % [merges]
 
@@ -138,12 +151,12 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 	progress = float(_completed) / pictures.size()
 	if prefer_video and VideoEncoder.available():
 		_video = VideoEncoder.new()
-	var frame := await _draw_frame(pictures[0].size, caption_text)
+	var frame := await _draw_frame(pictures[0].size, caption_text, _video == null)
 	if _cancelled:
 		return
 	if _video:
 		var video := _video
-		var video_frame := frame.duplicate() as Image
+		var video_frame := frame
 		_round_corners(video_frame, Color.BLACK)
 		var result := await video.encode(get_tree(), pictures, video_frame, hold)
 		if _cancelled:
@@ -154,6 +167,10 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 			progress = 1.0
 			set_process(false)
 			finished.emit()
+			return
+		## A failed video export still needs the textured GIF paper.
+		frame = await _draw_frame(pictures[0].size, caption_text, true)
+		if _cancelled:
 			return
 	frame.blit_rect(pictures[0].decode(), Rect2i(Vector2i.ZERO, pictures[0].size), Vector2i(BORDER, BORDER))
 	_round_corners(frame)
@@ -287,7 +304,7 @@ func cancel():
 	gif = PackedByteArray()
 	mp4 = PackedByteArray()
 
-func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
+func _draw_frame(picture_size: Vector2i, caption_text: String, include_grain: bool) -> Image:
 	var size := picture_size + Vector2i(BORDER * 2, BORDER + BAND)
 	var view := SubViewport.new()
 	view.size = size
@@ -299,6 +316,13 @@ func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	background.color = PAPER_COLOR
 	background.size = Vector2(size)
 	view.add_child(background)
+	if include_grain:
+		var grain := TextureRect.new()
+		## The GIF palette and H.264 quantization erase the faintest variations on the mat.
+		grain.texture = paper_grain(true)
+		grain.stretch_mode = TextureRect.STRETCH_TILE
+		grain.size = background.size
+		background.add_child(grain)
 	var band := VBoxContainer.new()
 	band.alignment = BoxContainer.ALIGNMENT_END
 	band.position = Vector2(0, BORDER + picture_size.y)

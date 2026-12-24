@@ -3,7 +3,7 @@ extends SceneTree
 
 class TestMaker extends GifMaker:
 	# Replace only the footer render so the test needs no display.
-	func _draw_frame(size: Vector2i, _caption: String) -> Image:
+	func _draw_frame(size: Vector2i, _caption: String, _include_grain: bool) -> Image:
 		var frame := Image.create_empty(size.x + BORDER * 2, size.y + BORDER + BAND, false, Image.FORMAT_RGB8)
 		frame.fill(PAPER_COLOR)
 		return frame

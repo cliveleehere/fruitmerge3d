@@ -91,6 +91,9 @@ func _snapshot(_args: Array):
 			and not over._play_again.disabled,
 		"score_caption": over._photo_caption.get_parsed_text() if is_instance_valid(over._photo_caption) else "",
 		"record_text": record_text,
+		"record_detail": over._record_label.get_parent().get_child(1).get("text") if record_text != "" else "",
+		"card_center": over._card.get_global_rect().get_center().y if over._card else 0,
+		"available_center": _available_center(over) if over._intro_title else 0,
 		"share_ready": is_instance_valid(over._share) and not over._share._buttons[0].disabled,
 		"saved_high_score": preload("res://game/ui/high_score.gd").new().best if not record_text.is_empty() else 0,
 		"restart_button": _button_point(over._play_again, viewport_size),
@@ -179,3 +182,10 @@ func _benchmark_replay():
 		maker.queue_free()
 		await get_tree().process_frame
 	_window.cartfulReplayBenchmark = JSON.stringify(results)
+
+
+## On short phones the fullscreen button reserves extra space below Play again.
+func _available_center(over) -> float:
+	var screen := get_viewport().get_visible_rect().size
+	var center: float = (over._intro_title.get_global_rect().end.y + screen.y) * 0.5
+	return minf(center, screen.y - over._bottom_margin(screen) - over._card.get_global_rect().size.y * 0.5)

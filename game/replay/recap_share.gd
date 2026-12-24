@@ -138,7 +138,7 @@ func _build(web: bool, can_share_files: bool, phone: bool):
 					else _make_button(site.name, SHORTCUT_COLOR, 20)
 				button.custom_minimum_size.x = SMALL_BUTTON_WIDTH
 			else:
-				button = _make_button(site.name, SHARE_COLOR, 18)
+				button = _make_button(site.name, SHARE_COLOR, 20)
 				if site.has("icon"):
 					button.icon = site.icon
 					button.add_theme_constant_override("icon_max_width", 20)
@@ -180,7 +180,7 @@ func _make_native_share_button() -> Button:
 	return button
 
 func _build_download(web: bool):
-	_save_button = FruityText.make_button("Download replay" if web else "Save replay", Color("#51394f"), 16)
+	_save_button = FruityText.make_button("Download replay" if web else "Save replay", Color("#51394f"), 20)
 	_save_button.custom_minimum_size = Vector2(184, DOWNLOAD_HEIGHT)
 	_save_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	# A visible outline identifies the download as a smaller but deliberate action.
@@ -232,7 +232,7 @@ func _build_progress():
 	_creating = FruityText.make_plain_label(CREATING_LABEL)
 	_percent = FruityText.make_plain_label("100%")
 	for label in [_creating, _percent]:
-		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_font_size_override("font_size", 18)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_encoding_labels.add_child(label)
@@ -240,7 +240,7 @@ func _build_progress():
 	_feedback_slot.custom_minimum_size = _feedback_slot.custom_minimum_size.max(
 		_encoding_labels.get_minimum_size() + Vector2(12, PROGRESS_HEIGHT + PROGRESS_GAP))
 	_status = FruityText.make_plain_label("Replay ready!")
-	_status.add_theme_font_size_override("font_size", 17)
+	_status.add_theme_font_size_override("font_size", 18)
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feedback_slot.add_child(_status)
