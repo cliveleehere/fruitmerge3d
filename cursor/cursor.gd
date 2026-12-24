@@ -2,6 +2,7 @@ extends Node3D
 
 signal upcoming_changed(fruits: Array, advanced: bool)
 signal fruit_dropped(count: int)
+signal first_fruit_landed
 
 const FRUIT_SCENE := preload("res://fruit/Fruit.tscn")
 const GHOST_SPIN_SPEED := TAU / 12.0
@@ -533,6 +534,8 @@ func drop(fruit_data: FruitData, yaw := 0.0):
 	fruit.global_transform = Transform3D(turn, global_position + Vector3.UP * (_top_y() + Fruit.rest_height_for(fruit.data, turn)))
 	_falling[fruit] = _new_shadow()
 	fruit.touched_down.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
+	if drop_count == 0:
+		fruit.touched_down.connect(first_fruit_landed.emit, CONNECT_ONE_SHOT)
 	fruit.tree_exiting.connect(_end_falling_shadow.bind(fruit), CONNECT_ONE_SHOT)
 	_update_falling_shadows()
 

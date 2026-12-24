@@ -35,6 +35,7 @@ var _bursting := false
 var _yaw := 0.0
 var _pitch := 0.0
 var _hud: Label
+var _hud_toggle: Button
 
 func _ready():
 	if not OS.is_debug_build():
@@ -58,6 +59,15 @@ func _build_hud():
 	background.set_content_margin_all(10)
 	_hud.add_theme_stylebox_override("normal", background)
 	layer.add_child(_hud)
+	if OS.has_feature("web"):
+		_hud_toggle = Button.new()
+		_hud_toggle.focus_mode = Control.FOCUS_NONE
+		_hud_toggle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_hud_toggle.add_theme_font_size_override("font_size", 14)
+		for state in ["normal", "hover", "pressed"]:
+			_hud_toggle.add_theme_stylebox_override(state, background)
+		_hud_toggle.pressed.connect(_toggle_hud)
+		layer.add_child(_hud_toggle)
 	get_viewport().size_changed.connect(_fit_hud)
 	_update_hud()
 	var timer := Timer.new()
@@ -90,7 +100,7 @@ func _update_hud():
 			text += "MP4 queued  %d frames\n" % count
 		else:
 			text += "GIF encoded  %d/%d\n" % [maker.encoded_frame_count(), count]
-	text += "\n~   Toggle Debug UI"
+	text += "\n~ / Tap   Toggle Debug UI" if _hud_toggle else "\n~   Toggle Debug UI"
 	text += "\nF1   " + ("Exit fly mode" if _flying else "Fly camera")
 	if _flying:
 		text += "\nWASD   Move\nQ / E   Down / up\nShift   Faster\nArrows or RMB   Look"
@@ -107,6 +117,17 @@ func _fit_hud():
 	var zoom := clampf((height - 216.0) / _hud.size.y, 0.55, 1.0)
 	_hud.scale = Vector2.ONE * zoom
 	_hud.position = Vector2(16, roundf((height - _hud.size.y * zoom) * 0.5 + 28))
+	if _hud_toggle:
+		# Keep the reopen button at the same corner as the expanded panel.
+		_hud_toggle.position = _hud.position
+		_hud_toggle.text = "" if _hud.visible else "Debug +"
+		_hud_toggle.self_modulate.a = 0.0 if _hud.visible else 1.0
+		_hud_toggle.size = _hud.size * zoom if _hud.visible else Vector2(88, 44)
+
+func _toggle_hud() -> void:
+	_hud.visible = not _hud.visible
+	_update_hud()
+	_fit_hud()
 
 ## Caught before anything else, so no other key handling in the game (such as
 ## the drop key) also sees F1 through F5 or the number keys.
@@ -114,8 +135,7 @@ func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_QUOTELEFT:
-				_hud.visible = not _hud.visible
-				_update_hud()
+				_toggle_hud()
 				get_viewport().set_input_as_handled()
 			KEY_F1:
 				_set_flying(not _flying)

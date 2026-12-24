@@ -2,6 +2,7 @@ extends CanvasLayer
 
 ## Once the game ends, the ? button goes: the game-over screen has the stage.
 @export var detector: OverflowDetector
+@export var cursor: Node3D
 ## Gap between the ? button and the screen's bottom-left corner, in pixels.
 @export_range(0, 200) var margin := 16
 @export_range(24, 128) var button_size := 52
@@ -29,20 +30,46 @@ const TOUCH_CONTROLS := [
 ]
 const BUTTON_COLOR := Color(1.0, 0.6, 0.12)
 const CLOSE_COLOR := Color(0.3, 0.72, 0.25)
+const CAMERA_HINT := preload("res://game/ui/camera_gesture_hint.gd")
+
+## Play again reloads the scene, but the hint is only shown once per launch.
+static var _camera_hint_seen := false
 
 var _button: Button
 var _screen: Control
 var _close_button: Button
 var _panel: Control
+var _camera_hint: Control
 
 func _ready():
 	# Keeps running while the help pauses the rest of the game, so it can close.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_button()
+	if cursor and (RecapShare.is_phone() or OS.has_feature("mobile")) \
+			and not _camera_hint_seen:
+		cursor.first_fruit_landed.connect(_show_camera_hint, CONNECT_ONE_SHOT)
 	if detector:
 		detector.overflowed.connect(func():
+			_dismiss_camera_hint()
 			_close()
 			_button.visible = false)
+
+func _show_camera_hint():
+	if _camera_hint_seen or not _button.visible:
+		return
+	_camera_hint_seen = true
+	_camera_hint = CAMERA_HINT.new()
+	add_child(_camera_hint)
+	_camera_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_camera_hint.offset_left = margin
+	_camera_hint.offset_right = margin + CAMERA_HINT.CARD_SIZE.x
+	_camera_hint.offset_bottom = -margin - button_size - 8.0
+	_camera_hint.offset_top = _camera_hint.offset_bottom - CAMERA_HINT.CARD_SIZE.y
+
+func _dismiss_camera_hint():
+	if is_instance_valid(_camera_hint):
+		_camera_hint.hide()
+		_camera_hint.queue_free()
 
 func _build_button():
 	_button = FruityText.make_button("?", BUTTON_COLOR, 30)
@@ -176,6 +203,7 @@ func _toggle():
 		_open()
 
 func _open():
+	_dismiss_camera_hint()
 	if not _screen:
 		_build_panel()
 	_screen.visible = true
