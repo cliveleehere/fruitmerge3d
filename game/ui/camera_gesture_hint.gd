@@ -2,11 +2,12 @@ extends Control
 
 const CARD_SIZE := Vector2(144, 108)
 const GESTURE_TIME := 1.5
-const LOOP_TIME := GESTURE_TIME * 3.0
+const LOOP_TIME := GESTURE_TIME * 4.0
 const LOOPS := 2
 const FADE_TIME := 0.3
 const INK := FruityText.OUTLINE_COLOR
 const DOT := Color("ff5695")
+const DROP_LINE := Color("369bc2")
 const CART_TOP := Color("fff0b0")
 const CART_SIDE := Color("ffbe57")
 const CORNERS := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
@@ -39,26 +40,43 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_style_box(_card, Rect2(Vector2.ZERO, CARD_SIZE))
 	var time := fmod(minf(_elapsed, LOOP_TIME * LOOPS - 0.001), LOOP_TIME)
-	var turning := time < GESTURE_TIME
+	var moving_cursor := time < GESTURE_TIME
+	var turning := not moving_cursor and time < GESTURE_TIME * 2.0
 	var beat := fmod(time, GESTURE_TIME)
 	var motion := smoothstep(0.28, 1.08, beat)
-	var angle := lerpf(0.18, 1.12, motion) if turning else 1.12
+	var angle := 0.18 if moving_cursor else 1.12
+	if turning:
+		angle = lerpf(0.18, 1.12, motion)
 	var zoom_motion := 0.0
-	if not turning:
-		zoom_motion = motion if time < GESTURE_TIME * 2.0 else 1.0 - motion
+	if time >= GESTURE_TIME * 2.0:
+		zoom_motion = motion if time < GESTURE_TIME * 3.0 else 1.0 - motion
 	var zoom := lerpf(0.88, 1.26, zoom_motion)
 	_draw_cart(angle, zoom)
 
-	## Briefly lift both dots before the next gesture so the reset never reads
+	## Briefly lift the touch dots before the next gesture so the reset never reads
 	## as part of the touch movement.
 	var contact := smoothstep(0.05, 0.23, beat) * (1.0 - smoothstep(1.18, 1.43, beat))
-	var center_x := lerpf(48.0, 96.0, motion) if turning else 72.0
+	var center_x := lerpf(48.0, 96.0, motion) if moving_cursor or turning else 72.0
+	if moving_cursor:
+		var line_x := lerpf(-0.62, 0.62, motion)
+		_draw_drop_line(line_x, angle, zoom)
+		_draw_touch(Vector2(center_x, 84.0), contact)
+		return
 	var spacing := 12.0 if turning else lerpf(10.0, 38.0, zoom_motion)
 	for direction in [-1.0, 1.0]:
-		var point := Vector2(center_x + direction * spacing, 84.0)
-		draw_circle(point, 9.0, Color(DOT, contact * 0.24), true, -1.0, true)
-		draw_circle(point, 6.3, Color(INK, contact), true, -1.0, true)
-		draw_circle(point, 4.4, Color(DOT, contact), true, -1.0, true)
+		_draw_touch(Vector2(center_x + direction * spacing, 84.0), contact)
+
+func _draw_touch(point: Vector2, contact: float) -> void:
+	draw_circle(point, 9.0, Color(DOT, contact * 0.24), true, -1.0, true)
+	draw_circle(point, 6.3, Color(INK, contact), true, -1.0, true)
+	draw_circle(point, 4.4, Color(DOT, contact), true, -1.0, true)
+
+func _draw_drop_line(line_x: float, angle: float, zoom: float) -> void:
+	var top := _project(Vector3(line_x, 1.22, 0.0), angle, zoom)
+	var bottom := _project(Vector3(line_x, -0.42, 0.0), angle, zoom)
+	draw_dashed_line(top, bottom, DROP_LINE, 2.5, 3.5, true, true)
+	draw_circle(top, 5.5, INK, true, -1.0, true)
+	draw_circle(top, 4.0, DROP_LINE, true, -1.0, true)
 
 func _draw_cart(angle: float, zoom: float) -> void:
 	var rim := PackedVector2Array()

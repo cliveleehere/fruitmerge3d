@@ -23,7 +23,7 @@ const CONTROLS := [
 	[InputIcons.Mouse.WHEEL, ["+", "-"], "Zoom"],
 ]
 const TOUCH_CONTROLS := [
-	["Drag", "Move the drop line"],
+	["Drag one finger", "Move the drop line"],
 	["Lift your finger", "Drop"],
 	["Drag two fingers", "Turn the camera"],
 	["Pinch", "Zoom"],
