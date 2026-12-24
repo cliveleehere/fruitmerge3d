@@ -168,7 +168,7 @@ func _build_photo():
 	style.bg_color = GifMaker.PAPER_COLOR
 	style.set_corner_radius_all(GifMaker.PHOTO_RADIUS)
 	style.set_content_margin_all(12)
-	style.content_margin_bottom = 6
+	style.content_margin_bottom = GifMaker.PHOTO_BOTTOM_MARGIN
 	style.shadow_color = Color(0, 0, 0, 0.4)
 	style.shadow_size = 10
 	style.shadow_offset = Vector2(4, 6)
@@ -216,7 +216,7 @@ func _on_overflowed():
 	var caption := GifMaker.caption(counter.merges)
 	FruityText.set_text(_score_label, caption)
 	if _photo_caption:
-		FruityText.set_text(_photo_caption, caption)
+		_photo_caption.text = "[center]%s[/center]" % caption
 	var groan := AudioStreamPlayer.new()
 	groan.stream = load(GROAN_SOUND)
 	groan.volume_db = groan_volume_db

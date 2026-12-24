@@ -4,11 +4,12 @@ extends Node
 signal finished
 
 ## Laid out like the recap photo on the game-over screen (GameOver), which
-## shows the 240 px pictures at 220: its 12 px margin, 60 px caption band and
-## caption (GameOver.PHOTO_CAPTION_SIZE), scaled up to match.
+## shows the 240 px pictures at 220: its 12 px margin and captions scaled up
+## to match. Leave room for the underline and the shared bottom margin.
 const BORDER := 13
 const PHOTO_RADIUS := 6
-const BAND := 65
+const PHOTO_BOTTOM_MARGIN := 6
+const BAND := 73
 const CAPTION_SIZE := 22
 ## The photo's paper: GameOver uses it too, so the two stay alike.
 const PAPER_COLOR := Color(1.0, 0.98, 0.94)
@@ -22,12 +23,31 @@ static func add_footer(parent: Control, text: String, font_size: int) -> RichTex
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(column)
 	var score := FruityText.make(text, font_size)
+	score.text = "[center]%s[/center]" % text
+	score.add_theme_color_override("default_color", FruityText.OUTLINE_COLOR)
+	score.add_theme_constant_override("outline_size", 0)
+	score.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	column.add_child(score)
-	var title := FruityText.make(ProjectSettings.get_setting("application/config/name"), roundi(font_size * 0.6))
-	title.add_theme_constant_override("outline_size", 2)
-	title.add_theme_constant_override("shadow_outline_size", 2)
-	title.add_theme_constant_override("shadow_offset_y", 1)
+	var name: String = ProjectSettings.get_setting("application/config/name")
+	var title := FruityText.make(name, roundi(font_size * 0.8))
+	title.text = "[center]%s[/center]" % name
+	title.add_theme_color_override("default_color", Color("#064b37"))
+	title.add_theme_constant_override("outline_size", 0)
+	title.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	column.add_child(title)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(center)
+	var stripe := HBoxContainer.new()
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stripe.add_theme_constant_override("separation", 0)
+	center.add_child(stripe)
+	for color in FruityText.COLORS:
+		var segment := ColorRect.new()
+		segment.color = color
+		segment.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		segment.custom_minimum_size = Vector2(roundi(font_size * 0.5), roundi(font_size * 0.2))
+		stripe.add_child(segment)
 	return score
 
 ## On a single-threaded browser use short slices only after several smooth
@@ -123,7 +143,9 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 		return
 	if _video:
 		var video := _video
-		var result := await video.encode(get_tree(), pictures, frame, hold)
+		var video_frame := frame.duplicate() as Image
+		_round_corners(video_frame, Color.BLACK)
+		var result := await video.encode(get_tree(), pictures, video_frame, hold)
 		if _cancelled:
 			return
 		_video = null
@@ -139,19 +161,21 @@ func make(pictures: Array[GifEncoder.Picture], hold: float, caption_text: String
 	_footer = frame
 	_next = 0
 
-## GIF transparency is binary. Test pixel centers against the paper's arc.
-static func _round_corners(frame: Image):
-	frame.convert(Image.FORMAT_RGBA8)
+## GIF transparency is binary and H.264 uses opaque black in the corners.
+## Test pixel centers against the same paper arc for both formats.
+static func _round_corners(frame: Image, corner := Color.TRANSPARENT):
+	if corner.a < 1.0:
+		frame.convert(Image.FORMAT_RGBA8)
 	var radius := PHOTO_RADIUS * BORDER / 12.0
 	var last := frame.get_size() - Vector2i.ONE
 	for y in ceili(radius):
 		for x in ceili(radius):
 			if Vector2(radius - x - 0.5, radius - y - 0.5).length() <= radius:
 				break
-			frame.set_pixel(x, y, Color.TRANSPARENT)
-			frame.set_pixel(last.x - x, y, Color.TRANSPARENT)
-			frame.set_pixel(x, last.y - y, Color.TRANSPARENT)
-			frame.set_pixel(last.x - x, last.y - y, Color.TRANSPARENT)
+			frame.set_pixel(x, y, corner)
+			frame.set_pixel(last.x - x, y, corner)
+			frame.set_pixel(x, last.y - y, corner)
+			frame.set_pixel(last.x - x, last.y - y, corner)
 
 ## On slower devices still drain the queue in small slices between bursts.
 func _play_budget(now: int, delta: float) -> int:
@@ -275,9 +299,10 @@ func _draw_frame(picture_size: Vector2i, caption_text: String) -> Image:
 	background.color = PAPER_COLOR
 	background.size = Vector2(size)
 	view.add_child(background)
-	var band := CenterContainer.new()
+	var band := VBoxContainer.new()
+	band.alignment = BoxContainer.ALIGNMENT_END
 	band.position = Vector2(0, BORDER + picture_size.y)
-	band.size = Vector2(size.x, BAND)
+	band.size = Vector2(size.x, BAND - roundi(PHOTO_BOTTOM_MARGIN * BORDER / 12.0))
 	view.add_child(band)
 	add_footer(band, caption_text, CAPTION_SIZE)
 
