@@ -27,9 +27,22 @@ func _initialize():
 	assert(counter.merges == 3 and counter.watermelons == 1)
 	assert(over._score_label.get_parsed_text() == "3 fruits merged!")
 	assert(over._photo_caption.get_parsed_text() == "3 fruits merged!")
+	assert(over._record_label.get_parsed_text() == "New High Score! 3 Fruits Merged")
 	result.free()
 	reload_current_scene()
 	await scene_changed
 	assert(current_scene.get_node("MergeCounter").merges == 0)
+	current_scene.get_node("GameOver").recorder = null
+	current_scene.get_node("OverflowDetector").force_overflow()
+	assert(current_scene.get_node("GameOver")._record_label.text == "You merged 0 fruits. High score is 3")
+	reload_current_scene()
+	await scene_changed
+	var f5 := InputEventKey.new()
+	f5.physical_keycode = KEY_F5
+	f5.pressed = true
+	current_scene.get_node("DebugTools")._input(f5)
+	assert(current_scene.get_node("OverflowDetector").has_overflowed())
+	assert(current_scene.get_node("MergeCounter").merges == 4)
+	assert(current_scene.get_node("GameOver")._record_label.get_parsed_text() == "New High Score! 4 Fruits Merged")
 	print("Merge score, clear, overflow, recap and restart checks passed")
 	quit()

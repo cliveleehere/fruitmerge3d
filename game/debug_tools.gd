@@ -6,6 +6,7 @@ extends Node
 ## stay out of the game's input map.
 
 const FPS_CAPS := [0, 15, 20, 25, 30, 40, 45, 50, 55, 60, 90, 120]
+const GameOver = preload("res://game/ui/game_over.gd")
 
 ## The orbit camera, taken over while flying.
 @export var camera: Camera3D
@@ -14,6 +15,7 @@ const FPS_CAPS := [0, 15, 20, 25, 30, 40, 45, 50, 55, 60, 90, 120]
 ## Told to end the game by F2.
 @export var detector: OverflowDetector
 @export var recorder: RecapRecorder
+@export var game_over: GameOver
 
 @export_group("Drop burst")
 ## Seconds between the fruits F3 drops while held: a gap, so each has fallen
@@ -92,7 +94,7 @@ func _update_hud():
 	text += "\nF1   " + ("Exit fly mode" if _flying else "Fly camera")
 	if _flying:
 		text += "\nWASD   Move\nQ / E   Down / up\nShift   Faster\nArrows or RMB   Look"
-	text += "\nF2   Game over\nF3   Hold to drop\nF4 / Shift+F4   FPS cap"
+	text += "\nF2   Game over\nF3   Hold to drop\nF4 / Shift+F4   FPS cap\nF5   New high score"
 	text += "\n1–9, 0   Fruit 1–10\nShift+0   Fruit 11"
 	if _hud.text != text:
 		_hud.text = text
@@ -107,7 +109,7 @@ func _fit_hud():
 	_hud.position = Vector2(16, roundf((height - _hud.size.y * zoom) * 0.5 + 28))
 
 ## Caught before anything else, so no other key handling in the game (such as
-## the drop key) also sees F1 through F4 or the number keys.
+## the drop key) also sees F1 through F5 or the number keys.
 func _input(event: InputEvent):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -130,6 +132,11 @@ func _input(event: InputEvent):
 				if not event.alt_pressed:
 					_cycle_fps_cap(event.shift_pressed)
 					get_viewport().set_input_as_handled()
+			KEY_F5:
+				_set_flying(false)
+				if game_over:
+					game_over.debug_new_high_score()
+				get_viewport().set_input_as_handled()
 			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 				_drop_numbered(event.physical_keycode - KEY_0, event.shift_pressed)
 				get_viewport().set_input_as_handled()

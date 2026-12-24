@@ -115,9 +115,9 @@ func _build(new_high_score: bool):
 	_score_label.visible = recorder == null
 	_result_column.add_child(_score_label)
 	if new_high_score:
-		_record_label = FruityText.make("New High score!", 30)
+		_record_label = FruityText.make("New High Score! %d Fruits Merged" % counter.merges, 30)
 	else:
-		_record_label = FruityText.make_plain_label("High score: %d" % _high_score.best)
+		_record_label = FruityText.make_plain_label("You merged %d fruits. High score is %d" % [counter.merges, _high_score.best])
 	_record_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_column.add_child(_record_label)
 	if recorder:
@@ -191,6 +191,15 @@ func _build_photo():
 	_photo_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_photo_image)
 	_photo_caption = GifMaker.add_footer(column, "", PHOTO_CAPTION_SIZE)
+
+func debug_new_high_score():
+	if not OS.is_debug_build() or detector == null or detector.has_overflowed():
+		return
+	if _high_score == null:
+		_high_score = HighScore.new()
+	_high_score._load()
+	counter.merges = maxi(counter.merges, _high_score.best + 1)
+	detector.force_overflow()
 
 func _on_overflowed():
 	if not _card:
