@@ -1,7 +1,7 @@
 class_name InputIcons
 
-const KEY_SIZE := 34.0
-const KEY_FONT_SIZE := 17
+const KEY_SIZE := 46.0
+const KEY_FONT_SIZE := 25
 const FACE := Color(0.96, 0.94, 0.9)
 const OUTLINE := FruityText.OUTLINE_COLOR
 const HIGHLIGHT := Color(1.0, 0.6, 0.12)
@@ -112,3 +112,23 @@ static func _draw_triangle(canvas: Control, center: Vector2, direction: Vector2,
 		closed.append(points[0])
 		canvas.draw_polyline(closed, OUTLINE, 3.0, true)
 	canvas.draw_colored_polygon(points, color)
+
+enum Gesture { MOVE, LIFT, TURN, PINCH }
+
+## Google Material Symbols Rounded, Apache 2.0 (icons/material-LICENSE.txt).
+const GESTURES := {
+	Gesture.MOVE: preload("res://game/ui/icons/swipe.svg"),
+	Gesture.LIFT: preload("res://game/ui/icons/touch_app.svg"),
+	Gesture.TURN: preload("res://game/ui/icons/swipe_left_2.svg"),
+	Gesture.PINCH: preload("res://game/ui/icons/pinch_zoom_in.svg"),
+}
+
+static func gesture(kind: Gesture) -> Control:
+	var icon := TextureRect.new()
+	icon.texture = GESTURES[kind]
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.custom_minimum_size = Vector2(88, 88)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon

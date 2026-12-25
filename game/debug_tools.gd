@@ -69,7 +69,8 @@ func _build_hud():
 		_hud_toggle.pressed.connect(_toggle_hud)
 		layer.add_child(_hud_toggle)
 	get_viewport().size_changed.connect(_fit_hud)
-	_update_hud()
+	_hud.hide()
+	_fit_hud()
 	var timer := Timer.new()
 	timer.wait_time = 0.5
 	timer.timeout.connect(_update_hud)

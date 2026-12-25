@@ -26,7 +26,7 @@ const TOUCH_CONTROLS := [
 	["Drag one finger", "Move the drop line"],
 	["Lift your finger", "Drop"],
 	["Drag two fingers", "Turn the camera"],
-	["Pinch", "Zoom"],
+	["Pinch two fingers", "Zoom"],
 ]
 const BUTTON_COLOR := Color(1.0, 0.6, 0.12)
 const CLOSE_COLOR := Color(0.3, 0.72, 0.25)
@@ -72,7 +72,7 @@ func _dismiss_camera_hint():
 		_camera_hint.queue_free()
 
 func _build_button():
-	_button = FruityText.make_button("?", BUTTON_COLOR, 30)
+	_button = FruityText.make_button("?", BUTTON_COLOR, 34)
 	_button.custom_minimum_size = Vector2.ONE * button_size
 	var round_style: StyleBoxFlat
 	for state in ["normal", "hover", "pressed"]:
@@ -118,11 +118,14 @@ func _build_panel():
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	panel.add_child(column)
-	column.add_child(FruityText.make("How to play", 48, "wave amp=30 freq=3"))
-	column.add_child(_body("\n".join(HELP), 22))
+	column.add_child(FruityText.make("How to play", 68, "wave amp=30 freq=3"))
+	var instructions := "\n".join(HELP)
+	if RecapShare.is_phone():
+		instructions = instructions.replace("merge into", "merge\ninto")
+	column.add_child(_body(instructions, 34))
 	column.add_child(MergeChain.new())
 	column.add_child(_controls())
-	_close_button = FruityText.make_button("Got it!", CLOSE_COLOR, 26)
+	_close_button = FruityText.make_button("Got it!", CLOSE_COLOR, 40)
 	# Focused while open, so Space or Enter closes the help. The focus box is a
 	# copy of the button's own box, so it lies exactly over the border.
 	_close_button.focus_mode = Control.FOCUS_ALL
@@ -137,7 +140,7 @@ func _build_panel():
 
 func _controls() -> Control:
 	var touch := DisplayServer.is_touchscreen_available()
-	if touch and RecapShare.is_phone():
+	if RecapShare.is_phone():
 		return _touch_controls()
 	if not touch:
 		return _mouse_and_key_controls()
@@ -153,14 +156,19 @@ func _touch_controls() -> Control:
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 8)
-	for control: Array in TOUCH_CONTROLS:
-		var gesture := _body(control[0], 20)
-		gesture.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for kind in InputIcons.Gesture.values():
+		var control: Array = TOUCH_CONTROLS[kind]
+		var gesture := _body(control[0], 34)
+		gesture.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		gesture.add_theme_color_override("font_color", BUTTON_COLOR)
-		grid.add_child(gesture)
-		var action := _body(control[1], 20)
+		grid.add_child(InputIcons.gesture(kind))
+		var labels := VBoxContainer.new()
+		labels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		labels.add_child(gesture)
+		var action := _body(control[1], 34)
 		action.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		grid.add_child(action)
+		labels.add_child(action)
+		grid.add_child(labels)
 	return grid
 
 func _mouse_and_key_controls() -> Control:
@@ -173,9 +181,9 @@ func _mouse_and_key_controls() -> Control:
 		var mouse := InputIcons.mouse(control[0])
 		mouse.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		grid.add_child(mouse)
-		grid.add_child(_body("or", 15))
+		grid.add_child(_body("or", 24))
 		grid.add_child(InputIcons.keys(control[1]))
-		var action := _body(control[2], 20)
+		var action := _body(control[2], 34)
 		action.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		grid.add_child(action)
@@ -224,6 +232,8 @@ func _unhandled_input(event: InputEvent):
 ## It sits on a ColorRect, not in a container, so the scale stays put.
 func _fit_panel():
 	var room := get_viewport().get_visible_rect().size - Vector2.ONE * screen_margin * 2.0
+	if RecapShare.is_phone():
+		room = get_viewport().get_visible_rect().size - Vector2.ONE * 24.0
 	var fit := minf(1.0, minf(room.x / _panel.size.x, room.y / _panel.size.y))
 	_panel.pivot_offset = _panel.size * 0.5
 	_panel.scale = Vector2.ONE * fit
