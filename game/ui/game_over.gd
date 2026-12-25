@@ -324,7 +324,7 @@ func _start_share():
 
 	var message :=  "I merged %d fruits in Cartful! " % [counter.merges]
 	for i in range(counter.watermelons):
-		message += "ðŸ‰"
+		message += "\U01F349"
 	
 	_share.setup(maker, message)
 
